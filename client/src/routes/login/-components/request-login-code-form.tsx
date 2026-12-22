@@ -1,4 +1,5 @@
-import { useState, type SubmitEvent } from "react";
+import type { SubmitEvent } from "react";
+import { useForm } from "@tanstack/react-form";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -22,39 +23,47 @@ function getLoginCodeErrorMessage(error: Error) {
 
 /** Asks for the address to send a login code to. */
 export function RequestLoginCodeForm() {
-  const [email, setEmail] = useState("");
   const { mutate, error, isPending } = useRequestLoginCodeMutation();
+
+  const form = useForm({
+    defaultValues: { email: "" },
+    onSubmit: ({ value }) => mutate(value.email.trim()),
+  });
 
   const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
-
-    mutate(email.trim());
+    form.handleSubmit();
   };
 
   return (
     <form onSubmit={handleSubmit}>
       <FieldGroup>
-        <Field data-invalid={error !== null}>
-          <FieldLabel htmlFor="email">Email</FieldLabel>
-          <Input
-            id="email"
-            type="email"
-            name="email"
-            autoComplete="email"
-            placeholder="you@example.com"
-            required
-            autoFocus
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            aria-invalid={error !== null}
-            aria-describedby={error ? "email-error" : undefined}
-          />
-          {error && (
-            <FieldError id="email-error">
-              {getLoginCodeErrorMessage(error)}
-            </FieldError>
+        <form.Field name="email">
+          {(field) => (
+            <Field data-invalid={error !== null}>
+              <FieldLabel htmlFor={field.name}>Email</FieldLabel>
+              <Input
+                id={field.name}
+                type="email"
+                name={field.name}
+                autoComplete="email"
+                placeholder="you@example.com"
+                required
+                autoFocus
+                value={field.state.value}
+                onBlur={field.handleBlur}
+                onChange={(event) => field.handleChange(event.target.value)}
+                aria-invalid={error !== null}
+                aria-describedby={error ? "email-error" : undefined}
+              />
+              {error && (
+                <FieldError id="email-error">
+                  {getLoginCodeErrorMessage(error)}
+                </FieldError>
+              )}
+            </Field>
           )}
-        </Field>
+        </form.Field>
         <Button type="submit" size="lg" disabled={isPending}>
           {isPending && <Spinner />}
           Send code
