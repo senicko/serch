@@ -1,12 +1,33 @@
-.venv/
+# Python
 __pycache__/
-.pytest_cache/
-.ruff_cache/
+*.py[cod]
+*.egg-info/
+build/
 dist/
 
-# Secrets and local data
-.env
-data/
+# uv
+.venv/
 
-# Local certificate authority, different on every computer
+# Ruff, pytest, coverage, Import Linter
+.ruff_cache/
+.pytest_cache/
+.import_linter_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Flask
+instance/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Local data
+/backend/data/
 /caddy/root.crt
+*.log
+
+# macOS
+.DS_Store
