@@ -6,6 +6,12 @@ from urllib.parse import urlsplit
 
 import psycopg
 import pytest
+from flask.testing import FlaskClient
+from pydantic import SecretStr
+
+from research.api import create_app
+from research.bootstrap import WebServices, build_web
+from research.config import Settings
 
 ROOT = Path(__file__).parent.parent
 TEST_DATABASE_URL = os.environ.get(
@@ -38,3 +44,27 @@ def conn(migrated_database: str) -> Iterator[psycopg.Connection]:
     with psycopg.connect(migrated_database, connect_timeout=5) as connection:
         yield connection
         connection.rollback()
+
+
+@pytest.fixture
+def settings(migrated_database: str) -> Settings:
+    return Settings(
+        database_url=migrated_database,
+        secret_key=SecretStr("test-only-secret-key-0123456789abcdef"),
+        smtp_host="127.0.0.1",
+        smtp_port=1025,
+        mail_from="research@example.com",
+        cookie_secure=False,
+    )
+
+
+@pytest.fixture
+def services(settings: Settings) -> Iterator[WebServices]:
+    services = build_web(settings)
+    yield services
+    services.pool.close()
+
+
+@pytest.fixture
+def client(services: WebServices) -> FlaskClient:
+    return create_app(services).test_client()
