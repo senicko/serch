@@ -20,4 +20,5 @@ def build_web(settings: Settings) -> WebServices:
     pool = ConnectionPool(settings.database_url, min_size=1, max_size=10, open=True)
     mailer = SmtpMailer(settings.smtp_host, settings.smtp_port, settings.mail_from)
     auth = AuthService(pool, mailer, settings.secret_key.get_secret_value())
+
     return WebServices(pool=pool, auth=auth, cookie_secure=settings.cookie_secure)

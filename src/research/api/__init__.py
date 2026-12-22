@@ -26,7 +26,9 @@ def create_app(services: WebServices) -> Flask:
     def health() -> ResponseReturnValue:
         with services.pool.connection(timeout=2) as conn:
             conn.execute("SELECT 1")
+
         return {"status": "ok"}
 
     app.register_blueprint(auth_blueprint(services.auth, cookie_secure=services.cookie_secure))
+
     return app

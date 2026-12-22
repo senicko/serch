@@ -53,6 +53,7 @@ class AuthService:
             f"It works once and expires in {minutes} minutes. "
             "If you did not ask for it, ignore this email.\n",
         )
+
         return login_id
 
     def _save_code(self, email: str, code: str) -> UUID:
@@ -69,6 +70,7 @@ class AuthService:
             ).fetchone()
             if recent is not None and recent[0] >= MAX_CODES_PER_HOUR:
                 raise TooManyCodes
+
             row = conn.execute(
                 """
                 INSERT INTO login_codes (email, code_hash, expires_at)
@@ -79,6 +81,7 @@ class AuthService:
             ).fetchone()
             if row is None:
                 raise RuntimeError("INSERT returned no row")
+
             return row[0]
 
     def log_in(self, login_id: UUID, code: str) -> NewSession | None:
@@ -96,11 +99,13 @@ class AuthService:
             ).fetchone()
             if row is None:
                 return None
+
             email, code_hash = row
             if not hmac.compare_digest(code_hash, self._hash_code(code)):
                 return None
 
             conn.execute("UPDATE login_codes SET used_at = now() WHERE id = %s", (login_id,))
+
             with conn.cursor(row_factory=class_row(User)) as cur:
                 # DO UPDATE changes nothing, but lets RETURNING find an existing user.
                 user = cur.execute(
@@ -111,6 +116,7 @@ class AuthService:
                     """,
                     (email,),
                 ).fetchone()
+
             if user is None:
                 raise RuntimeError("INSERT returned no row")
 
@@ -125,6 +131,7 @@ class AuthService:
                 """,
                 (hash_token(token), user.id, SESSION_LIFETIME),
             )
+
             return NewSession(token=token, user=user)
 
     def find_user(self, token: str) -> User | None:

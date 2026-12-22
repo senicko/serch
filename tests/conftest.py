@@ -33,8 +33,10 @@ def migrated_database() -> str:
     """Recreate the test database and apply every migration."""
     if not urlsplit(TEST_DATABASE_URL).path.endswith("_test"):
         pytest.exit("Refusing to drop a database whose name does not end in _test")
+
     dbmate("drop")
     dbmate("up")
+
     return TEST_DATABASE_URL
 
 
@@ -62,9 +64,11 @@ def settings(migrated_database: str) -> Settings:
 def services(settings: Settings) -> Iterator[WebServices]:
     services = build_web(settings)
     yield services
+
     # The app commits its changes, so remove them for the next test.
     with services.pool.connection() as conn:
         conn.execute("TRUNCATE users, login_codes CASCADE")
+
     services.pool.close()
 
 

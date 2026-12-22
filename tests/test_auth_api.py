@@ -30,6 +30,7 @@ def submit_code(client: FlaskClient, email: str) -> str:
     login = {"login_id": response.json["login_id"], "code": match.group()}
     response = client.post("/auth/session", json=login)
     assert response.status_code == 201
+
     return response.headers["Set-Cookie"]
 
 
@@ -56,10 +57,12 @@ def test_logging_out_disables_a_copied_cookie(client: FlaskClient, email: str) -
 
 def test_session_cookie_is_protected(settings: Settings, client: FlaskClient, email: str) -> None:
     services = build_web(settings.model_copy(update={"cookie_secure": True}))
+
     try:
         cookie = submit_code(create_app(services).test_client(), email)
     finally:
         services.pool.close()
+
     assert "HttpOnly" in cookie
     assert "Secure" in cookie
     assert "SameSite=Lax" in cookie

@@ -15,5 +15,6 @@ class SmtpMailer:
         message["To"] = to
         message["Subject"] = subject
         message.set_content(text)
+
         with smtplib.SMTP(self.host, self.port, timeout=10) as smtp:
             smtp.send_message(message)

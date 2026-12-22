@@ -25,8 +25,10 @@ def current_user(auth: AuthService) -> User:
     if "user" not in g:
         token = request.cookies.get(SESSION_COOKIE)
         g.user = auth.find_user(token) if token else None
+
     if g.user is None:
         abort(401, "Log in first")
+
     return g.user
 
 
@@ -40,10 +42,12 @@ def auth_blueprint(auth: AuthService, *, cookie_secure: bool) -> Blueprint:
     @blueprint.post("/codes")
     def request_code() -> ResponseReturnValue:
         body = parse_body(CodeRequest)
+
         try:
             login_id = auth.request_code(body.email)
         except TooManyCodes:
             abort(429, "Too many codes requested. Try again in an hour.")
+
         return {"login_id": str(login_id)}, 202
 
     @blueprint.post("/session")
@@ -52,6 +56,7 @@ def auth_blueprint(auth: AuthService, *, cookie_secure: bool) -> Blueprint:
         session = auth.log_in(body.login_id, body.code)
         if session is None:
             abort(401, "The code is wrong or has expired")
+
         response = user_response(session.user, 201)
         response.set_cookie(
             SESSION_COOKIE,
@@ -61,6 +66,7 @@ def auth_blueprint(auth: AuthService, *, cookie_secure: bool) -> Blueprint:
             secure=cookie_secure,
             samesite="Lax",
         )
+
         return response
 
     @blueprint.get("/session")
@@ -71,8 +77,10 @@ def auth_blueprint(auth: AuthService, *, cookie_secure: bool) -> Blueprint:
     def log_out() -> ResponseReturnValue:
         if token := request.cookies.get(SESSION_COOKIE):
             auth.log_out(token)
+
         response = make_response("", 204)
         response.delete_cookie(SESSION_COOKIE, httponly=True, secure=cookie_secure, samesite="Lax")
+
         return response
 
     return blueprint
