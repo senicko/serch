@@ -79,11 +79,12 @@ export function CodeForm({ email, loginId }: CodeFormProps) {
             aria-invalid={error !== null}
             aria-describedby={error ? "code-error" : undefined}
           >
-            <InputOTPGroup>
+            <InputOTPGroup className="w-full">
               {Array.from({ length: CODE_LENGTH }, (_, index) => (
                 <InputOTPSlot
                   key={index}
                   index={index}
+                  className="h-11 flex-1 text-base"
                   aria-invalid={error !== null}
                 />
               ))}
@@ -103,12 +104,19 @@ export function CodeForm({ email, loginId }: CodeFormProps) {
           Log in
         </Button>
         <div className="flex justify-between">
-          <Button variant="link" size="sm" disabled={busy} onClick={clear}>
+          <Button
+            variant="link"
+            size="sm"
+            className="px-0"
+            disabled={busy}
+            onClick={clear}
+          >
             Use another email
           </Button>
           <Button
             variant="link"
             size="sm"
+            className="px-0"
             disabled={busy}
             onClick={sendNewCode}
           >
