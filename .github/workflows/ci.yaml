@@ -35,7 +35,21 @@ jobs:
       - run: uv run lint-imports
 
   test:
-    name: Backend tests
+    name: Backend unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run pytest tests/unit
+
+  database:
+    name: Migrations, and integration tests on main
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -54,12 +68,16 @@ jobs:
           curl -fsSL -o /tmp/dbmate "https://github.com/amacneil/dbmate/releases/download/v${VERSION}/dbmate-linux-amd64"
           echo "${SHA256}  /tmp/dbmate" | sha256sum --check
           sudo install /tmp/dbmate /usr/local/bin/dbmate
-      - run: docker compose up --detach --wait
+      - run: docker compose up --detach --wait postgres
       - name: Check that migrations match db/schema.sql
         run: |
           ./scripts/migrate.sh
           git diff --exit-code db/schema.sql
-      - run: uv run pytest
+      - name: Run the integration tests
+        if: github.event_name == 'push'
+        run: |
+          docker compose up --detach --wait
+          uv run pytest tests/integration
       - if: failure()
         run: docker compose logs
 

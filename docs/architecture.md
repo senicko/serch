@@ -175,17 +175,19 @@ class LanceChunkIndex:
 
 **Decision: the application layer uses a Protocol for everything outside it.** Without one, a service would have to import infrastructure. Services have a Protocol too, so controllers can be tested with a mock service.
 
-| Port | Owned by | Real adapter | Other adapter | Why it earns a port |
-|---|---|---|---|---|
-| `DocumentParser` | ingestion | Docling | PyMuPDF | Slow and heavy in tests; we may need the fallback |
-| `FactExtractor` | ingestion | Mistral Flash | Fixed facts | Paid and unpredictable |
-| `Embedder` | knowledge | OpenRouter | Fixed vectors | Paid; we may switch models |
-| `ChunkIndex` | knowledge | LanceDB | In-memory list | Lets us test agents without a database |
-| `ResearchWorkflow` | agents | Single agent | Parallel, planned graph, Deep Agents | Comparing them is the research subject |
-| `EventLog` | runs | Redis Streams | In-memory list | Lets us test streaming and recovery without Redis |
-| `JobQueue` | runs | Dramatiq | Run immediately | Lets us test the API without a worker |
-| `Mailer` | auth | SMTP | In-memory list | Lets us test login rules without a mail server |
-| `AuthUnitOfWork`, `AuthRepo` | auth | Postgres | None | Keeps psycopg out of the service |
+| Port | Owned by | Adapter |
+|---|---|---|
+| `DocumentParser` | ingestion | Docling |
+| `FactExtractor` | ingestion | Mistral Flash |
+| `Embedder` | knowledge | OpenRouter |
+| `ChunkIndex` | knowledge | LanceDB |
+| `ResearchWorkflow` | agents | One per workflow: single, parallel, planned, deep |
+| `EventLog` | runs | Redis Streams |
+| `JobQueue` | runs | Dramatiq |
+| `Mailer` | auth | SMTP |
+| `AuthUnitOfWork`, `AuthRepo` | auth | Postgres |
+
+**Decision: one adapter per port.** We build no fallbacks and no in-memory versions. Unit tests mock the port, and integration tests use the real adapter. `ResearchWorkflow` is the exception, because comparing workflows is what this project studies.
 
 **No port for these:**
 
@@ -260,7 +262,7 @@ A Unit of Work covers only Postgres. Email, Redis and LanceDB cannot be rolled b
 
 | Pattern | Where | Problem it solves |
 |---|---|---|
-| **Strategy** | `DocumentParser`, `ResearchWorkflow` | Swap approaches and compare them with the same questions |
+| **Strategy** | `ResearchWorkflow` | Swap approaches and compare them with the same questions |
 | **Factory** | `create_app()`, `make_tools(project_id)` | Build objects with the right settings or scope |
 | **Pipeline** | Ingestion | Small steps that can be tested and retried separately |
 | **State machine** | Run and document status | Prevents impossible changes, such as `completed → running` |
@@ -278,13 +280,27 @@ A Unit of Work covers only Postgres. Email, Redis and LanceDB cannot be rolled b
 
 | Pattern | Why not now |
 |---|---|
-| Fake repositories | They cannot test locks or constraints |
+| Fake repositories and other in-memory adapters | They cannot test locks or constraints, and may behave differently from the real thing |
 | CQRS and event sourcing | They solve scale and audit problems we do not have |
 | Generic `BaseRepository` | Each block needs different queries |
 
-**Check yourself:** you want to try PyMuPDF instead of Docling. Which files change, and which must not?
+**Check yourself:** suppose Docling has to be replaced one day. Which files change, and which must not?
 
 Further reading: [Architecture Patterns with Python](https://www.cosmicpython.com/book/preface), a free online book. It uses more patterns than we do, so read it for the reasoning, not as a checklist.
+
+### What we test, and where
+
+| Kind | Uses | Covers | Runs |
+|---|---|---|---|
+| **Unit** (`backend/tests/unit`) | Our code only; ports are mocked, chat models are LangChain's fake ones | Rules, order of steps, status codes, plan validation, the LangGraph → AG-UI mapper | Every pull request |
+| **Client** (`client/tests`) | Node only | Client decisions; recorded AG-UI streams through the real `@ag-ui/client` | Every pull request |
+| **Integration** (`backend/tests/integration`) | Real Postgres, Redis, LanceDB, Mailpit and Docling | SQL, locks, constraints, parsing a real paper, reconnecting, recovery after a killed worker | On your machine before merging, and after each push to `main` |
+| **Evaluation** | Real models through OpenRouter | Answer quality on questions with known answers | By hand, because it costs money and results vary |
+
+- Integration tests may be slow. That is why pull requests do not wait for them.
+- Integration tests never call OpenRouter. They use fixed vectors and fake chat models, so they are free and repeatable.
+- For Docling, we test *our* part: that sections, pages and positions from one small paper end up in the right chunks. We do not test how well Docling reads PDFs in general; the evaluation shows that.
+- The price of this split: a broken query or lock can reach `main` if nobody ran the integration tests before merging.
 
 ---
 
@@ -474,7 +490,7 @@ flowchart LR
 
 | Choice | Start with | Alternative | Why |
 |---|---|---|---|
-| PDF parser | Docling | PyMuPDF | Docling understands sections, tables and formulas, and its code is MIT licensed. PyMuPDF is much lighter and faster, but AGPL or commercially licensed. |
+| PDF parser | Docling | PyMuPDF, not built | Docling understands sections, tables and formulas, and its code is MIT licensed. PyMuPDF is much lighter and faster, but AGPL or commercially licensed. |
 | Chunking | By section, then size, with Docling's `HybridChunker` | Fixed size | Papers have useful structure |
 | Extraction | One call per section | One call per paper | Smaller calls are easier to retry and trace to evidence |
 
@@ -488,7 +504,7 @@ Store the page and position that Docling gives for each chunk, where available, 
 
 Each step must be **safe to run twice**, because jobs can be retried. Chunk IDs are derived from the document, its version and the chunk position, so a retry replaces rows instead of duplicating them.
 
-**Read:** [Docling](https://docling-project.github.io/docling/) · [Docling chunking](https://docling-project.github.io/docling/concepts/chunking/) · [PyMuPDF](https://pymupdf.readthedocs.io/en/latest/) · [Structured output in LangChain](https://docs.langchain.com/oss/python/langchain/structured-output)
+**Read:** [Docling](https://docling-project.github.io/docling/) · [Docling chunking](https://docling-project.github.io/docling/concepts/chunking/) · [Structured output in LangChain](https://docs.langchain.com/oss/python/langchain/structured-output)
 
 **Check yourself:** the worker crashes after saving chunks but before marking the job complete. What happens on retry?
 
@@ -747,7 +763,7 @@ Agents' output follows [AG-UI 1.0](https://docs.ag-ui.com/spec/1.0/index.md):
 
 Citations are metadata because AG-UI attaches metadata to the message itself. A `CUSTOM` event belongs to no message, and a client may ignore it.
 
-The official client enforces the order: everything opened must be closed before `RUN_FINISHED`, nothing may follow it, and an optional field is left out rather than `null`. The Python package does not check this. So a test in CI must send our recorded streams through the real client.
+The official client enforces the order: everything opened must be closed before `RUN_FINISHED`, nothing may follow it, and an optional field is left out rather than `null`. The Python package does not check this. So we keep a few recorded streams in the repository. A backend unit test checks that the mapper still produces them, and a client test sends them through the real client.
 
 **Decision: we write the LangGraph → AG-UI mapper ourselves**, using the types and encoder from `ag-ui-protocol`. The official `ag-ui-langgraph` merged the text of two parallel researchers into one message when we tried it, and parallel research is what this project studies. It also needs FastAPI and async code, and it saves messages forged by the browser into the checkpoint. The cost is a mapper to maintain. It reads `graph.stream(version="v2", subgraphs=True)`, where `ns` tells the researchers apart.
 
@@ -837,11 +853,11 @@ Each milestone works on its own and teaches one main idea.
 
 Milestone 1 still needs projects and chats: service, repository, routes and pages.
 
-Build milestone 4 in this order, because each step can be tested without the next: the `runs` table with claiming and the sweeper, one agent with checkpoints, the mapper with its CI test, then the HTTP stream.
+Build milestone 4 in this order, because each step can be tested without the next: the `runs` table with claiming and the sweeper, one agent with checkpoints, the mapper with its recorded streams, then the HTTP stream.
 
 Create each port in the milestone that first needs it, not all of them at the start.
 
-From milestone 3, keep about 15 questions with known answers for one set of papers. Run them after each change to chunking, models or agents. Without them, you cannot tell whether a change helped.
+From milestone 3, keep about 15 questions with known answers for one set of papers. This is the evaluation from section 4. Run it after each change to chunking, models or agents. Without it, you cannot tell whether a change helped.
 
 ## 7. Still open
 
