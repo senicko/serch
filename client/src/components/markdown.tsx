@@ -4,10 +4,10 @@ import {
   type MarkdownImageOccurrence,
   type MarkdownRenderers,
   type MarkdownStyle,
-} from "react-native-enriched-markdown"
+} from "react-native-enriched-markdown";
 
-import { CodeBlock } from "@/components/code-block"
-import { isDataUrl, isWebUrl } from "@/lib/url"
+import { CodeBlock } from "@/components/code-block";
+import { isDataUrl, isWebUrl } from "@/lib/url";
 
 const TEXT = {
   fontFamily: "inherit",
@@ -15,7 +15,7 @@ const TEXT = {
   lineHeight: 23,
   color: "var(--foreground)",
   marginBottom: 14,
-}
+};
 
 const HEADING = {
   fontFamily: "inherit",
@@ -23,7 +23,7 @@ const HEADING = {
   color: "var(--foreground)",
   marginTop: 8,
   marginBottom: 10,
-}
+};
 
 const markdownStyle: MarkdownStyle = {
   paragraph: TEXT,
@@ -72,33 +72,33 @@ const markdownStyle: MarkdownStyle = {
     marginBottom: 14,
   },
   inlineMath: { color: "var(--foreground)" },
-}
+};
 
 const renderers: MarkdownRenderers = {
   code: (block) => <CodeBlock code={block.code} language={block.language} />,
-}
+};
 
 /** Shows images embedded as data URLs and leaves every other image without a source. */
 function embeddedImageSource({ url }: MarkdownImageOccurrence) {
-  return isDataUrl(url) ? undefined : { uri: "" }
+  return isDataUrl(url) ? undefined : { uri: "" };
 }
 
 interface MarkdownProps {
-  markdown: string
+  markdown: string;
   /** Receives links that are not web addresses. Web links open in a new tab. */
-  onAppLink?: (url: string) => void
+  onAppLink?: (url: string) => void;
 }
 
 /** Renders Markdown, including partial Markdown that is still streaming in. */
 export function Markdown({ markdown, onAppLink }: MarkdownProps) {
   const openLink = ({ url }: LinkPressEvent) => {
     if (!isWebUrl(url)) {
-      onAppLink?.(url)
-      return
+      onAppLink?.(url);
+      return;
     }
 
-    window.open(url, "_blank", "noopener,noreferrer")
-  }
+    window.open(url, "_blank", "noopener,noreferrer");
+  };
 
   return (
     // Restores the list markers that the Tailwind preflight removes.
@@ -113,5 +113,5 @@ export function Markdown({ markdown, onAppLink }: MarkdownProps) {
         selectionColor="Highlight"
       />
     </div>
-  )
+  );
 }

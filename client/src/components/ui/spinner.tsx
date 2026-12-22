@@ -1,6 +1,6 @@
-import { cn } from "cn"
+import { cn } from "cn";
 
-const SPOKES = 8
+const SPOKES = 8;
 
 /** A macOS style activity indicator of spokes that fade around the circle. */
 function Spinner({ className, ...props }: React.ComponentProps<"svg">) {
@@ -32,7 +32,7 @@ function Spinner({ className, ...props }: React.ComponentProps<"svg">) {
         />
       ))}
     </svg>
-  )
+  );
 }
 
-export { Spinner }
+export { Spinner };

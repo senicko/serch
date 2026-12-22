@@ -4,9 +4,9 @@ import {
   type Api,
   type Method,
   type ProblemDetails,
-} from "./api"
+} from "./api";
 
-const NO_CONTENT = 204
+const NO_CONTENT = 204;
 
 function unavailable(status: number) {
   return new ApiError({
@@ -14,7 +14,7 @@ function unavailable(status: number) {
     title: "The server is unavailable",
     status,
     detail: "The server could not be reached. Try again in a moment.",
-  })
+  });
 }
 
 function isProblem(value: unknown): value is ProblemDetails {
@@ -25,7 +25,7 @@ function isProblem(value: unknown): value is ProblemDetails {
     typeof value.type === "string" &&
     "title" in value &&
     typeof value.title === "string"
-  )
+  );
 }
 
 /** Creates an Api that sends its requests to the given origin with fetch. */
@@ -38,24 +38,24 @@ export function createHttpApi(origin: string): Api {
         headers: body && { "Content-Type": "application/json" },
         body: body && JSON.stringify(body),
       }).catch(() => {
-        throw unavailable(0)
-      })
+        throw unavailable(0);
+      });
 
       if (response.status === NO_CONTENT) {
-        return undefined as T
+        return undefined as T;
       }
 
       const answer: unknown = await response.json().catch(() => {
-        throw unavailable(response.status)
-      })
+        throw unavailable(response.status);
+      });
 
       if (!response.ok) {
         throw isProblem(answer)
           ? new ApiError(answer)
-          : unavailable(response.status)
+          : unavailable(response.status);
       }
 
-      return answer as T
+      return answer as T;
     },
-  }
+  };
 }

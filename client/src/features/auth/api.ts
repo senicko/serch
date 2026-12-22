@@ -1,22 +1,22 @@
-import { api } from "@/integrations/api"
+import { api } from "@/integrations/api";
 
 export interface User {
-  id: string
-  email: string
+  id: string;
+  email: string;
 }
 
 interface SessionAnswer {
-  user: User
+  user: User;
 }
 
-export const LOGIN_REQUIRED = "/problems/login-required"
-export const INVALID_REQUEST = "/problems/invalid-request"
+export const LOGIN_REQUIRED = "/problems/login-required";
+export const INVALID_REQUEST = "/problems/invalid-request";
 
 /** Emails a login code and resolves the login ID it belongs to. */
 export const requestCode = (email: string) =>
   api
     .request<{ login_id: string }>("POST", "/auth/codes", { email })
-    .then((answer) => answer.login_id)
+    .then((answer) => answer.login_id);
 
 /** Exchanges a code for a session cookie and resolves the user. */
 export const logIn = (loginId: string, code: string) =>
@@ -25,13 +25,13 @@ export const logIn = (loginId: string, code: string) =>
       login_id: loginId,
       code,
     })
-    .then((answer) => answer.user)
+    .then((answer) => answer.user);
 
 /** The logged-in user. Rejects with the login required problem when there is none. */
 export const getUser = () =>
   api
     .request<SessionAnswer>("GET", "/auth/session")
-    .then((answer) => answer.user)
+    .then((answer) => answer.user);
 
 /** Ends the current session. */
-export const logOut = () => api.request<void>("DELETE", "/auth/session")
+export const logOut = () => api.request<void>("DELETE", "/auth/session");

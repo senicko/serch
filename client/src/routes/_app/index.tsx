@@ -1,10 +1,10 @@
-import { createFileRoute } from "@tanstack/react-router"
+import { createFileRoute } from "@tanstack/react-router";
 
-import { Markdown } from "@/components/markdown"
+import { Markdown } from "@/components/markdown";
 
 export const Route = createFileRoute("/_app/")({
   component: HomePage,
-})
+});
 
 const WELCOME = `
 # Welcome to serch
@@ -25,12 +25,12 @@ Answers will be rendered from Markdown, like this page:
 def score(query: list[float], chunk: list[float]) -> float:
     return sum(q * c for q, c in zip(query, chunk, strict=True))
 \`\`\`
-`
+`;
 
 function HomePage() {
   return (
     <main className="mx-auto w-full max-w-2xl px-6 py-8">
       <Markdown markdown={WELCOME} />
     </main>
-  )
+  );
 }

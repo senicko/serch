@@ -1,18 +1,18 @@
-import { Link } from "@tanstack/react-router"
-import { LogOutIcon } from "lucide-react"
+import { Link } from "@tanstack/react-router";
+import { LogOutIcon } from "lucide-react";
 
-import { Button } from "@/components/ui/button"
-import { Spinner } from "@/components/ui/spinner"
-import type { User } from "@/features/auth/api"
+import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
+import type { User } from "@/features/auth/api";
 
-import { useLogOut } from "../-hooks/use-log-out"
+import { useLogOut } from "../-hooks/use-log-out";
 
 interface AppHeaderProps {
-  user: User
+  user: User;
 }
 
 export function AppHeader({ user }: AppHeaderProps) {
-  const { mutate, error, isPending } = useLogOut()
+  const { mutate, error, isPending } = useLogOut();
 
   return (
     <header className="flex h-12 shrink-0 items-center gap-3 border-b px-4">
@@ -37,5 +37,5 @@ export function AppHeader({ user }: AppHeaderProps) {
         Log out
       </Button>
     </header>
-  )
+  );
 }

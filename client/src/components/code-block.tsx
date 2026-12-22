@@ -1,41 +1,41 @@
-import { useEffect, useState } from "react"
-import { CheckIcon, CopyIcon } from "lucide-react"
-import hljs from "highlight.js/lib/common"
+import { useEffect, useState } from "react";
+import { CheckIcon, CopyIcon } from "lucide-react";
+import hljs from "highlight.js/lib/common";
 
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/ui/button";
 
-const COPIED_MS = 2000
+const COPIED_MS = 2000;
 
 interface CodeBlockProps {
-  code: string
+  code: string;
   /** The language of the fence, empty when it has none. */
-  language: string
+  language: string;
 }
 
 /** A fenced code block with its language, a copy button and syntax highlighting. */
 export function CodeBlock({ code, language }: CodeBlockProps) {
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useState(false);
 
   const highlighted = hljs.getLanguage(language)
     ? hljs.highlight(code, { language, ignoreIllegals: true }).value
-    : undefined
+    : undefined;
 
   useEffect(() => {
     if (!copied) {
-      return
+      return;
     }
 
-    const timeout = setTimeout(() => setCopied(false), COPIED_MS)
+    const timeout = setTimeout(() => setCopied(false), COPIED_MS);
 
-    return () => clearTimeout(timeout)
-  }, [copied])
+    return () => clearTimeout(timeout);
+  }, [copied]);
 
   const copy = () => {
     navigator.clipboard
       .writeText(code)
       .then(() => setCopied(true))
-      .catch((error: unknown) => console.error(error))
-  }
+      .catch((error: unknown) => console.error(error));
+  };
 
   return (
     <figure className="overflow-hidden rounded-xl border bg-muted">
@@ -62,5 +62,5 @@ export function CodeBlock({ code, language }: CodeBlockProps) {
         )}
       </pre>
     </figure>
-  )
+  );
 }

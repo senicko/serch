@@ -1,11 +1,11 @@
-import { Link } from "@tanstack/react-router"
+import { Link } from "@tanstack/react-router";
 
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/ui/button";
 
 export function RouteNotFound({
   message = "This page does not exist.",
 }: {
-  message?: string
+  message?: string;
 }) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
@@ -15,5 +15,5 @@ export function RouteNotFound({
         Go to the start page
       </Button>
     </div>
-  )
+  );
 }

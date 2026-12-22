@@ -1,10 +1,10 @@
-import { useRouter, type ErrorComponentProps } from "@tanstack/react-router"
-import { CircleAlertIcon } from "lucide-react"
+import { useRouter, type ErrorComponentProps } from "@tanstack/react-router";
+import { CircleAlertIcon } from "lucide-react";
 
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/ui/button";
 
 export function RouteError({ error }: ErrorComponentProps) {
-  const router = useRouter()
+  const router = useRouter();
 
   return (
     <div
@@ -20,5 +20,5 @@ export function RouteError({ error }: ErrorComponentProps) {
         Try again
       </Button>
     </div>
-  )
+  );
 }
