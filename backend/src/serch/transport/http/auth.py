@@ -4,9 +4,9 @@ from flask import Blueprint, Response, abort, g, make_response, request
 from flask.typing import ResponseReturnValue
 from pydantic import BaseModel, EmailStr, Field
 
-from serch.api.requests import parse_body
-from serch.auth import AuthService, TooManyCodes, User
-from serch.auth.service import SESSION_LIFETIME
+from serch.application.auth.service import SESSION_LIFETIME, AuthService, TooManyCodes
+from serch.domain.auth.models import User
+from serch.transport.http.requests import parse_body
 
 SESSION_COOKIE = "__Host-session"
 

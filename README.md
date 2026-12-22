@@ -64,5 +64,6 @@ Commit the migration together with the updated `db/schema.sql`. Never edit a mig
 uv run ruff format --check
 uv run ruff check
 uv run ty check
+uv run lint-imports
 uv run pytest
 ```

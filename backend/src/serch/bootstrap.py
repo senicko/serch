@@ -1,41 +1,46 @@
 """Composition root."""
 
 from dataclasses import dataclass
-from functools import partial
 
+from flask import Flask
 from psycopg_pool import ConnectionPool
 
-from serch.auth import AuthService, AuthUnitOfWork
-from serch.auth.smtp import SmtpMailer
+from serch.application.auth.service import AuthService
 from serch.config import Settings
+from serch.infrastructure.email.smtp import SmtpMailer
+from serch.infrastructure.persistence.postgres.auth import PostgresAuthUnitOfWork
+from serch.infrastructure.persistence.postgres.health import check_database
+from serch.transport.http.app import create_app
 
 
 @dataclass(frozen=True)
-class WebServices:
-    """Dependencies of the web process."""
+class WebProcess:
+    """The Flask app and the resources it uses."""
 
+    app: Flask
     pool: ConnectionPool
-    auth: AuthService
-    app_origin: str
 
 
-def build_web(settings: Settings) -> WebServices:
+def build_web(settings: Settings) -> WebProcess:
     """
-    Build the web process dependencies and open the database pool.
+    Build the web process and open the database pool.
 
     The caller must close `pool`.
     """
 
     pool = ConnectionPool(settings.database_url, min_size=1, max_size=10, open=True)
     mailer = SmtpMailer(settings.smtp_host, settings.smtp_port, settings.mail_from)
+
     auth = AuthService(
-        unit_of_work=partial(AuthUnitOfWork, pool),
+        unit_of_work=lambda: PostgresAuthUnitOfWork(pool),
         mailer=mailer,
         secret_key=settings.secret_key.get_secret_value(),
     )
 
-    return WebServices(
-        pool=pool,
+    app = create_app(
         auth=auth,
         app_origin=settings.app_origin,
+        check_health=lambda: check_database(pool),
     )
+
+    return WebProcess(app=app, pool=pool)

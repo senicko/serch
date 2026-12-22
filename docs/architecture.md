@@ -43,24 +43,32 @@ docs/
 compose.yaml   local services
 ```
 
-Inside `backend/`:
+Inside `backend/`, code is grouped by layer first, then by block:
 
 ```text
 src/serch/
-  config.py      settings, read once at startup
-  auth/          who is this user?
-  api/           HTTP in, JSON or SSE out
-  projects/      projects, chats, messages, document records
-  runs/          starting, cancelling and streaming background work
-  ingestion/     file → chunks → vectors → facts
-  knowledge/     storing and searching both graphs
-  agents/        coordinator, subagents and their tools
-  llm/           the only code that knows about OpenRouter
-  db.py          transactions (Unit of Work)
-  bootstrap.py   builds the real adapters and connects them
-  web.py         entry point: Flask
-  worker.py      entry point: Dramatiq
+  domain/            data types and rules; no libraries for storage or HTTP
+    auth/
+  application/       use cases, and Protocols for what they need
+    auth/            service.py, ports.py
+  infrastructure/    implementations of those Protocols
+    email/
+    persistence/postgres/
+  transport/         ways into the app
+    http/            Flask routes, CORS, request parsing
+  config.py          settings, read once at startup
+  bootstrap.py       builds the real classes and connects them
+  web.py             entry point: Flask
+  worker.py          entry point: Dramatiq (later)
 ```
+
+Imports point only downwards:
+
+```text
+web, worker → bootstrap → transport, infrastructure → application → domain
+```
+
+Import Linter checks this in CI. The blocks still to come (`projects`, `runs`, `ingestion`, `knowledge`, `agents`) each get a folder in the layers they need:
 
 | Block | May use | Must not know about |
 |---|---|---|
@@ -73,7 +81,7 @@ src/serch/
 
 At runtime, `worker.py` takes a job, calls `agents` or `ingestion`, and passes the resulting events to `runs`. `bootstrap.py` decides which concrete implementations they receive. So `agents` can be tested without Redis or Flask.
 
-These rules can be checked automatically with [Import Linter](https://import-linter.readthedocs.io/en/stable/).
+The layer rules are in `pyproject.toml`; see [Import Linter](https://import-linter.readthedocs.io/en/stable/). Rules between blocks are added as the blocks appear.
 
 ## 3. Data: what lives where
 
@@ -105,12 +113,12 @@ Three rules:
 A **port** is a small interface describing what our code needs. An **adapter** implements it with a particular technology.
 
 ```python
-# knowledge/ports.py: what we need
+# application/knowledge/ports.py: what we need
 class ChunkIndex(Protocol):
     def search(self, project_id: UUID, query: str, limit: int) -> list[ChunkHit]: ...
 
 
-# knowledge/lancedb.py: one way to provide it
+# infrastructure/persistence/lancedb/chunks.py: one way to provide it
 class LanceChunkIndex:
     def __init__(self, db: DBConnection, embedder: Embedder) -> None: ...
     def search(self, project_id: UUID, query: str, limit: int) -> list[ChunkHit]: ...
@@ -118,7 +126,7 @@ class LanceChunkIndex:
 
 `LanceChunkIndex` does not inherit from `ChunkIndex`. With `Protocol`, matching methods are enough, and ty checks the match.
 
-**Decision: add a port only when it earns its place.** It must have a second implementation we expect to use, or replace something slow, paid or unpredictable in tests.
+**Decision: the application layer uses a Protocol for everything outside it.** Without one, a service would have to import infrastructure. Services themselves have no Protocol: controllers may import the application layer directly, and each service has one implementation.
 
 | Port | Owned by | Real adapter | Other adapter | Why it earns a port |
 |---|---|---|---|---|
@@ -130,11 +138,11 @@ class LanceChunkIndex:
 | `EventLog` | runs | Redis Streams | In-memory list | Lets us test streaming logic without Redis |
 | `JobQueue` | runs | Dramatiq | Run immediately | Lets us test the API without a worker |
 | `Mailer` | auth | SMTP | In-memory list | Lets us test login rules without a mail server |
+| `AuthUnitOfWork`, `AuthRepository` | auth | Postgres | None | Keeps psycopg out of the service |
 
 **No port for these:**
 
 - **Chat models.** LangChain's `BaseChatModel` already is that interface. Wrapping it again would hide useful features.
-- **Postgres.** We do not plan to replace it, and a fake would hide real SQL errors. Tests use a real test database.
 - **Flask.** It is already an outer layer that calls our code.
 
 A port hides which *library* we use, not every difference. Ingestion still has to know that a newly written chunk may not be visible immediately.
@@ -180,12 +188,12 @@ Read: [Dependency Injection](https://martinfowler.com/articles/injection.html) �
 
 ### Layers and transactions
 
-| Layer | Job | Must not |
+| Part | Job | Must not |
 |---|---|---|
-| Controller (`api/`) | Validate input, choose status codes, set cookies | Contain rules or SQL |
-| Service (`service.py`) | Rules, order of steps, when to commit | Contain SQL or know about HTTP |
-| Unit of Work (`unit_of_work.py`) | One transaction and the repositories that share it | Contain rules |
-| Repository (`repository.py`) | SQL in, typed objects out | Commit or make decisions |
+| Controller (`transport/http/`) | Validate input, choose status codes, set cookies | Contain rules or SQL |
+| Service (`application/*/service.py`) | Rules, order of steps, when to commit | Contain SQL or know about HTTP |
+| Unit of Work (`infrastructure/persistence/postgres/`) | One transaction and the repositories that share it | Contain rules |
+| Repository (same file) | SQL in, typed objects out | Commit or make decisions |
 
 ```python
 with self.unit_of_work() as uow:
@@ -194,7 +202,7 @@ with self.unit_of_work() as uow:
     uow.commit()
 ```
 
-This follows [chapter 6 of Architecture Patterns with Python](https://www.cosmicpython.com/book/chapter_06_uow): nothing is saved without `commit()`. We differ in two ways. Services are shared between threads, so they create a new Unit of Work for each operation. We also have no abstract or fake version.
+This follows [chapter 6 of Architecture Patterns with Python](https://www.cosmicpython.com/book/chapter_06_uow): nothing is saved without `commit()`. We differ in two ways. Services are shared between threads, so they create a new Unit of Work for each operation. We also have no fake version, because a fake cannot test locks or constraints: the tests use real Postgres.
 
 A Unit of Work covers only Postgres. Email, Redis and LanceDB cannot be rolled back, so they are used after the commit.
 
@@ -218,7 +226,7 @@ A Unit of Work covers only Postgres. Email, Redis and LanceDB cannot be rolled b
 
 | Pattern | Why not now |
 |---|---|
-| Repository interfaces and fake repositories | Postgres will not be replaced, and a fake cannot test locks or constraints |
+| Fake repositories | They cannot test locks or constraints |
 | CQRS and event sourcing | They solve scale and audit problems we do not have |
 | Generic `BaseRepository` | Each block needs different queries |
 

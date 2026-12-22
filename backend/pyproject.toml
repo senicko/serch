@@ -48,7 +48,29 @@ addopts = ["--import-mode=importlib", "--strict-markers", "--strict-config"]
 
 [dependency-groups]
 dev = [
+    "import-linter>=2.18",
     "pytest>=9.2.0",
     "ruff>=0.17.8",
     "ty>=1.5.0",
 ]
+
+[tool.importlinter]
+root_package = "serch"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Layers import only downwards"
+type = "layers"
+layers = [
+    "serch.web",
+    "serch.bootstrap",
+    "serch.transport | serch.infrastructure | serch.config",
+    "serch.application",
+    "serch.domain",
+]
+
+[[tool.importlinter.contracts]]
+name = "Domain and application do not know the technology"
+type = "forbidden"
+source_modules = ["serch.domain", "serch.application"]
+forbidden_modules = ["flask", "psycopg", "psycopg_pool", "redis"]

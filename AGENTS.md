@@ -1,9 +1,11 @@
 # Layers
 
-- `api/` → `service.py` → `unit_of_work.py` → `repository.py`. Never skip a layer.
-- SQL only in repositories. Repositories never commit.
-- One unit of work class per service; add repositories to it as needed.
+- `transport` → `application` → `domain`. `infrastructure` implements the Protocols in `application/*/ports.py`.
+- Controllers call services only. SQL only in repositories. Repositories never commit.
+- One unit of work per service, exposing only the repositories it needs.
 - No email, HTTP, LLM, Redis or LanceDB calls inside a unit of work.
+- Document a method on its Protocol, not on the implementation.
+- `uv run lint-imports` must pass.
 
 # Python formatting
 
@@ -21,7 +23,6 @@
 
 # Tests
 
-- Mirror the source: `src/serch/auth/service.py` → `tests/auth/test_service.py`.
-- `tests/db`: rules enforced by the database schema.
+- Mirror the source: `src/serch/application/auth/service.py` → `tests/application/auth/test_service.py`.
 - `tests/support`: helpers. `conftest.py`: fixtures only, in the narrowest folder that needs them.
 - Name tests after behaviour, not functions.

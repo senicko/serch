@@ -1,6 +1,6 @@
 from uuid import uuid4
 
-from serch.auth.smtp import SmtpMailer
+from serch.infrastructure.email.smtp import SmtpMailer
 from tests.support.mailpit import delete_mail, inbox, read_mail
 
 

@@ -8,9 +8,8 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 from uuid import UUID
 
-from serch.auth.models import NewSession, User
-from serch.auth.ports import Mailer
-from serch.auth.unit_of_work import AuthUnitOfWork
+from serch.application.auth.ports import AuthUnitOfWork, Mailer
+from serch.domain.auth.models import NewSession, User
 
 CODE_LIFETIME = timedelta(minutes=10)
 CODE_RETENTION = timedelta(days=1)

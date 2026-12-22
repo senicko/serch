@@ -10,8 +10,7 @@ from flask.testing import FlaskClient
 from psycopg_pool import ConnectionPool
 from pydantic import SecretStr
 
-from serch.api import create_app
-from serch.bootstrap import WebServices, build_web
+from serch.bootstrap import WebProcess, build_web
 from serch.config import Settings
 
 ROOT = Path(__file__).parent.parent
@@ -64,23 +63,23 @@ def settings(migrated_database: str) -> Settings:
 
 
 @pytest.fixture
-def services(settings: Settings) -> Iterator[WebServices]:
-    """Web services backed by the test database. All users and codes are deleted after the test."""
+def web(settings: Settings) -> Iterator[WebProcess]:
+    """Web process backed by the test database. All users and codes are deleted after the test."""
 
-    services = build_web(settings)
-    yield services
+    web = build_web(settings)
+    yield web
 
-    with services.pool.connection() as conn:
+    with web.pool.connection() as conn:
         conn.execute("TRUNCATE users, login_codes CASCADE")
 
-    services.pool.close()
+    web.pool.close()
 
 
 @pytest.fixture
-def pool(services: WebServices) -> ConnectionPool:
-    return services.pool
+def pool(web: WebProcess) -> ConnectionPool:
+    return web.pool
 
 
 @pytest.fixture
-def client(services: WebServices) -> FlaskClient:
-    return create_app(services).test_client()
+def client(web: WebProcess) -> FlaskClient:
+    return web.app.test_client()

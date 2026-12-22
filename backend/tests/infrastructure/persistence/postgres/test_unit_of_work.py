@@ -1,7 +1,7 @@
 import pytest
 from psycopg_pool import ConnectionPool
 
-from serch.db import UnitOfWork
+from serch.infrastructure.persistence.postgres.unit_of_work import UnitOfWork
 
 
 def add_user(uow: UnitOfWork) -> None:

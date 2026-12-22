@@ -4,16 +4,23 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import timedelta
-from functools import partial
 from typing import Any, cast
 from uuid import UUID, uuid4
 
 import pytest
 from psycopg_pool import ConnectionPool
 
-from serch.auth import AuthService, AuthUnitOfWork, NewSession, TooManyCodes, User
-from serch.auth.repository import AuthRepository
-from serch.auth.service import MAX_ATTEMPTS_PER_CODE, MAX_CODES_PER_HOUR
+from serch.application.auth.service import (
+    MAX_ATTEMPTS_PER_CODE,
+    MAX_CODES_PER_HOUR,
+    AuthService,
+    TooManyCodes,
+)
+from serch.domain.auth.models import NewSession, User
+from serch.infrastructure.persistence.postgres.auth import (
+    PostgresAuthRepository,
+    PostgresAuthUnitOfWork,
+)
 
 EMAIL = "ada@example.com"
 
@@ -39,7 +46,7 @@ def mailer() -> MemoryMailer:
 
 @pytest.fixture
 def auth(pool: ConnectionPool, mailer: MemoryMailer) -> AuthService:
-    return AuthService(partial(AuthUnitOfWork, pool), mailer, "test-only-secret-key")
+    return AuthService(lambda: PostgresAuthUnitOfWork(pool), mailer, "test-only-secret-key")
 
 
 def wrong(code: str) -> str:
@@ -109,7 +116,7 @@ def test_failed_login_leaves_the_code_usable(
     login_id = auth.request_code(EMAIL)
 
     with monkeypatch.context() as patch:
-        patch.setattr(AuthRepository, "add_session", fail)
+        patch.setattr(PostgresAuthRepository, "add_session", fail)
 
         with pytest.raises(ConnectionError):
             auth.log_in(login_id, mailer.last_code())
