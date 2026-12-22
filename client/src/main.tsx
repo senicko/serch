@@ -6,7 +6,12 @@ import { RouterProvider } from "@tanstack/react-router";
 import "@/index.css";
 import { queryClient, router } from "@/router";
 
-createRoot(document.getElementById("root")!).render(
+const rootElement = document.getElementById("root");
+if (!rootElement) {
+  throw new Error("index.html has no #root element.");
+}
+
+createRoot(rootElement).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />

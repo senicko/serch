@@ -36,10 +36,6 @@ export function LoginCodeForm({ email, loginId }: LoginCodeFormProps) {
   const logInMutation = useLogInMutation(loginId);
   const requestLoginCodeMutation = useRequestLoginCodeMutation();
 
-  const isBusy = logInMutation.isPending || requestLoginCodeMutation.isPending;
-  const error = requestLoginCodeMutation.error ?? logInMutation.error;
-  const isNewLoginCodeSent = requestLoginCodeMutation.isSuccess && !error;
-
   const form = useForm({
     defaultValues: { code: "" },
     onSubmit: ({ value }) =>
@@ -47,6 +43,10 @@ export function LoginCodeForm({ email, loginId }: LoginCodeFormProps) {
         onError: () => form.reset(),
       }),
   });
+
+  const isBusy = logInMutation.isPending || requestLoginCodeMutation.isPending;
+  const error = requestLoginCodeMutation.error ?? logInMutation.error;
+  const isNewLoginCodeSent = requestLoginCodeMutation.isSuccess && !error;
 
   const handleResend = () => {
     requestLoginCodeMutation.mutate(email, {

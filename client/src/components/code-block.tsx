@@ -16,10 +16,6 @@ interface CodeBlockProps {
 export function CodeBlock({ code, language }: CodeBlockProps) {
   const [isCopied, setIsCopied] = useState(false);
 
-  const highlighted = hljs.getLanguage(language)
-    ? hljs.highlight(code, { language, ignoreIllegals: true }).value
-    : undefined;
-
   useEffect(() => {
     if (!isCopied) {
       return;
@@ -29,6 +25,10 @@ export function CodeBlock({ code, language }: CodeBlockProps) {
 
     return () => clearTimeout(timeout);
   }, [isCopied]);
+
+  const highlighted = hljs.getLanguage(language)
+    ? hljs.highlight(code, { language, ignoreIllegals: true }).value
+    : undefined;
 
   const handleCopy = () => {
     navigator.clipboard
