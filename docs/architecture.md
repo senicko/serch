@@ -38,7 +38,7 @@ This is a monorepo. Each side keeps its own tools and lockfile, and the root hol
 
 ```text
 backend/       Python: uv, Ruff, ty, pytest
-frontend/      React and TypeScript, added with the first page
+client/        React and TypeScript: pnpm, Vite, ESLint, Prettier
 docs/
 compose.yaml   local services
 ```
@@ -538,7 +538,7 @@ Set retries deliberately: ingestion may retry, but an agent run should not, beca
 
 **Job:** project list, documents with status, chat, live agent activity and clickable citations.
 
-**Decision:** a React client in `frontend/`, built with Vite and TypeScript. It costs a second toolchain, but suits live agent activity better than Flask templates. TypeScript types are generated from the backend's Pydantic models, so the two sides cannot drift apart unnoticed.
+**Decision:** a React client in `client/`, built with Vite and TypeScript. TanStack Router handles pages, TanStack Query holds server data, and zustand holds the little state that belongs only to the browser. It costs a second toolchain, but suits live agent activity better than Flask templates. Types are written by hand for now. Once there are more endpoints, they should be generated from the backend's Pydantic models, so the two sides cannot drift apart unnoticed.
 
 ---
 

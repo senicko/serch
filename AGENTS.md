@@ -1,3 +1,5 @@
+Rules for `client/` are in `client/AGENTS.md`. The rest of this file covers `backend/`.
+
 # Layers
 
 - `transport` → `application` → `domain`. `infrastructure` implements the Protocols in `application/*/ports.py`.

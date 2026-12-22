@@ -11,18 +11,29 @@ cd backend
 uv sync
 ./scripts/migrate.sh
 cp .env.example .env  # then fill in SECRET_KEY
+cd ../client
+pnpm install
 ```
 
 ## Run
 
-Run this and all the commands below from `backend/`.
+Start the API from `backend/`:
 
 ```bash
 uv run flask --app serch.web:create run --port 8000 --debug
 ```
 
+Start the client from `client/`, in a second terminal:
+
+```bash
+pnpm dev
+```
+
+Then open <https://app.serch.localhost:8443>. Login codes arrive in Mailpit.
+
 | Service                | Address                 |
 | ---------------------- | ----------------------- |
+| App                    | <https://app.serch.localhost:8443> |
 | API                    | <https://api.serch.localhost:8443> |
 | Postgres               | `127.0.0.1:5432`        |
 | Redis                  | `127.0.0.1:6380`        |
@@ -49,6 +60,8 @@ security remove-trusted-cert caddy/root.crt
 
 ## Database changes
 
+Run these from `backend/`.
+
 Create a migration, edit the new file in `backend/db/migrations`, then apply it:
 
 ```bash
@@ -59,6 +72,8 @@ dbmate new add_something
 Commit the migration together with the updated `db/schema.sql`. Never edit a migration that others have already applied; add a new one.
 
 ## Checks
+
+Backend, from `backend/`:
 
 ```bash
 uv run ruff format --check
@@ -72,4 +87,13 @@ The unit tests need no Docker services:
 
 ```bash
 uv run pytest tests/unit
+```
+
+Client, from `client/`:
+
+```bash
+pnpm format:check
+pnpm lint
+pnpm test
+pnpm build
 ```

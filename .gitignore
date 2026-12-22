@@ -19,10 +19,16 @@ htmlcov/
 # Flask
 instance/
 
+# Node
+node_modules/
+.tanstack/
+*.tsbuildinfo
+
 # Secrets
 .env
 .env.*
 !.env.example
+!.env.development
 
 # Local data
 /backend/data/

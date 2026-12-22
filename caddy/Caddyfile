@@ -11,6 +11,11 @@
 }
 
 # Names ending in .localhost automatically get certificates from Caddy's own local authority.
+app.serch.localhost {
+	# Vite runs on the host, not in Docker.
+	reverse_proxy host.docker.internal:5173
+}
+
 api.serch.localhost {
 	# Flask runs on the host, not in Docker.
 	reverse_proxy host.docker.internal:8000
