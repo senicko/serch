@@ -2,6 +2,7 @@ from flask import Flask, abort, request
 from flask.typing import ResponseReturnValue
 from werkzeug.exceptions import HTTPException
 
+from research.api.auth import auth_blueprint
 from research.bootstrap import WebServices
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
@@ -27,4 +28,5 @@ def create_app(services: WebServices) -> Flask:
             conn.execute("SELECT 1")
         return {"status": "ok"}
 
+    app.register_blueprint(auth_blueprint(services.auth, cookie_secure=services.cookie_secure))
     return app

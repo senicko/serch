@@ -118,7 +118,7 @@ class LanceChunkIndex:
 | `ResearchWorkflow` | agents | Single agent | Parallel, planned graph, Deep Agents | Comparing them is the research subject |
 | `EventLog` | runs | Redis Streams | In-memory list | Lets us test streaming logic without Redis |
 | `JobQueue` | runs | Dramatiq | Run immediately | Lets us test the API without a worker |
-| `Mailer` | auth | SMTP | In-memory list | Lets us test sign-up rules without a mail server |
+| `Mailer` | auth | SMTP | In-memory list | Lets us test login rules without a mail server |
 
 **No port for these:**
 
@@ -222,11 +222,30 @@ Further reading: [Architecture Patterns with Python](https://www.cosmicpython.co
 | JWT in a header | Suits mobile apps and third-party APIs | Hard to revoke; browser `EventSource` cannot send custom headers |
 | External provider | No password handling | Another service and OAuth to learn first |
 
-**Decision:** session cookies with Flask-Login. Begin with one fixed development user, but put `user_id` on projects from day one. Real login can then be added without redesigning the data.
+**Decision:** log in with a six-digit code sent by email, then use our own sessions in Postgres. There are no passwords to store or reset, and the first login creates the account. The cost is that login depends on email, and anyone who can read the inbox can log in.
 
-**Email:** sign-up confirmation and password reset send real SMTP messages to Mailpit, which catches everything and delivers nothing. Tests create an account with a made-up address, read the message through Mailpit's API and follow its link. In production, only the SMTP settings change.
+```text
+POST /auth/codes    {email}           → 202 {login_id}, code sent by email
+POST /auth/session  {login_id, code}  → 201 + session cookie
+GET  /auth/session                    → current user, or 401
+DELETE /auth/session                  → 204, session deleted
+```
 
-**Read:** [Flask-Login](https://flask-login.readthedocs.io/en/latest/) · [Flask security](https://flask.palletsprojects.com/en/stable/web-security/) · [OWASP sessions](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html) · [Mailpit](https://mailpit.axllent.org/docs/)
+| Rule | Attack it limits |
+|---|---|
+| A code lasts 10 minutes, works once and allows 5 attempts | Guessing |
+| 5 codes per email address per hour | Guessing across many codes; flooding an inbox |
+| Codes and session tokens are stored only as hashes | A leaked database |
+| Cookie is `HttpOnly`, `SameSite=Lax` and, in production, `Secure` | Script theft, cross-site requests, network snooping |
+| Cross-site changes are refused using `Sec-Fetch-Site` | Cross-site request forgery |
+
+We do not use Flask-Login. It keeps the user ID in a signed cookie, while a row per session lets us end one device's session immediately.
+
+**Before opening this to the public:** add a limit per IP address, plus encryption and a login for the production mail server.
+
+**Email:** in development, Mailpit catches every message and delivers nothing. Tests log in with made-up addresses and read the code through Mailpit's API.
+
+**Read:** [Flask security](https://flask.palletsprojects.com/en/stable/web-security/) · [OWASP sessions](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html) · [Mailpit](https://mailpit.axllent.org/docs/)
 
 **Check yourself:** user A is logged in and guesses the ID of user B's project. Which line of code stops them?
 
@@ -478,14 +497,13 @@ Each milestone works on its own and teaches one main idea.
 
 | # | Build | You learn | Finished when |
 |---|---|---|---|
-| 1 | Foundation, projects and chats, development user | Project structure, dependency injection, SQL, migrations | You can create a project and a chat through the API |
+| 1 | Foundation, email login, projects and chats | Project structure, dependency injection, SQL, migrations, web security | User A can create a project and a chat, and user B cannot reach them |
 | 2 | LLM gateway and a small command-line test | Models, tools, structured output | Flash returns valid JSON and an embedding call works |
 | 3 | Parse, chunk, embed and search | Retrieval, ports and adapters | Searching a real paper returns the right passage |
 | 4 | Runs and streaming with one agent | Queues, Streams, SSE | Reloading mid-answer loses nothing |
 | 5 | Chat page with citations | Provenance | Clicking a citation shows its source |
 | 6 | `parallel`, then `planned`, then `deep` workflows | Multi-agent design, Strategy | All four workflows are compared on the same questions |
 | 7 | Subject graph | Extraction, entity resolution | A cross-paper question uses graph facts |
-| 8 | Real login | Web security | User A cannot reach user B's project |
 
 Create each port in the milestone that first needs it, not all of them at the start.
 
@@ -495,4 +513,3 @@ From milestone 3, keep about 15 questions with known answers for one set of pape
 
 - Embeddings: `bge-m3` (cheaper) or `mistral-embed` (all Mistral)? The test questions can decide.
 - PDF parsing: is PyMuPDF good enough for your papers? Compare it with Docling in milestone 3.
-- Will anyone else use this? If not, login can stay last.

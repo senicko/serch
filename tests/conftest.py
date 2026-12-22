@@ -62,6 +62,9 @@ def settings(migrated_database: str) -> Settings:
 def services(settings: Settings) -> Iterator[WebServices]:
     services = build_web(settings)
     yield services
+    # The app commits its changes, so remove them for the next test.
+    with services.pool.connection() as conn:
+        conn.execute("TRUNCATE users, login_codes CASCADE")
     services.pool.close()
 
 

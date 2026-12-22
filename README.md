@@ -9,10 +9,18 @@ brew install dbmate
 uv sync
 docker compose up --detach --wait
 ./scripts/migrate.sh
+cp .env.example .env  # then fill in SECRET_KEY
+```
+
+## Run
+
+```bash
+uv run flask --app research.web:create run --port 8000 --debug
 ```
 
 | Service | Address |
 |---|---|
+| API | <http://127.0.0.1:8000> |
 | Postgres | `127.0.0.1:5432` |
 | Redis | `127.0.0.1:6380` |
 | Mailpit, sending email | `127.0.0.1:1025` |
