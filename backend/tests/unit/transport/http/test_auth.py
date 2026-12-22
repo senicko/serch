@@ -4,12 +4,20 @@ from uuid import uuid4
 
 import pytest
 from flask.testing import FlaskClient
+from werkzeug.test import TestResponse
 
 from serch.domain.auth.errors import TooManyCodes
 from serch.domain.auth.models import NewSession, User
 
 USER = User(uuid4(), "ada@example.com")
 LOGIN = {"login_id": str(uuid4()), "code": "123456"}
+
+
+def assert_problem(response: TestResponse, status: int, problem_type: str) -> None:
+    assert response.content_type == "application/problem+json"
+    assert response.json is not None
+    assert response.status_code == response.json["status"] == status
+    assert response.json["type"] == problem_type
 
 
 def test_requesting_a_code_returns_the_login_id(client: FlaskClient, auth: Mock) -> None:
@@ -22,7 +30,8 @@ def test_requesting_a_code_returns_the_login_id(client: FlaskClient, auth: Mock)
 
 def test_too_many_codes_is_reported(client: FlaskClient, auth: Mock) -> None:
     auth.request_code.side_effect = TooManyCodes
-    assert client.post("/auth/codes", json={"email": USER.email}).status_code == 429
+    response = client.post("/auth/codes", json={"email": USER.email})
+    assert_problem(response, 429, "/problems/too-many-codes")
 
 
 @pytest.mark.parametrize(
@@ -44,7 +53,7 @@ def test_malformed_code_is_not_counted_as_an_attempt(
 def test_wrong_code_is_unauthorized(client: FlaskClient, auth: Mock) -> None:
     auth.log_in.return_value = None
     response = client.post("/auth/session", json=LOGIN)
-    assert response.status_code == 401
+    assert_problem(response, 401, "/problems/invalid-code")
     assert "Set-Cookie" not in response.headers
 
 
@@ -67,7 +76,7 @@ def test_session_shows_the_current_user(client: FlaskClient, auth: Mock) -> None
 
 
 def test_session_requires_a_login(client: FlaskClient) -> None:
-    assert client.get("/auth/session").status_code == 401
+    assert_problem(client.get("/auth/session"), 401, "/problems/login-required")
 
 
 def test_logout_ends_the_session_and_removes_the_cookie(client: FlaskClient, auth: Mock) -> None:

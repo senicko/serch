@@ -7,6 +7,11 @@
 - Document a method on its Protocol, not on the implementation.
 - `uv run lint-imports` must pass.
 
+# API errors
+
+- RFC 9457 problem details. Controllers raise `Problem`, never `abort`.
+- `type` is stable; do not rename it. `detail` tells the user what to do next.
+
 # Python formatting
 
 - Blank line before and after `with`, `if`, `for` and `try` blocks.

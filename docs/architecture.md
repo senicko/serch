@@ -314,6 +314,19 @@ GET  /chunks/<id>                   source passage for a citation
 
 `202 Accepted` means "I have taken the job, but it is not finished."
 
+**Errors** follow [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457.html) and use the content type `application/problem+json`:
+
+```json
+{
+  "type": "/problems/invalid-code",
+  "title": "The login code is not valid",
+  "status": 401,
+  "detail": "The code is wrong, has expired or was already used. Request a new one."
+}
+```
+
+Clients decide what to do from `type`, never from the text. Ordinary HTTP errors, such as 404, use `about:blank`. Validation errors add an `errors` list with a JSON Pointer to each invalid field.
+
 **Trade-off:** Flask is simple and mature, but each open SSE connection occupies a thread. FastAPI would hold many idle connections more cheaply. For a learning project, Flask with a threaded server is enough.
 
 **Read:** [Application factories](https://flask.palletsprojects.com/en/stable/patterns/appfactories/) · [Blueprints](https://flask.palletsprojects.com/en/stable/blueprints/) · [Streaming](https://flask.palletsprojects.com/en/stable/patterns/streaming/)

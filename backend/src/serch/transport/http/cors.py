@@ -1,6 +1,10 @@
 """Cross-origin access control."""
 
-from flask import Flask, Response, abort, request
+from http import HTTPStatus
+
+from flask import Flask, Response, request
+
+from serch.transport.http.problems import Problem
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
@@ -18,7 +22,12 @@ def allow_only(app: Flask, app_origin: str) -> None:
     def block_other_origins() -> None:
         origin = request.headers.get("Origin", app_origin)
         if request.method not in SAFE_METHODS and origin != app_origin:
-            abort(403, "This website may not use the API")
+            raise Problem(
+                HTTPStatus.FORBIDDEN,
+                "origin-not-allowed",
+                "This website may not use the API",
+                "Changes are accepted only from the serch web app.",
+            )
 
     @app.after_request
     def add_cors_headers(response: Response) -> Response:
