@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from flask import Flask
 from psycopg_pool import ConnectionPool
 
-from serch.application.auth.service import EmailCodeAuthService
+from serch.application.auth.service import LoginCodeAuthService
 from serch.config import Settings
 from serch.infrastructure.email.smtp import SmtpMailer
 from serch.infrastructure.persistence.postgres.auth import PostgresAuthUnitOfWork
@@ -31,14 +31,14 @@ def build_web(settings: Settings) -> WebProcess:
     pool = ConnectionPool(settings.database_url, min_size=1, max_size=10, open=True)
     mailer = SmtpMailer(settings.smtp_host, settings.smtp_port, settings.mail_from)
 
-    auth = EmailCodeAuthService(
+    auth_service = LoginCodeAuthService(
         unit_of_work=lambda: PostgresAuthUnitOfWork(pool),
         mailer=mailer,
         secret_key=settings.secret_key.get_secret_value(),
     )
 
     app = create_app(
-        auth=auth,
+        auth_service=auth_service,
         app_origin=settings.app_origin,
         check_health=lambda: check_database(pool),
     )

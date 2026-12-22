@@ -20,7 +20,7 @@ def parse_body[T: BaseModel](model: type[T]) -> T:
         return model.model_validate(request.get_json())
     except ValidationError as error:
         errors = [
-            FieldError(detail=item["msg"], pointer=json_pointer(item["loc"]))
+            FieldError(detail=item["msg"], pointer=format_json_pointer(item["loc"]))
             for item in error.errors()
         ]
 
@@ -33,7 +33,7 @@ def parse_body[T: BaseModel](model: type[T]) -> T:
         ) from error
 
 
-def json_pointer(location: tuple[int | str, ...]) -> str:
+def format_json_pointer(location: tuple[int | str, ...]) -> str:
     """Return the RFC 6901 JSON Pointer of a field as a URI fragment."""
 
     parts = (str(part).replace("~", "~0").replace("/", "~1") for part in location)

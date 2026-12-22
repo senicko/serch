@@ -9,7 +9,7 @@ from serch.domain.auth.models import LoginCode, NewSession, User
 class AuthService(Protocol):
     """Logs users in with single-use email codes and manages their sessions."""
 
-    def request_code(self, email: str) -> UUID:
+    def request_login_code(self, email: str) -> UUID:
         """
         Email a short-lived login code.
 
@@ -17,7 +17,7 @@ class AuthService(Protocol):
             The login ID to pass to `log_in` with the code.
 
         Raises:
-            TooManyCodes: The address has requested too many codes recently.
+            TooManyLoginCodesError: The address has requested too many codes recently.
         """
         ...
 
@@ -48,24 +48,24 @@ class Mailer(Protocol):
         ...
 
 
-class AuthRepository(Protocol):
+class AuthRepo(Protocol):
     """Login codes, sessions and users. Never commits."""
 
     def lock_email(self, email: str) -> None:
         """Block other transactions that lock the same email until this one ends."""
         ...
 
-    def delete_codes_older_than(self, age: timedelta) -> None: ...
+    def delete_login_codes_older_than(self, age: timedelta) -> None: ...
 
-    def count_codes_since(self, email: str, age: timedelta) -> int:
+    def count_login_codes_since(self, email: str, age: timedelta) -> int:
         """Count the codes created for an email within the last `age`."""
         ...
 
-    def add_code(self, email: str, code_hash: bytes, lifetime: timedelta) -> UUID:
+    def add_login_code(self, email: str, code_hash: bytes, lifetime: timedelta) -> UUID:
         """Store a login code and return its login ID."""
         ...
 
-    def claim_attempt(self, login_id: UUID, max_attempts: int) -> LoginCode | None:
+    def claim_login_attempt(self, login_id: UUID, max_attempts: int) -> LoginCode | None:
         """
         Count one login attempt and lock the code until the transaction ends.
 
@@ -74,7 +74,7 @@ class AuthRepository(Protocol):
         """
         ...
 
-    def mark_code_used(self, login_id: UUID) -> None: ...
+    def mark_login_code_used(self, login_id: UUID) -> None: ...
 
     def get_or_create_user(self, email: str) -> User:
         """Return the user with this email, ignoring case, creating it if needed."""
@@ -99,7 +99,7 @@ class AuthUnitOfWork(Protocol):
     """
 
     @property
-    def auth(self) -> AuthRepository: ...
+    def auth_repo(self) -> AuthRepo: ...
 
     def __enter__(self) -> Self: ...
 

@@ -9,7 +9,7 @@ from serch.transport.http.problems import Problem
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
 
-def allow_only(app: Flask, app_origin: str) -> None:
+def restrict_to_origin(app: Flask, app_origin: str) -> None:
     """
     Restrict browser access to a single origin.
 

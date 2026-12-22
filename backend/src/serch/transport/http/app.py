@@ -4,13 +4,15 @@ from flask import Flask
 from flask.typing import ResponseReturnValue
 
 from serch.application.auth.ports import AuthService
-from serch.transport.http.auth import auth_blueprint
-from serch.transport.http.cors import allow_only
+from serch.transport.http.auth import create_auth_blueprint
+from serch.transport.http.cors import restrict_to_origin
 from serch.transport.http.problems import register_problem_handlers
 from serch.transport.http.session_cookie import SessionCookie
 
 
-def create_app(auth: AuthService, app_origin: str, check_health: Callable[[], None]) -> Flask:
+def create_app(
+    auth_service: AuthService, app_origin: str, check_health: Callable[[], None]
+) -> Flask:
     """
     Create the Flask app with all routes, CORS and problem details for errors.
 
@@ -20,15 +22,15 @@ def create_app(auth: AuthService, app_origin: str, check_health: Callable[[], No
 
     app = Flask("serch")
     register_problem_handlers(app)
-    allow_only(app, app_origin)
+    restrict_to_origin(app, app_origin)
     cookie = SessionCookie(secure=app_origin.startswith("https://"))
 
     @app.get("/health")
-    def health() -> ResponseReturnValue:
+    def show_health() -> ResponseReturnValue:
         check_health()
 
         return {"status": "ok"}
 
-    app.register_blueprint(auth_blueprint(auth, cookie))
+    app.register_blueprint(create_auth_blueprint(auth_service, cookie))
 
     return app

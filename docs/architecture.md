@@ -138,7 +138,7 @@ class LanceChunkIndex:
 | `EventLog` | runs | Redis Streams | In-memory list | Lets us test streaming logic without Redis |
 | `JobQueue` | runs | Dramatiq | Run immediately | Lets us test the API without a worker |
 | `Mailer` | auth | SMTP | In-memory list | Lets us test login rules without a mail server |
-| `AuthUnitOfWork`, `AuthRepository` | auth | Postgres | None | Keeps psycopg out of the service |
+| `AuthUnitOfWork`, `AuthRepo` | auth | Postgres | None | Keeps psycopg out of the service |
 
 **No port for these:**
 
@@ -197,8 +197,8 @@ Read: [Dependency Injection](https://martinfowler.com/articles/injection.html) Â
 
 ```python
 with self.unit_of_work() as uow:
-    uow.auth.mark_code_used(login_id)
-    uow.auth.add_session(user.id, token_hash, SESSION_LIFETIME)
+    uow.auth_repo.mark_login_code_used(login_id)
+    uow.auth_repo.add_session(user.id, token_hash, SESSION_LIFETIME)
     uow.commit()
 ```
 

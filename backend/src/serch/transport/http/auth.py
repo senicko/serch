@@ -6,14 +6,14 @@ from flask.typing import ResponseReturnValue
 from pydantic import BaseModel, EmailStr, Field
 
 from serch.application.auth.ports import AuthService
-from serch.domain.auth.errors import TooManyCodes
+from serch.domain.auth.errors import TooManyLoginCodesError
 from serch.domain.auth.models import User
 from serch.transport.http.problems import Problem
 from serch.transport.http.requests import parse_body
 from serch.transport.http.session_cookie import SessionCookie
 
 
-class CodeRequest(BaseModel):
+class RequestLoginCodeRequest(BaseModel):
     email: EmailStr
 
 
@@ -22,7 +22,7 @@ class LoginRequest(BaseModel):
     code: str = Field(pattern=r"^[0-9]{6}$")
 
 
-def current_user(auth: AuthService, cookie: SessionCookie) -> User:
+def require_current_user(auth_service: AuthService, cookie: SessionCookie) -> User:
     """
     Return the logged-in user.
 
@@ -32,7 +32,7 @@ def current_user(auth: AuthService, cookie: SessionCookie) -> User:
 
     if "user" not in g:
         token = cookie.read()
-        g.user = auth.find_user(token) if token else None
+        g.user = auth_service.find_user(token) if token else None
 
     if g.user is None:
         raise Problem(
@@ -45,22 +45,22 @@ def current_user(auth: AuthService, cookie: SessionCookie) -> User:
     return g.user
 
 
-def user_response(user: User, status: int) -> Response:
+def create_user_response(user: User, status: int) -> Response:
     return make_response({"user": {"id": str(user.id), "email": user.email}}, status)
 
 
-def auth_blueprint(auth: AuthService, cookie: SessionCookie) -> Blueprint:
+def create_auth_blueprint(auth_service: AuthService, cookie: SessionCookie) -> Blueprint:
     """Create the `/auth` routes."""
 
     blueprint = Blueprint("auth", __name__, url_prefix="/auth")
 
     @blueprint.post("/codes")
-    def request_code() -> ResponseReturnValue:
-        body = parse_body(CodeRequest)
+    def request_login_code() -> ResponseReturnValue:
+        body = parse_body(RequestLoginCodeRequest)
 
         try:
-            login_id = auth.request_code(body.email)
-        except TooManyCodes as error:
+            login_id = auth_service.request_login_code(body.email)
+        except TooManyLoginCodesError as error:
             raise Problem(
                 HTTPStatus.TOO_MANY_REQUESTS,
                 "too-many-codes",
@@ -73,7 +73,7 @@ def auth_blueprint(auth: AuthService, cookie: SessionCookie) -> Blueprint:
     @blueprint.post("/session")
     def log_in() -> ResponseReturnValue:
         body = parse_body(LoginRequest)
-        session = auth.log_in(body.login_id, body.code)
+        session = auth_service.log_in(body.login_id, body.code)
         if session is None:
             raise Problem(
                 HTTPStatus.UNAUTHORIZED,
@@ -82,19 +82,19 @@ def auth_blueprint(auth: AuthService, cookie: SessionCookie) -> Blueprint:
                 "The code is wrong, has expired or was already used. Request a new one.",
             )
 
-        response = user_response(session.user, 201)
+        response = create_user_response(session.user, 201)
         cookie.set(response, session)
 
         return response
 
     @blueprint.get("/session")
     def show_session() -> ResponseReturnValue:
-        return user_response(current_user(auth, cookie), 200)
+        return create_user_response(require_current_user(auth_service, cookie), 200)
 
     @blueprint.delete("/session")
     def log_out() -> ResponseReturnValue:
         if token := cookie.read():
-            auth.log_out(token)
+            auth_service.log_out(token)
 
         response = make_response("", 204)
         cookie.delete(response)

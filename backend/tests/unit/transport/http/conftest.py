@@ -13,13 +13,13 @@ def app_origin() -> str:
 
 
 @pytest.fixture
-def auth() -> Mock:
+def auth_service() -> Mock:
     """Mock `AuthService` with no valid sessions."""
 
-    auth = create_autospec(AuthService, instance=True)
-    auth.find_user.return_value = None
+    auth_service = create_autospec(AuthService, instance=True)
+    auth_service.find_user.return_value = None
 
-    return auth
+    return auth_service
 
 
 @pytest.fixture
@@ -28,5 +28,5 @@ def check_health() -> Mock:
 
 
 @pytest.fixture
-def client(auth: Mock, app_origin: str, check_health: Mock) -> FlaskClient:
-    return create_app(auth, app_origin, check_health).test_client()
+def client(auth_service: Mock, app_origin: str, check_health: Mock) -> FlaskClient:
+    return create_app(auth_service, app_origin, check_health).test_client()

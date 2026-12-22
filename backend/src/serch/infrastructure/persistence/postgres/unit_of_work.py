@@ -43,7 +43,7 @@ class UnitOfWork:
         self.connection.commit()
 
 
-def one[T](row: T | None) -> T:
+def require_row[T](row: T | None) -> T:
     """Return the row of a query that always produces one.
 
     Raises:

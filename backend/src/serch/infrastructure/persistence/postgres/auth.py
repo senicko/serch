@@ -6,29 +6,29 @@ from psycopg import Connection
 from psycopg.rows import class_row, scalar_row
 
 from serch.domain.auth.models import LoginCode, User
-from serch.infrastructure.persistence.postgres.unit_of_work import UnitOfWork, one
+from serch.infrastructure.persistence.postgres.unit_of_work import UnitOfWork, require_row
 
 
-class PostgresAuthRepository:
+class PostgresAuthRepo:
     def __init__(self, connection: Connection) -> None:
         self._connection = connection
 
     def lock_email(self, email: str) -> None:
         self._connection.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (email,))
 
-    def delete_codes_older_than(self, age: timedelta) -> None:
+    def delete_login_codes_older_than(self, age: timedelta) -> None:
         self._connection.execute("DELETE FROM login_codes WHERE created_at < now() - %s", (age,))
 
-    def count_codes_since(self, email: str, age: timedelta) -> int:
+    def count_login_codes_since(self, email: str, age: timedelta) -> int:
         with self._connection.cursor(row_factory=scalar_row) as cursor:
             cursor.execute(
                 "SELECT count(*) FROM login_codes WHERE email = %s AND created_at > now() - %s",
                 (email, age),
             )
 
-            return one(cursor.fetchone())
+            return require_row(cursor.fetchone())
 
-    def add_code(self, email: str, code_hash: bytes, lifetime: timedelta) -> UUID:
+    def add_login_code(self, email: str, code_hash: bytes, lifetime: timedelta) -> UUID:
         with self._connection.cursor(row_factory=scalar_row) as cursor:
             cursor.execute(
                 """
@@ -39,9 +39,9 @@ class PostgresAuthRepository:
                 (email, code_hash, lifetime),
             )
 
-            return one(cursor.fetchone())
+            return require_row(cursor.fetchone())
 
-    def claim_attempt(self, login_id: UUID, max_attempts: int) -> LoginCode | None:
+    def claim_login_attempt(self, login_id: UUID, max_attempts: int) -> LoginCode | None:
         with self._connection.cursor(row_factory=class_row(LoginCode)) as cursor:
             return cursor.execute(
                 """
@@ -52,7 +52,7 @@ class PostgresAuthRepository:
                 (login_id, max_attempts),
             ).fetchone()
 
-    def mark_code_used(self, login_id: UUID) -> None:
+    def mark_login_code_used(self, login_id: UUID) -> None:
         self._connection.execute(
             "UPDATE login_codes SET used_at = now() WHERE id = %s", (login_id,)
         )
@@ -68,7 +68,7 @@ class PostgresAuthRepository:
                 (email,),
             )
 
-            return one(cursor.fetchone())
+            return require_row(cursor.fetchone())
 
     def add_session(self, user_id: UUID, token_hash: bytes, lifetime: timedelta) -> None:
         self._connection.execute(
@@ -100,10 +100,10 @@ class PostgresAuthRepository:
 
 
 class PostgresAuthUnitOfWork(UnitOfWork):
-    auth: PostgresAuthRepository
+    auth_repo: PostgresAuthRepo
 
     def __enter__(self) -> Self:
         super().__enter__()
-        self.auth = PostgresAuthRepository(self.connection)
+        self.auth_repo = PostgresAuthRepo(self.connection)
 
         return self

@@ -19,7 +19,7 @@ TEST_DATABASE_URL = os.environ.get(
 )
 
 
-def dbmate(*args: str) -> None:
+def run_dbmate(*args: str) -> None:
     subprocess.run(
         ["dbmate", "--url", TEST_DATABASE_URL, "--no-dump-schema", *args],
         cwd=ROOT,
@@ -34,8 +34,8 @@ def migrated_database() -> str:
     if not urlsplit(TEST_DATABASE_URL).path.endswith("_test"):
         pytest.exit("Refusing to drop a database whose name does not end in _test")
 
-    dbmate("drop")
-    dbmate("up")
+    run_dbmate("drop")
+    run_dbmate("up")
 
     return TEST_DATABASE_URL
 

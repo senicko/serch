@@ -17,7 +17,7 @@ def email() -> Iterator[str]:
     delete_mail(address)
 
 
-def submit_code(client: FlaskClient, email: str) -> str:
+def log_in_by_email(client: FlaskClient, email: str) -> str:
     """Log in and return the Set-Cookie header."""
 
     response = client.post("/auth/codes", json={"email": email})
@@ -35,7 +35,7 @@ def submit_code(client: FlaskClient, email: str) -> str:
 def test_log_in_and_out(client: FlaskClient, email: str) -> None:
     assert client.get("/auth/session").status_code == 401
 
-    submit_code(client, email)
+    log_in_by_email(client, email)
     response = client.get("/auth/session")
     assert response.json is not None
     assert response.json["user"]["email"] == email
@@ -45,7 +45,7 @@ def test_log_in_and_out(client: FlaskClient, email: str) -> None:
 
 
 def test_logging_out_disables_a_copied_cookie(client: FlaskClient, email: str) -> None:
-    submit_code(client, email)
+    log_in_by_email(client, email)
     cookie = client.get_cookie("__Host-session")
     assert cookie is not None
     client.delete("/auth/session")

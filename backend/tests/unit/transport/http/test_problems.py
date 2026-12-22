@@ -3,7 +3,7 @@ from unittest.mock import Mock
 import pytest
 from flask.testing import FlaskClient
 
-from serch.transport.http.requests import json_pointer
+from serch.transport.http.requests import format_json_pointer
 
 
 def test_invalid_fields_are_listed_with_their_location(client: FlaskClient) -> None:
@@ -42,4 +42,4 @@ def test_unexpected_errors_do_not_reveal_the_cause(client: FlaskClient, check_he
     [((), "#"), (("profile", "color"), "#/profile/color"), (("a/b", 0, "c~d"), "#/a~1b/0/c~0d")],
 )
 def test_json_pointer(location: tuple[int | str, ...], pointer: str) -> None:
-    assert json_pointer(location) == pointer
+    assert format_json_pointer(location) == pointer
