@@ -258,6 +258,7 @@ GET  /chunks/<id>                   source passage for a citation
 
 - Postgres rather than SQLite, because the web and worker processes both write.
 - Raw SQL through psycopg 3, not an ORM. We learn Postgres itself, see every query, and keep graph queries natural. In return, ty cannot catch a misspelled column, so every query gets a test against a real Postgres database.
+- Migrations are plain SQL files run by dbmate. `db/schema.sql` always shows the full current structure.
 - Values are always passed as query parameters, never pasted into the SQL text.
 - Store chat messages in our own table *and* agent state in LangGraph checkpoints, using the chat ID as `thread_id`. This duplicates some text. In return, the UI does not depend on LangGraph's internal format.
 

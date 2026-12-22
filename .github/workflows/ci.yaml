@@ -41,7 +41,19 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --locked
+      - name: Install dbmate
+        env:
+          VERSION: 2.39.0
+          SHA256: a11ed8783821c7b43bb00b5e9a25ff01114826576077c496907830d691ed7b5c
+        run: |
+          curl -fsSL -o /tmp/dbmate "https://github.com/amacneil/dbmate/releases/download/v${VERSION}/dbmate-linux-amd64"
+          echo "${SHA256}  /tmp/dbmate" | sha256sum --check
+          sudo install /tmp/dbmate /usr/local/bin/dbmate
       - run: docker compose up --detach --wait
+      - name: Check that migrations match db/schema.sql
+        run: |
+          ./scripts/migrate.sh
+          git diff --exit-code db/schema.sql
       - run: uv run pytest
       - if: failure()
         run: docker compose logs
