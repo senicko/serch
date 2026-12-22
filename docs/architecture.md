@@ -118,6 +118,7 @@ class LanceChunkIndex:
 | `ResearchWorkflow` | agents | Single agent | Parallel, planned graph, Deep Agents | Comparing them is the research subject |
 | `EventLog` | runs | Redis Streams | In-memory list | Lets us test streaming logic without Redis |
 | `JobQueue` | runs | Dramatiq | Run immediately | Lets us test the API without a worker |
+| `Mailer` | auth | SMTP | In-memory list | Lets us test sign-up rules without a mail server |
 
 **No port for these:**
 
@@ -223,7 +224,9 @@ Further reading: [Architecture Patterns with Python](https://www.cosmicpython.co
 
 **Decision:** session cookies with Flask-Login. Begin with one fixed development user, but put `user_id` on projects from day one. Real login can then be added without redesigning the data.
 
-**Read:** [Flask-Login](https://flask-login.readthedocs.io/en/latest/) · [Flask security](https://flask.palletsprojects.com/en/stable/web-security/) · [OWASP sessions](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)
+**Email:** sign-up confirmation and password reset send real SMTP messages to Mailpit, which catches everything and delivers nothing. Tests create an account with a made-up address, read the message through Mailpit's API and follow its link. In production, only the SMTP settings change.
+
+**Read:** [Flask-Login](https://flask-login.readthedocs.io/en/latest/) · [Flask security](https://flask.palletsprojects.com/en/stable/web-security/) · [OWASP sessions](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html) · [Mailpit](https://mailpit.axllent.org/docs/)
 
 **Check yourself:** user A is logged in and guesses the ID of user B's project. Which line of code stops them?
 

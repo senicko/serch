@@ -11,7 +11,12 @@ docker compose up --detach --wait
 ./scripts/migrate.sh
 ```
 
-Postgres listens on `127.0.0.1:5432` and Redis on `127.0.0.1:6380`.
+| Service | Address |
+|---|---|
+| Postgres | `127.0.0.1:5432` |
+| Redis | `127.0.0.1:6380` |
+| Mailpit, sending email | `127.0.0.1:1025` |
+| Mailpit, reading email | <http://127.0.0.1:8025> |
 
 ## Database changes
 
