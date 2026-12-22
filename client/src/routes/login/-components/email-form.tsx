@@ -53,7 +53,7 @@ export function EmailForm() {
             <FieldError id="email-error">{errorMessage(error)}</FieldError>
           )}
         </Field>
-        <Button type="submit" variant="primary" size="lg" disabled={isPending}>
+        <Button type="submit" size="lg" disabled={isPending}>
           {isPending && <Spinner />}
           Send code
         </Button>

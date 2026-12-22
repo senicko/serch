@@ -22,7 +22,8 @@
 # UI
 
 - Add components with `pnpm dlx shadcn@latest add <name>`. Base UI flavor: `render`, not `asChild`.
-- Theme tokens only, no raw colors. Dark mode follows the system.
+- Keep `components/ui/` and the theme in `index.css` as shadcn ships them.
+- Theme tokens only, no raw colors. Light theme only.
 - No `useMemo` or `useCallback`: the React Compiler handles it.
 - Render model output only with `components/markdown.tsx`.
 

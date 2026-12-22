@@ -1,3 +1,6 @@
+"use client";
+
+import { useMemo } from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 
@@ -178,7 +181,7 @@ function FieldError({
 }: React.ComponentProps<"div"> & {
   errors?: Array<{ message?: string } | undefined>;
 }) {
-  const content = (() => {
+  const content = useMemo(() => {
     if (children) {
       return children;
     }
@@ -203,7 +206,7 @@ function FieldError({
         )}
       </ul>
     );
-  })();
+  }, [children, errors]);
 
   if (!content) {
     return null;

@@ -79,12 +79,11 @@ export function CodeForm({ email, loginId }: CodeFormProps) {
             aria-invalid={error !== null}
             aria-describedby={error ? "code-error" : undefined}
           >
-            <InputOTPGroup className="w-full">
+            <InputOTPGroup>
               {Array.from({ length: CODE_LENGTH }, (_, index) => (
                 <InputOTPSlot
                   key={index}
                   index={index}
-                  className="h-11 flex-1 text-base"
                   aria-invalid={error !== null}
                 />
               ))}
@@ -97,7 +96,6 @@ export function CodeForm({ email, loginId }: CodeFormProps) {
         </Field>
         <Button
           type="submit"
-          variant="primary"
           size="lg"
           disabled={busy || code.length < CODE_LENGTH}
         >
