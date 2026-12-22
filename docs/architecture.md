@@ -4,20 +4,32 @@ Users create a project, upload papers to it, and open chats in which agents rese
 
 Each block below has the same parts: its job, the decision, what we give up, what to read, and a check that you understand it. Read sections 1–4 first, then each block just before building it.
 
+**Built so far** (2026-12-22):
+
+| Part | State |
+|---|---|
+| Foundation, code checks, CI | Built |
+| Email login, sessions, CORS, problem details | Built, with a client |
+| Projects and chats | Tables only: no service, routes or pages |
+| LLM gateway, ingestion, knowledge, agents, runs, `worker.py` | Not started. Redis runs in Compose, but nothing uses it yet |
+
+Everything about the parts not yet built is a plan. Two choices shape it: **LangGraph** runs the agents and makes them resumable, and **[AG-UI](https://docs.ag-ui.com/introduction)** is the protocol between agents and browser.
+
 ## 1. The shape of the system
 
 One Python codebase, started as two kinds of process:
 
 ```text
 Browser
-  │  HTTP + SSE
+  │  HTTP + AG-UI events over SSE
   ▼
 WEB PROCESS (Flask)                      WORKER PROCESS (Dramatiq)
-  auth → api → projects                    ingestion      agents
-              → runs ──── Redis queue ───────►  │            │
-              ◄────────── Redis Stream ─────────┴── events ──┤
+  routes → auth, projects                  ingestion      agents (LangGraph)
+         → runs ───────── Redis queue ───────►  │            │
+              ◄────────── Redis Stream ─────── AG-UI events ─┤
                                                              │
-                 Postgres ◄── both ──► LanceDB        llm ◄──┘──► OpenRouter
+         Postgres ◄── both ──► LanceDB                llm ◄──┘──► OpenRouter
+         app tables, checkpoints
 ```
 
 **Decision: a modular monolith.** Blocks are Python packages with clear boundaries, not network services.
@@ -28,7 +40,7 @@ WEB PROCESS (Flask)                      WORKER PROCESS (Dramatiq)
 | **Modular monolith** | Clear boundaries, simple debugging | Boundaries need discipline |
 | Microservices | Independent deployment | Network failures, versioned APIs, harder local setup |
 
-The worker is separate because its work is slow, not because it is a different block.
+The worker is separate because its work is slow, not because it is a different block. A run belongs to the worker, never to an HTTP connection: closing the browser does not stop it.
 
 Read: [Monolith First](https://martinfowler.com/bliki/MonolithFirst.html)
 
@@ -72,25 +84,27 @@ Import Linter checks this in CI. The blocks still to come (`projects`, `runs`, `
 
 | Block | May use | Must not know about |
 |---|---|---|
-| `api` | auth, projects, runs | LanceDB, LangChain |
-| `runs` | Redis, projects | Flask, how agents work |
+| `runs` | Redis, projects, AG-UI event types | Flask, LangGraph |
 | `ingestion` | knowledge, llm, projects | Flask, agents |
-| `agents` | knowledge, llm | Flask, Redis |
+| `agents` | knowledge, llm, LangGraph, AG-UI event types | Flask, Redis |
 | `knowledge` | LanceDB, Postgres, an `Embedder` it is given | OpenRouter, agents, chats |
 | `llm` | OpenRouter | everything else |
 
-At runtime, `worker.py` takes a job, calls `agents` or `ingestion`, and passes the resulting events to `runs`. `bootstrap.py` decides which concrete implementations they receive. So `agents` can be tested without Redis or Flask.
+The HTTP API is not a block. It is the `transport/http` layer, and it calls services only.
 
-The layer rules are in `pyproject.toml`; see [Import Linter](https://import-linter.readthedocs.io/en/stable/). Rules between blocks are added as the blocks appear.
+At runtime, `worker.py` takes a job. For a question, `runs` claims the run, starts a workflow from `agents` and publishes its events. For an upload, it calls `ingestion`. `bootstrap.py` decides which concrete implementations they receive. So `agents` can be tested without Redis or Flask.
+
+The layer rules are in `pyproject.toml`; see [Import Linter](https://import-linter.readthedocs.io/en/stable/). Rules between blocks are added as the blocks appear. With the first agent, forbid `langgraph`, `langchain`, `deepagents`, `dramatiq` and `lancedb` in `domain` and `application`, and `ag_ui` in `domain`.
 
 ## 3. Data: what lives where
 
 | Store | Holds | If lost |
 |---|---|---|
 | Disk (`data/files/`) | Original uploads | Cannot be recovered |
-| Postgres | Users, projects, chats, messages, runs, subject graph, agent checkpoints | Cannot be fully recovered |
+| Postgres, `public` schema | Users, projects, chats, messages, runs, subject graph | Cannot be fully recovered |
+| Postgres, `langgraph` schema | Agent checkpoints | Unfinished runs cannot continue; answers are safe |
 | LanceDB | Chunks and vectors | Rebuild from the files |
-| Redis | Job queue, live event streams | Active runs fail; finished answers are safe |
+| Redis | Job queue, live event streams | Active runs are queued again from Postgres; their live details are lost |
 
 ```text
 user ─< project ─┬─< document ─< chunk (LanceDB)
@@ -100,11 +114,12 @@ user ─< project ─┬─< document ─< chunk (LanceDB)
                            └─< run
 ```
 
-Three rules:
+Four rules:
 
 1. **Documents belong to projects, never to chats.** Every chat in a project sees the same corpus.
 2. **`project_id` comes from the server.** The LLM can choose what to search for, never which project to search.
 3. **Every fact points to its evidence.** A fact without a source chunk is not stored.
+4. **Postgres decides what is true about a run.** Redis carries its events, and checkpoints hold its working memory. Neither says whether it finished.
 
 ## 4. Design patterns
 
@@ -135,7 +150,7 @@ class LanceChunkIndex:
 | `Embedder` | knowledge | OpenRouter | Fixed vectors | Paid; we may switch models |
 | `ChunkIndex` | knowledge | LanceDB | In-memory list | Lets us test agents without a database |
 | `ResearchWorkflow` | agents | Single agent | Parallel, planned graph, Deep Agents | Comparing them is the research subject |
-| `EventLog` | runs | Redis Streams | In-memory list | Lets us test streaming logic without Redis |
+| `EventLog` | runs | Redis Streams | In-memory list | Lets us test streaming and recovery without Redis |
 | `JobQueue` | runs | Dramatiq | Run immediately | Lets us test the API without a worker |
 | `Mailer` | auth | SMTP | In-memory list | Lets us test login rules without a mail server |
 | `AuthUnitOfWork`, `AuthRepo` | auth | Postgres | None | Keeps psycopg out of the service |
@@ -144,6 +159,8 @@ class LanceChunkIndex:
 
 - **Chat models.** LangChain's `BaseChatModel` already is that interface. Wrapping it again would hide useful features.
 - **Flask.** It is already an outer layer that calls our code.
+- **AG-UI events.** They are a published standard, so `runs` and the `ResearchWorkflow` port use the `ag_ui.core` types directly. An event format of our own would need a second translation and give nothing back.
+- **LangGraph's checkpointer.** Only the workflow adapters use it. The rest of the code sees `ResearchWorkflow`.
 
 A port hides which *library* we use, not every difference. Ingestion still has to know that a newly written chunk may not be visible immediately.
 
@@ -155,15 +172,16 @@ An object receives what it needs instead of creating it. This is how the right a
 
 ```python
 # bootstrap.py: the only place that chooses concrete classes
-def build_worker(settings: Settings) -> WorkerServices:
+def build_worker(settings: Settings) -> WorkerProcess:
     embedder = OpenRouterEmbedder(settings.openrouter_api_key, settings.model_embedding)
     index = LanceChunkIndex(lancedb.connect(settings.lancedb_path), embedder)
     model = build_chat_model(settings)
+    checkpointer = PostgresSaver(checkpoint_pool)
     workflows = {
-        "single": SingleAgentWorkflow(model, index),
-        "planned": PlannedGraphWorkflow(model, index),
+        "single": SingleAgentWorkflow(model, index, checkpointer),
+        "planned": PlannedGraphWorkflow(model, index, checkpointer),
     }
-    return WorkerServices(workflows=workflows, events=RedisEventLog(settings.redis_url))
+    return WorkerProcess(workflows=workflows, event_log=RedisEventLog(settings.redis_url))
 ```
 
 This single place is called the **composition root**. The web process has its own `build_web`, because it does not need agents or a parser.
@@ -178,9 +196,9 @@ This single place is called the **composition root**. The web process has its ow
 
 | Lives for | Objects |
 |---|---|
-| The process | Settings, database engine, LanceDB connection, Redis client |
+| The process | Settings, database pools, LanceDB connection, Redis client, checkpointer |
 | One request or job | Database connection from the pool, current user |
-| One agent run | Agent tools with `project_id` already fixed inside |
+| One agent run | Agent tools with `project_id` already fixed inside, the stop signal |
 
 Call `build_worker` *inside* each worker process, so that connections are not copied between processes.
 
@@ -213,14 +231,16 @@ A Unit of Work covers only Postgres. Email, Redis and LanceDB cannot be rolled b
 | **Strategy** | `DocumentParser`, `ResearchWorkflow` | Swap approaches and compare them with the same questions |
 | **Factory** | `create_app()`, `make_tools(project_id)` | Build objects with the right settings or scope |
 | **Pipeline** | Ingestion | Small steps that can be tested and retried separately |
-| **State machine** | Run and document status | Prevents impossible changes, such as `cancelled → running` |
+| **State machine** | Run and document status | Prevents impossible changes, such as `completed → running` |
+| **Checkpoint** | LangGraph, after each step | A crashed run continues instead of starting again |
+| **Lease** | `runs.lease_expires_at` | Another worker can take over a run whose worker died |
 | **Producer–consumer** | Web, queue, worker | Slow work does not block a request |
 | **Append-only log** | Redis Stream per run | A reader can disconnect and catch up |
 | **[Idempotent consumer](https://microservices.io/patterns/communication-style/idempotent-consumer.html)** | Ingestion jobs | Running a job twice gives the same result |
-| **[Anti-corruption layer](https://learn.microsoft.com/en-us/azure/architecture/patterns/anti-corruption-layer)** | LangGraph chunks → our `RunEvent` | Library changes stop at the edge |
+| **[Anti-corruption layer](https://learn.microsoft.com/en-us/azure/architecture/patterns/anti-corruption-layer)** | LangGraph chunks → AG-UI events | LangGraph changes stop at the edge |
 | **[Orchestrator–workers](https://www.anthropic.com/research/building-effective-agents)** | Planned graph and Deep Agents workflows | Splits research whose steps are not known beforehand |
 
-**One problem to watch: the dual write.** Starting a run saves a row in Postgres *and* adds a job to Redis. If the app crashes between the two, the run stays `queued` forever. The full solution is a [transactional outbox](https://microservices.io/patterns/data/transactional-outbox.html). We start with something simpler: a periodic check that queues old `queued` runs again. The worker must claim a run (`queued → running`) atomically, so a duplicate job does nothing.
+**One problem to watch: the dual write.** Starting a run saves a row in Postgres *and* adds a job to Redis. If the app crashes between the two, the run stays `queued` forever. The full solution is a [transactional outbox](https://microservices.io/patterns/data/transactional-outbox.html). We start with something simpler: a periodic check, the *sweeper*, that queues forgotten runs again. A duplicate job is harmless, because a worker must first claim the run. Block 9 explains how.
 
 ### Patterns we leave out
 
@@ -305,16 +325,30 @@ Plain HTTP is accepted only for `localhost`, and there the cookie is not `Secure
 
 ```text
 POST /projects                      create a project
-POST /projects/<id>/documents       upload → 202 + run_id
+POST /projects/<id>/documents       upload → 202 + document_id
 GET  /projects/<id>/documents       list with ingestion status
 POST /projects/<id>/chats           create a chat
-POST /chats/<id>/messages           ask → 202 + run_id
-GET  /runs/<id>/events              SSE stream
-POST /runs/<id>/cancel              stop a run
+GET  /chats/<id>/messages           history, plus the latest run and its open questions
+POST /chats/<id>/runs               AG-UI: ask, answer or continue → 200 + SSE stream
+GET  /runs/<id>/events              ours: the same stream again, from its first event
+POST /runs/<id>/cancel              ours: 202, stop a run
 GET  /chunks/<id>                   source passage for a citation
 ```
 
 `202 Accepted` means "I have taken the job, but it is not finished."
+
+`POST /chats/<id>/runs` is an exception. AG-UI's [HTTP binding](https://docs.ag-ui.com/spec/1.0/basic/transports/http-sse.md) requires that the POST itself returns the event stream. The route still does no research: it saves the run, queues the job, and then only forwards events from Redis.
+
+**What we accept from the browser.** The body is AG-UI's `RunAgentInput`. AG-UI treats its `messages` as the complete history, but a browser can change them, so we deliberately trust less:
+
+| Field | What the server does |
+|---|---|
+| `threadId` | Must equal the chat ID in the path, and the chat must belong to the user |
+| `runId` | A UUID made by the client, stored as the run ID. The same ID again joins the existing run; an ID used in another chat is refused |
+| `messages` | Uses only the last one, and only if it is a new text message from the user. History comes from Postgres |
+| `resume` | Answers to the questions of the chat's latest interrupted run |
+| `forwardedProps` | Only `serch.workflow` and `serch.continueRunId`, both checked |
+| `tools`, `state`, `context` | Ignored |
 
 **Errors** follow [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457.html) and use the content type `application/problem+json`:
 
@@ -329,11 +363,13 @@ GET  /chunks/<id>                   source passage for a citation
 
 Clients decide what to do from `type`, never from the text. Ordinary HTTP errors, such as 404, use `about:blank`. Validation errors add an `errors` list with a JSON Pointer to each invalid field.
 
-**Trade-off:** Flask is simple and mature, but each open SSE connection occupies a thread. FastAPI would hold many idle connections more cheaply. For a learning project, Flask with a threaded server is enough.
+Problem details work only until the stream starts. After that the status is already `200`, so failures arrive as a `RUN_ERROR` event. Its `code` is as stable as a problem `type`.
+
+**Trade-off:** Flask is simple and mature, but each open SSE connection occupies a thread. FastAPI would hold many idle connections more cheaply. For a learning project, Flask with a threaded server is enough. A stream must not hold a database connection while it waits; the pool has only 10.
 
 **Read:** [Application factories](https://flask.palletsprojects.com/en/stable/patterns/appfactories/) · [Blueprints](https://flask.palletsprojects.com/en/stable/blueprints/) · [Streaming](https://flask.palletsprojects.com/en/stable/patterns/streaming/)
 
-**Check yourself:** why should `POST /messages` not wait for the answer?
+**Check yourself:** `POST /chats/<id>/runs` stays open until the answer is complete. Why is that different from doing the work inside the request?
 
 ## Block 4: Projects and chats
 
@@ -345,7 +381,9 @@ Clients decide what to do from `type`, never from the text. Ordinary HTTP errors
 - Raw SQL through psycopg 3, not an ORM. We learn Postgres itself, see every query, and keep graph queries natural. In return, ty cannot catch a misspelled column, so every query gets a test against a real Postgres database.
 - Migrations are plain SQL files run by dbmate. `db/schema.sql` always shows the full current structure.
 - Values are always passed as query parameters, never pasted into the SQL text.
-- Store chat messages in our own table *and* agent state in LangGraph checkpoints, using the chat ID as `thread_id`. This duplicates some text. In return, the UI does not depend on LangGraph's internal format.
+- Store chat messages in our own table *and* agent state in LangGraph checkpoints. This duplicates some text. In return, the UI does not depend on LangGraph's internal format, and checkpoints can be deleted.
+- `messages` holds what the user asked and the final answers with their citations. A new run reads its history from here, never from an earlier run's checkpoints.
+- The API returns messages in AG-UI's message format, so stored and live messages look the same to the client.
 
 **Read:** [psycopg basics](https://www.psycopg.org/psycopg3/docs/basic/usage.html) · [Query parameters](https://www.psycopg.org/psycopg3/docs/basic/params.html) · [Row factories](https://www.psycopg.org/psycopg3/docs/advanced/rows.html) · [LangGraph persistence](https://docs.langchain.com/oss/python/langgraph/persistence)
 
@@ -452,7 +490,7 @@ Entity merges ("GPT-4" and "GPT 4") are stored as suggestions that can be undone
 | Graph analyst | `find_entity`, `facts_about` | Connections and contradictions |
 | Citation checker | `read_chunk` | Supported or unsupported claims |
 
-**How the libraries relate:** LangChain supplies models, tools and a basic agent. LangGraph adds state, checkpoints and streaming. Deep Agents builds on both with planning, files and subagents.
+**How the libraries relate:** LangChain supplies models, tools and a basic agent. LangGraph adds state, checkpoints and streaming. Deep Agents builds on both with planning, files and subagents. Every workflow, including Deep Agents, therefore runs on LangGraph and is resumed in the same way.
 
 **Trade-off:** subagents keep their reading out of the coordinator's context and can work in parallel. They also use more tokens, and details can be lost in their summaries. So first build *one* agent with search tools and use it as the baseline. Subagents stay only if they give better answers.
 
@@ -460,7 +498,9 @@ Entity merges ("GPT-4" and "GPT 4") are stored as suggestions that can be undone
 
 - A small model may delegate badly. Model roles let us try a stronger coordinator while researchers stay on Flash.
 - Papers are untrusted input and may contain instructions aimed at the model. Our agents get read-only knowledge tools and no shell.
-- Runs need limits on steps, time and cost.
+- Runs need limits on steps, time and cost. LangGraph's own step limit is very high by default (10,007) and starts again after each resume, so we count in the `runs` table.
+- Deep Agents adds file tools and a general-purpose subagent by default. The files live in checkpoints, not on disk. Limit the tools for the coordinator *and* every subagent, and never use its shell or filesystem backends.
+- Deep Agents is not yet at 1.0. Pin exact versions of it and of LangGraph.
 
 **Read:** [Deep Agents overview](https://docs.langchain.com/oss/python/deepagents/overview) · [Subagents](https://docs.langchain.com/oss/python/deepagents/subagents) · [Backends](https://docs.langchain.com/oss/python/deepagents/backends) · [OWASP prompt injection](https://cheatsheetseries.owasp.org/cheatsheets/LLM_Prompt_Injection_Prevention_Cheat_Sheet.html)
 
@@ -470,8 +510,15 @@ The computation graph is what this project studies, so it is a replaceable part.
 
 ```python
 class ResearchWorkflow(Protocol):
-    def run(self, question: str, scope: ResearchScope) -> Iterator[RunEvent]: ...
+    def run(
+        self, task: ResearchTask, stop_signal: StopSignal
+    ) -> Generator[BaseEvent, None, WorkflowResult]: ...
 ```
+
+- `ResearchTask` holds the question, the chat history, the project scope, the `graph_thread_id` and any answers from the user.
+- The generator yields AG-UI events for everything *inside* a run: messages, tool calls, subagents. `runs` adds the start and the end.
+- `WorkflowResult` says how it ended: completed with an answer and citations, interrupted with questions, or stopped.
+- The workflow decides alone whether to start or to continue, by looking at its checkpoints. The caller does the same thing in both cases.
 
 Example: *"Tell me about A and B. How do they connect with C?"*
 
@@ -500,7 +547,7 @@ The first three use LangGraph, whose `Send` starts a variable number of parallel
 For `planned`, the model produces a plan that our code validates (no cycles, no unknown IDs, a maximum number of tasks) and runs:
 
 ```python
-class ResearchTask(BaseModel):
+class PlannedTask(BaseModel):
     id: str
     question: str
     depends_on: list[str] = []
@@ -510,49 +557,193 @@ class ResearchTask(BaseModel):
 
 **Saved with every run:** workflow name and version, models, the graph that ran, tokens, cost and duration.
 
-**Read:** [LangGraph workflows](https://docs.langchain.com/oss/python/langgraph/workflows-agents), especially parallelization and orchestrator-worker
+### Checkpoints: how a run survives a crash
+
+LangGraph saves the state of a graph in Postgres after each step. A series of these checkpoints is a *thread*. Running the same thread again with no new input continues it.
+
+| Situation | How the workflow continues | What runs again |
+|---|---|---|
+| No checkpoint yet | Question and history as input | Everything |
+| Worker died, node failed, or run was stopped | `None` as input | Only nodes that had not finished; finished parallel branches are kept |
+| Graph asked the user something with `interrupt()` | `Command(resume=answers)` | The node that asked, from its first line |
+
+**The unit of resuming is the node.** An unfinished node starts again, including its LLM calls. So keep nodes small, with one LLM call each, or wrap each call in LangGraph's `@task`, whose finished results are kept. Whatever a node writes elsewhere must be safe to write twice.
+
+**Decision: one thread per question, not per chat.** The thread ID is the ID of the run that asked the question. We call it `graph_thread_id`, because AG-UI uses "thread" for the chat.
+
+| | One thread per chat | **One thread per question** |
+|---|---|---|
+| Memory between questions | Automatic | We load it from `messages` |
+| Changing workflow within a chat | Different state formats mix | Isolated |
+| New question after a crash | Silently discards the unfinished work | Both survive |
+| Cleaning up | All or nothing | Delete one question's checkpoints |
+
+**Settings**
+
+- `durability="sync"`: each step is saved before the next one starts. `exit` would save nothing in a crash. The extra writes are tiny beside an LLM call.
+- `PostgresSaver`, the synchronous version, with its own connection pool and `search_path=langgraph`.
+- dbmate owns the checkpoint tables, like all others. We copy the package's SQL into a migration and never call `setup()` in the app. An integration test compares our tables with the ones `setup()` creates, so an upgrade cannot change them unnoticed.
+- List our own state types in the serializer's allowlist. An unlisted type comes back as a plain dictionary, without an error.
+- Do not put a `run_id` in the graph's config. If it matches the last checkpoint, LangGraph ignores new input.
+- Checkpoints contain passages from papers, and LangGraph's encryption covers only part of them. Protect them like the papers themselves.
+- Delete a thread seven days after its last run ended. An unanswered question expires with it.
+
+**Changing a graph** also affects runs that are already under way. Adding a node or an optional state field is safe. After removing or renaming one, LangGraph can finish without an error *and* without an answer. So raise the workflow version for such changes, refuse to continue a run with another version, and treat a missing answer as a failure.
+
+**Read:** [LangGraph workflows](https://docs.langchain.com/oss/python/langgraph/workflows-agents), especially parallelization and orchestrator-worker · [Checkpointers](https://docs.langchain.com/oss/python/langgraph/checkpointers) · [Fault tolerance](https://docs.langchain.com/oss/python/langgraph/fault-tolerance) · [Backward compatibility](https://docs.langchain.com/oss/python/langgraph/backward-compatibility)
 
 **Check yourself:** when is one agent with good tools better than four agents? In the example, should the connection task wait for A and B?
 
 ## Block 9: Runs and streaming
 
-**Job:** start background work and show its progress live. Uploads and chat answers use the same mechanism.
+**Job:** run a question in the background, show its progress live, and survive crashes and lost connections.
 
-```json
-{"type": "token", "run_id": "...", "task_id": "research-a", "agent": "researcher", "text": "The"}
+LangGraph and AG-UI solve different halves of this, and neither covers the other:
+
+| If this breaks | This repairs it | Its limit |
+|---|---|---|
+| The worker | LangGraph checkpoints | Knows nothing about browsers or who may work on a run |
+| The browser's connection | Our Redis event log | AG-UI defines the events, but no way to reconnect |
+| Knowing which run is alive | The `runs` table | – |
+
+### Three IDs
+
+| Name | In AG-UI | In LangGraph | Lives for |
+|---|---|---|---|
+| Chat ID | `threadId` | – | The whole conversation |
+| Run ID | `runId` | – | One stream, from start to end |
+| `graph_thread_id` | – | `thread_id` | One question, over one or more runs |
+
+The last two differ because AG-UI closes a run when it asks the user something. The answer arrives as a *new* run, which must continue the *old* checkpoints:
+
+```text
+run 1  "Compare A and B"        graph thread 1   → interrupted: "Is this plan right?"
+run 2  answer: "Yes"            graph thread 1   → completed
+run 3  "What about C?"          graph thread 3   → completed
 ```
 
-Event types: `status`, `token`, `tool_started`, `tool_finished`, `citation`, `done`, `error`. `task_id` tells apart several researchers running at once. We define this format ourselves, so a LangGraph change does not reach the browser.
+### Status of a run
+
+```text
+queued ──► running ─┬─► completed
+   │                ├─► interrupted   waits for the user
+   │                ├─► cancelled     stopped by the user
+   │                └─► failed
+   └──► cancelled
+```
+
+The last four never change again. Continuing always creates a new run with the same `graph_thread_id`. A partial unique index allows one `queued` or `running` run per chat, because LangGraph does not lock threads.
+
+| What happens | What we do | Same run? |
+|---|---|---|
+| The LLM call fails briefly | LangGraph's `RetryPolicy` repeats the node | Yes |
+| The worker dies or is restarted | Another worker continues from the checkpoint | Yes |
+| The user answers a question | New run with `resume` | No |
+| The user continues a cancelled or failed run | New run with `serch.continueRunId` | No |
+| The user asks something else instead | New run and new graph thread; the open question is marked `cancelled` in `resume` | No |
+
+### Claiming a run
+
+1. The worker claims a run that is `queued`, or `running` with an expired lease. In one `UPDATE` it sets a new lease and increases `attempt`.
+2. While it works, it renews the lease every few seconds. The same query tells it whether the user pressed stop.
+3. On shutdown it stops the graph, then ends its lease so that another worker can continue.
+4. If it cannot renew its lease, it stops. It may save an answer only while `attempt` is still its own.
+5. The sweeper, a small loop in the worker process, queues runs that were forgotten or whose lease expired. After three attempts it marks the run `failed`.
+
+Dramatiq only delivers the job. Its own retries are off for runs, because our table already decides. Its recovery of dead workers is not enough: it can take many minutes and does not count attempts. Its time limit cannot interrupt a graph reliably either, so our own deadline stops the graph and Dramatiq's limit is set well above it.
+
+**Stopping** uses LangGraph's `RunControl.request_drain()`. It takes effect between nodes, so an LLM call that has started still finishes. The UI shows "Stopping…" until then.
+
+### Events
+
+Agents' output follows [AG-UI 1.0](https://docs.ag-ui.com/spec/1.0/index.md):
+
+| What happens | AG-UI event |
+|---|---|
+| Run starts | `RUN_STARTED` |
+| Text of an answer | `TEXT_MESSAGE_START`, `_CONTENT`, `_END` |
+| Tool call and its result | `TOOL_CALL_START`, `_ARGS`, `_END`, then `TOOL_CALL_RESULT` |
+| A researcher works | `SUBAGENT_STARTED`, then `SUBAGENT_FINISHED` or `SUBAGENT_ERROR`. Its events carry its `subagentRunId` |
+| The plan of `planned` | `ACTIVITY_SNAPSHOT`, `ACTIVITY_DELTA` |
+| Citations | `metadata["serch.citations"]` on the answer's `TEXT_MESSAGE_END` |
+| Run ends | `RUN_FINISHED` with outcome `success`, `interrupt` or `cancelled` |
+| Run fails | `RUN_ERROR` with a stable `code` |
+
+Citations are metadata because AG-UI attaches metadata to the message itself. A `CUSTOM` event belongs to no message, and a client may ignore it.
+
+The official client enforces the order: everything opened must be closed before `RUN_FINISHED`, nothing may follow it, and an optional field is left out rather than `null`. The Python package does not check this. So a test in CI must send our recorded streams through the real client.
+
+**Decision: we write the LangGraph → AG-UI mapper ourselves**, using the types and encoder from `ag-ui-protocol`. The official `ag-ui-langgraph` merged the text of two parallel researchers into one message when we tried it, and parallel research is what this project studies. It also needs FastAPI and async code, and it saves messages forged by the browser into the checkpoint. The cost is a mapper to maintain. It reads `graph.stream(version="v2", subgraphs=True)`, where `ns` tells the researchers apart.
+
+### From worker to browser
+
+The worker appends each event to one Redis Stream per run. Flask reads that stream and forwards it. A run is never tied to the request that started it.
+
+**The connection drops or the page is reloaded.** AG-UI does not define reconnecting, so `GET /runs/<id>/events` is our own addition. It always sends the log from the first event, because an AG-UI stream may not begin in the middle. After a lost connection, the client skips the events it already has. After a reload, it starts with the stored messages and takes them all.
+
+**The worker dies mid-sentence.** Its unfinished node runs again and writes different text. The next worker first repairs the log:
+
+1. Read the log and find what is still open.
+2. Close the open messages and tool calls, and end open researchers with `SUBAGENT_ERROR`.
+3. Send `MESSAGES_SNAPSHOT` without the unfinished messages. The half sentence disappears from the screen.
+4. Continue with new message and subagent IDs, which the mapper creates itself. Do not send `RUN_STARTED` again, unless Redis lost the log and it is empty.
+
+**The run ends.** Save the answer and the new status in one transaction, *then* publish the last event. If the worker dies between the two, Flask notices that Postgres says the run is over and sends the final event itself. It does the same for a run cancelled while still `queued`.
+
+**Cleaning up:** never shorten the log of an active run, because clients count events. Delete it one hour after the run ends. Later requests get a problem, and the client reads the stored messages instead.
 
 | Choice | Decision | Why |
 |---|---|---|
+| Event format | AG-UI, not our own | A specified format with a tested client; other AG-UI interfaces can be tried later |
 | Redis delivery | Streams, not pub/sub | Streams keep events, so a reloaded page can catch up |
-| Browser connection | SSE, not WebSockets | Data flows one way and the browser reconnects itself |
+| Browser connection | SSE through `fetch`, not `EventSource` or WebSockets | AG-UI starts a run with a POST, which `EventSource` cannot send. Our client must reconnect by itself |
 | Job queue | Dramatiq | Smaller than Celery; threads suit work that mostly waits for the LLM |
 
-Set retries deliberately: ingestion may retry, but an agent run should not, because that repeats cost and output. Also raise the job time limit for long research.
+**Uploads do not use any of this.** They have no conversation, and AG-UI events require one. The status is a column on the document, and the client asks for it every few seconds while something is unfinished. Ingestion jobs may use Dramatiq's retries, because each step is safe to run twice.
 
-**Read:** [Redis Streams](https://redis.io/docs/latest/develop/data-types/streams/) · [Redis pub/sub](https://redis.io/docs/latest/develop/pubsub/) · [Server-sent events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events) · [Dramatiq](https://dramatiq.io/guide.html) · [Deep Agents streaming](https://docs.langchain.com/oss/python/deepagents/streaming)
+**Tested, and not tested.** In small experiments with fake models we confirmed: continuing after a killed worker, continuing a graph thread from a second run, the four repair steps, and reconnecting. Not tested yet: real models, a browser with cookies and CORS, and the whole path through Flask and Redis. Versions used: LangGraph 1.3.6, `langgraph-checkpoint-postgres` 3.3.0, Deep Agents 0.7.55, Dramatiq 2.2.1, `ag-ui-protocol` 1.0.0, `@ag-ui/client` 1.0.6.
 
-**Check yourself:** the user closes their laptop mid-answer and returns five minutes later. Trace what happens.
+**Read:** [AG-UI run lifecycle](https://docs.ag-ui.com/spec/1.0/events/lifecycle.md) · [AG-UI interrupts](https://docs.ag-ui.com/spec/1.0/basic/patterns/interrupt-resume.md) · [AG-UI subagents](https://docs.ag-ui.com/spec/1.0/events/subagents.md) · [Redis Streams](https://redis.io/docs/latest/develop/data-types/streams/) · [Server-sent events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events) · [Dramatiq](https://dramatiq.io/guide.html)
+
+**Check yourself:** the user closes their laptop mid-answer, the worker is killed a minute later, and the user returns after five minutes. Trace what happens, and name the store that each step relies on.
 
 ## Block 10: Web interface
 
 **Job:** project list, documents with status, chat, live agent activity and clickable citations.
 
-**Decision:** a React client in `client/`, built with Vite and TypeScript. TanStack Router handles pages, TanStack Query holds server data, and zustand holds the little state that belongs only to the browser. It costs a second toolchain, but suits live agent activity better than Flask templates. Types are written by hand for now. Once there are more endpoints, they should be generated from the backend's Pydantic models, so the two sides cannot drift apart unnoticed.
+**Decision:** a React client in `client/`, built with Vite and TypeScript. TanStack Router handles pages, TanStack Query holds server data, and zustand holds the little state that belongs only to the browser. It costs a second toolchain, but suits live agent activity better than Flask templates. Types are written by hand for now. Once there are more endpoints, they should be generated from the backend's Pydantic models, so the two sides cannot drift apart unnoticed. Event and message types already come from `@ag-ui/core`.
+
+**Decision: `@ag-ui/client` without a chat framework.** It reads and checks the stream and builds the messages; we build the UI with shadcn.
+
+| Option | Size (gzip) | You gain | You pay |
+|---|---|---|---|
+| **`@ag-ui/client`** | 84 KB | Full control over how parallel researchers look | We build the chat UI |
+| assistant-ui | 193 KB | Ready-made chat, also accepts our agent class | Its structure and state |
+| CopilotKit | 299 KB and more | Most features | A large dependency tree and its own runtime |
+
+**How it fits in**
+
+- `RunAgent` extends `HttpAgent` in `integrations/agent/`. It sends the session cookie, turns problem details into `ApiError`, and reconnects through `GET /runs/<id>/events`.
+- TanStack Query owns stored messages and the latest run. A zustand store holds only the live run. When the run ends, the client loads the stored messages again and clears the store.
+- `runAgent()` also resolves when a run fails or is cancelled, so read the final event, not the promise.
+- `abortRun()` only closes the connection. Stopping a run needs `POST /runs/<id>/cancel`.
+
+**Read:** [AG-UI client](https://docs.ag-ui.com/sdk/js/client/overview)
+
+**Check yourself:** why does the live run live in zustand, although it comes from the server?
 
 ---
 
 ## 5. Follow one question through the system
 
-1. The browser sends "Do these papers agree on X?" to `api`.
-2. `auth` identifies the user; `projects` confirms that the chat is theirs and saves the message.
-3. `runs` creates a run and queues it. The browser receives a `run_id` and opens the event stream.
-4. The worker claims the run and builds the agent tools, fixing `project_id` inside them.
-5. The selected workflow runs its graph. Researchers call `knowledge`, which searches LanceDB and Postgres.
-6. Agent events go through `runs` into a Redis Stream, then through Flask to the browser.
-7. The worker saves the final answer and its citations in Postgres, then sends `done`.
+1. The browser creates a run ID and sends "Do these papers agree on X?" to `POST /chats/<id>/runs`.
+2. `auth` identifies the user; `projects` confirms that the chat is theirs.
+3. `runs` saves the message and a `queued` run in one transaction, then queues the job. The response stays open and forwards the run's Redis Stream.
+4. A worker claims the run and publishes `RUN_STARTED`. It builds the agent tools, fixing `project_id` inside them.
+5. The selected workflow runs its graph. Researchers call `knowledge`, which searches LanceDB and Postgres. LangGraph saves a checkpoint after each step.
+6. The mapper turns LangGraph's output into AG-UI events. They go into the Redis Stream, then through Flask to the browser.
+7. The worker saves the answer, its citations and the status `completed` in one transaction, then publishes `RUN_FINISHED`.
+8. The browser loads the stored messages and drops the live copy.
 
 ## 6. Build order
 
@@ -563,10 +754,14 @@ Each milestone works on its own and teaches one main idea.
 | 1 | Foundation, email login, projects and chats | Project structure, dependency injection, SQL, migrations, web security | User A can create a project and a chat, and user B cannot reach them |
 | 2 | LLM gateway and a small command-line test | Models, tools, structured output | Flash returns valid JSON and an embedding call works |
 | 3 | Parse, chunk, embed and search | Retrieval, ports and adapters | Searching a real paper returns the right passage |
-| 4 | Runs and streaming with one agent | Queues, Streams, SSE | Reloading mid-answer loses nothing |
-| 5 | Chat page with citations | Provenance | Clicking a citation shows its source |
-| 6 | `parallel`, then `planned`, then `deep` workflows | Multi-agent design, Strategy | All four workflows are compared on the same questions |
+| 4 | Runs with one agent: leases, checkpoints, AG-UI stream | Queues, resumability, protocols | Killing the worker *and* reloading the page mid-answer still gives one complete answer |
+| 5 | Chat page with citations, stop and continue | Live client state, provenance | Clicking a citation shows its source, and a stopped run can continue |
+| 6 | `parallel`, then `planned`, then `deep` workflows; the first question to the user | Multi-agent design, Strategy, interrupts | All four workflows are compared on the same questions |
 | 7 | Subject graph | Extraction, entity resolution | A cross-paper question uses graph facts |
+
+Milestone 1 still needs projects and chats: service, repository, routes and pages.
+
+Build milestone 4 in this order, because each step can be tested without the next: the `runs` table with claiming and the sweeper, one agent with checkpoints, the mapper with its CI test, then the HTTP stream.
 
 Create each port in the milestone that first needs it, not all of them at the start.
 
@@ -576,3 +771,5 @@ From milestone 3, keep about 15 questions with known answers for one set of pape
 
 - Embeddings: `bge-m3` (cheaper) or `mistral-embed` (all Mistral)? The test questions can decide.
 - PDF parsing: is PyMuPDF good enough for your papers? Compare it with Docling in milestone 3.
+- Questions to the user: should `planned` always show its plan for approval, or only when asked? Approval makes runs harder to compare, so comparisons need it switched off.
+- Reconnecting: AG-UI is discussing a standard ([issue 2105](https://github.com/ag-ui-protocol/ag-ui/issues/2105)). If it arrives, it may replace `GET /runs/<id>/events`.
