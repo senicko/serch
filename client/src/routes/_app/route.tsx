@@ -6,14 +6,14 @@ import {
   redirect,
 } from "@tanstack/react-router";
 
-import { userQueryOptions } from "@/features/auth/queries";
+import { currentUserQueryOptions } from "@/features/auth/queries";
 
 import { AppHeader } from "./-components/app-header";
 
 export const Route = createFileRoute("/_app")({
   beforeLoad: async ({ context: { queryClient } }) => {
     const user = await queryClient.query({
-      ...userQueryOptions(),
+      ...currentUserQueryOptions(),
       staleTime: "static",
     });
 
@@ -25,7 +25,7 @@ export const Route = createFileRoute("/_app")({
 });
 
 function AppLayout() {
-  const { data: user } = useQuery(userQueryOptions());
+  const { data: user } = useQuery(currentUserQueryOptions());
 
   if (!user) {
     return <Navigate to="/login" replace />;

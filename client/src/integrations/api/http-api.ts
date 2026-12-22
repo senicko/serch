@@ -1,23 +1,23 @@
 import {
   ApiError,
-  UNAVAILABLE,
+  UNAVAILABLE_PROBLEM,
   type Api,
-  type Method,
+  type HttpMethod,
   type ProblemDetails,
 } from "./api";
 
 const NO_CONTENT = 204;
 
-function unavailable(status: number) {
+function createUnavailableError(status: number) {
   return new ApiError({
-    type: UNAVAILABLE,
+    type: UNAVAILABLE_PROBLEM,
     title: "The server is unavailable",
     status,
     detail: "The server could not be reached. Try again in a moment.",
   });
 }
 
-function isProblem(value: unknown): value is ProblemDetails {
+function isProblemDetails(value: unknown): value is ProblemDetails {
   return (
     typeof value === "object" &&
     value !== null &&
@@ -31,14 +31,14 @@ function isProblem(value: unknown): value is ProblemDetails {
 /** Creates an Api that sends its requests to the given origin with fetch. */
 export function createHttpApi(origin: string): Api {
   return {
-    async request<T>(method: Method, path: string, body?: object) {
+    async request<T>(method: HttpMethod, path: string, body?: object) {
       const response = await fetch(`${origin}${path}`, {
         method,
         credentials: "include",
         headers: body && { "Content-Type": "application/json" },
         body: body && JSON.stringify(body),
       }).catch(() => {
-        throw unavailable(0);
+        throw createUnavailableError(0);
       });
 
       if (response.status === NO_CONTENT) {
@@ -46,13 +46,13 @@ export function createHttpApi(origin: string): Api {
       }
 
       const answer: unknown = await response.json().catch(() => {
-        throw unavailable(response.status);
+        throw createUnavailableError(response.status);
       });
 
       if (!response.ok) {
-        throw isProblem(answer)
+        throw isProblemDetails(answer)
           ? new ApiError(answer)
-          : unavailable(response.status);
+          : createUnavailableError(response.status);
       }
 
       return answer as T;

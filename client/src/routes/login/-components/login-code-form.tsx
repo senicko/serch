@@ -15,72 +15,74 @@ import {
   InputOTPSlot,
 } from "@/components/ui/input-otp";
 import { Spinner } from "@/components/ui/spinner";
-import { usePendingLogin } from "../-store/use-pending-login";
+import { usePendingLoginStore } from "../-store/use-pending-login-store";
 
-import { useLogIn } from "../-hooks/use-log-in";
-import { useRequestCode } from "../-hooks/use-request-code";
+import { useLogInMutation } from "../-hooks/use-log-in-mutation";
+import { useRequestLoginCodeMutation } from "../-hooks/use-request-login-code-mutation";
 
-const CODE_LENGTH = 6;
+const LOGIN_CODE_LENGTH = 6;
 
-interface CodeFormProps {
+interface LoginCodeFormProps {
   email: string;
   loginId: string;
 }
 
 /** Asks for the emailed code and submits it once every digit is entered. */
-export function CodeForm({ email, loginId }: CodeFormProps) {
-  const [code, setCode] = useState("");
-  const clear = usePendingLogin((state) => state.clear);
-  const login = useLogIn(loginId);
-  const resend = useRequestCode();
+export function LoginCodeForm({ email, loginId }: LoginCodeFormProps) {
+  const [loginCode, setLoginCode] = useState("");
+  const clearPendingLogin = usePendingLoginStore(
+    (state) => state.clearPendingLogin
+  );
+  const logInMutation = useLogInMutation(loginId);
+  const requestLoginCodeMutation = useRequestLoginCodeMutation();
 
-  const busy = login.isPending || resend.isPending;
-  const error = resend.error ?? login.error;
-  const resent = resend.isSuccess && !error;
+  const busy = logInMutation.isPending || requestLoginCodeMutation.isPending;
+  const error = requestLoginCodeMutation.error ?? logInMutation.error;
+  const isNewLoginCodeSent = requestLoginCodeMutation.isSuccess && !error;
 
-  const sendNewCode = () => {
-    resend.mutate(email, {
+  const handleResend = () => {
+    requestLoginCodeMutation.mutate(email, {
       onSuccess: () => {
-        setCode("");
-        login.reset();
+        setLoginCode("");
+        logInMutation.reset();
       },
     });
   };
 
-  const logIn = (value: string) => {
-    if (busy || value.length < CODE_LENGTH) {
+  const submitLoginCode = (value: string) => {
+    if (busy || value.length < LOGIN_CODE_LENGTH) {
       return;
     }
 
-    login.mutate(value, { onError: () => setCode("") });
+    logInMutation.mutate(value, { onError: () => setLoginCode("") });
   };
 
-  const submit = (event: SubmitEvent<HTMLFormElement>) => {
+  const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    logIn(code);
+    submitLoginCode(loginCode);
   };
 
   return (
-    <form onSubmit={submit}>
+    <form onSubmit={handleSubmit}>
       <FieldGroup>
         <Field data-invalid={error !== null}>
           <FieldLabel htmlFor="code">Login code</FieldLabel>
           <InputOTP
             id="code"
             name="code"
-            maxLength={CODE_LENGTH}
+            maxLength={LOGIN_CODE_LENGTH}
             pattern={REGEXP_ONLY_DIGITS}
             autoFocus
-            value={code}
-            onChange={setCode}
-            onComplete={logIn}
+            value={loginCode}
+            onChange={setLoginCode}
+            onComplete={submitLoginCode}
             readOnly={busy}
             aria-invalid={error !== null}
             aria-describedby={error ? "code-error" : undefined}
           >
             <InputOTPGroup className="w-full">
-              {Array.from({ length: CODE_LENGTH }, (_, index) => (
+              {Array.from({ length: LOGIN_CODE_LENGTH }, (_, index) => (
                 <InputOTPSlot
                   key={index}
                   index={index}
@@ -91,16 +93,16 @@ export function CodeForm({ email, loginId }: CodeFormProps) {
             </InputOTPGroup>
           </InputOTP>
           {error && <FieldError id="code-error">{error.message}</FieldError>}
-          {resent && (
+          {isNewLoginCodeSent && (
             <FieldDescription role="status">New code sent.</FieldDescription>
           )}
         </Field>
         <Button
           type="submit"
           size="lg"
-          disabled={busy || code.length < CODE_LENGTH}
+          disabled={busy || loginCode.length < LOGIN_CODE_LENGTH}
         >
-          {login.isPending && <Spinner />}
+          {logInMutation.isPending && <Spinner />}
           Log in
         </Button>
         <div className="flex justify-between">
@@ -109,7 +111,7 @@ export function CodeForm({ email, loginId }: CodeFormProps) {
             size="sm"
             className="px-0"
             disabled={busy}
-            onClick={clear}
+            onClick={clearPendingLogin}
           >
             Use another email
           </Button>
@@ -118,9 +120,9 @@ export function CodeForm({ email, loginId }: CodeFormProps) {
             size="sm"
             className="px-0"
             disabled={busy}
-            onClick={sendNewCode}
+            onClick={handleResend}
           >
-            {resend.isPending && <Spinner />}
+            {requestLoginCodeMutation.isPending && <Spinner />}
             Send a new code
           </Button>
         </div>

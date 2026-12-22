@@ -9,11 +9,11 @@ interface SessionAnswer {
   user: User;
 }
 
-export const LOGIN_REQUIRED = "/problems/login-required";
-export const INVALID_REQUEST = "/problems/invalid-request";
+export const LOGIN_REQUIRED_PROBLEM = "/problems/login-required";
+export const INVALID_REQUEST_PROBLEM = "/problems/invalid-request";
 
 /** Emails a login code and resolves the login ID it belongs to. */
-export const requestCode = (email: string) =>
+export const requestLoginCode = (email: string) =>
   api
     .request<{ login_id: string }>("POST", "/auth/codes", { email })
     .then((answer) => answer.login_id);
@@ -28,7 +28,7 @@ export const logIn = (loginId: string, code: string) =>
     .then((answer) => answer.user);
 
 /** The logged-in user. Rejects with the login required problem when there is none. */
-export const getUser = () =>
+export const getCurrentUser = () =>
   api
     .request<SessionAnswer>("GET", "/auth/session")
     .then((answer) => answer.user);

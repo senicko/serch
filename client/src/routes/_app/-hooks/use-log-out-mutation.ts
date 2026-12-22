@@ -1,14 +1,14 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { logOut } from "@/features/auth/api";
-import { changeUser } from "@/features/auth/queries";
+import { replaceCurrentUser } from "@/features/auth/queries";
 
 /** Ends the session and forgets the user. */
-export function useLogOut() {
+export function useLogOutMutation() {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: logOut,
-    onSuccess: () => changeUser(queryClient, null),
+    onSuccess: () => replaceCurrentUser(queryClient, null),
   });
 }

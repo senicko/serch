@@ -12,7 +12,7 @@ const QUERY_STALE_TIME_MS = 10_000;
 const PENDING_MS = 400;
 
 /** Whether the API answered and would give the same answer again. */
-function isRefusal(error: Error) {
+function isClientError(error: Error) {
   return error instanceof ApiError && error.status >= 400 && error.status < 500;
 }
 
@@ -23,7 +23,7 @@ export const queryClient = new QueryClient({
       networkMode: "always",
       staleTime: QUERY_STALE_TIME_MS,
       retry: (failureCount, error) =>
-        failureCount < MAX_QUERY_RETRIES && !isRefusal(error),
+        failureCount < MAX_QUERY_RETRIES && !isClientError(error),
     },
   },
 });

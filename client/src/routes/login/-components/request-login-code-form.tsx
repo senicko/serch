@@ -9,30 +9,30 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import { INVALID_REQUEST } from "@/features/auth/api";
+import { INVALID_REQUEST_PROBLEM } from "@/features/auth/api";
 import { ApiError } from "@/integrations/api";
 
-import { useRequestCode } from "../-hooks/use-request-code";
+import { useRequestLoginCodeMutation } from "../-hooks/use-request-login-code-mutation";
 
-function errorMessage(error: Error) {
-  return error instanceof ApiError && error.type === INVALID_REQUEST
+function getLoginCodeErrorMessage(error: Error) {
+  return error instanceof ApiError && error.type === INVALID_REQUEST_PROBLEM
     ? "Enter a valid email address."
     : error.message;
 }
 
 /** Asks for the address to send a login code to. */
-export function EmailForm() {
+export function RequestLoginCodeForm() {
   const [email, setEmail] = useState("");
-  const { mutate, error, isPending } = useRequestCode();
+  const { mutate, error, isPending } = useRequestLoginCodeMutation();
 
-  const submit = (event: SubmitEvent<HTMLFormElement>) => {
+  const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     mutate(email.trim());
   };
 
   return (
-    <form onSubmit={submit}>
+    <form onSubmit={handleSubmit}>
       <FieldGroup>
         <Field data-invalid={error !== null}>
           <FieldLabel htmlFor="email">Email</FieldLabel>
@@ -50,7 +50,9 @@ export function EmailForm() {
             aria-describedby={error ? "email-error" : undefined}
           />
           {error && (
-            <FieldError id="email-error">{errorMessage(error)}</FieldError>
+            <FieldError id="email-error">
+              {getLoginCodeErrorMessage(error)}
+            </FieldError>
           )}
         </Field>
         <Button type="submit" size="lg" disabled={isPending}>

@@ -14,26 +14,26 @@ interface CodeBlockProps {
 
 /** A fenced code block with its language, a copy button and syntax highlighting. */
 export function CodeBlock({ code, language }: CodeBlockProps) {
-  const [copied, setCopied] = useState(false);
+  const [isCopied, setIsCopied] = useState(false);
 
   const highlighted = hljs.getLanguage(language)
     ? hljs.highlight(code, { language, ignoreIllegals: true }).value
     : undefined;
 
   useEffect(() => {
-    if (!copied) {
+    if (!isCopied) {
       return;
     }
 
-    const timeout = setTimeout(() => setCopied(false), COPIED_MS);
+    const timeout = setTimeout(() => setIsCopied(false), COPIED_MS);
 
     return () => clearTimeout(timeout);
-  }, [copied]);
+  }, [isCopied]);
 
-  const copy = () => {
+  const handleCopy = () => {
     navigator.clipboard
       .writeText(code)
-      .then(() => setCopied(true))
+      .then(() => setIsCopied(true))
       .catch((error: unknown) => console.error(error));
   };
 
@@ -44,11 +44,11 @@ export function CodeBlock({ code, language }: CodeBlockProps) {
         <Button
           variant="ghost"
           size="icon-xs"
-          aria-label={copied ? "Copied" : "Copy code"}
-          title={copied ? "Copied" : "Copy code"}
-          onClick={copy}
+          aria-label={isCopied ? "Copied" : "Copy code"}
+          title={isCopied ? "Copied" : "Copy code"}
+          onClick={handleCopy}
         >
-          {copied ? <CheckIcon /> : <CopyIcon />}
+          {isCopied ? <CheckIcon /> : <CopyIcon />}
         </Button>
       </figcaption>
       <pre className="overflow-x-auto px-4 py-3 font-mono text-xs/[18px]">

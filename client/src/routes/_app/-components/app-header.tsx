@@ -5,14 +5,14 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import type { User } from "@/features/auth/api";
 
-import { useLogOut } from "../-hooks/use-log-out";
+import { useLogOutMutation } from "../-hooks/use-log-out-mutation";
 
 interface AppHeaderProps {
   user: User;
 }
 
 export function AppHeader({ user }: AppHeaderProps) {
-  const { mutate, error, isPending } = useLogOut();
+  const { mutate, error, isPending } = useLogOutMutation();
 
   return (
     <header className="flex h-12 shrink-0 items-center gap-3 border-b px-4">

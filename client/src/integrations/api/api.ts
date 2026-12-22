@@ -14,7 +14,7 @@ export interface ProblemDetails {
 }
 
 /** Problem type used when the API could not be reached or gave an unreadable answer. */
-export const UNAVAILABLE = "unavailable";
+export const UNAVAILABLE_PROBLEM = "unavailable";
 
 /**
  * A request the API refused or could not answer.
@@ -35,12 +35,12 @@ export class ApiError extends Error {
   }
 }
 
-export type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 export interface Api {
   /**
    * Sends a request with the session cookie and resolves the JSON answer.
    * Resolves undefined when the answer has no content. Rejects with ApiError.
    */
-  request<T>(method: Method, path: string, body?: object): Promise<T>;
+  request<T>(method: HttpMethod, path: string, body?: object): Promise<T>;
 }

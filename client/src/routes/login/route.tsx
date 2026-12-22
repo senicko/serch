@@ -7,16 +7,16 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { userQueryOptions } from "@/features/auth/queries";
-import { usePendingLogin } from "./-store/use-pending-login";
+import { currentUserQueryOptions } from "@/features/auth/queries";
+import { usePendingLoginStore } from "./-store/use-pending-login-store";
 
-import { CodeForm } from "./-components/code-form";
-import { EmailForm } from "./-components/email-form";
+import { LoginCodeForm } from "./-components/login-code-form";
+import { RequestLoginCodeForm } from "./-components/request-login-code-form";
 
 export const Route = createFileRoute("/login")({
   beforeLoad: async ({ context: { queryClient } }) => {
     const user = await queryClient.query({
-      ...userQueryOptions(),
+      ...currentUserQueryOptions(),
       staleTime: "static",
     });
 
@@ -28,28 +28,28 @@ export const Route = createFileRoute("/login")({
 });
 
 function LoginPage() {
-  const { email, loginId } = usePendingLogin();
+  const { email, loginId } = usePendingLoginStore();
 
-  const codeSent = email !== null && loginId !== null;
+  const isLoginCodeSent = email !== null && loginId !== null;
 
   return (
     <main className="flex min-h-svh items-center justify-center bg-sidebar p-4">
       <Card className="w-full max-w-sm">
         <CardHeader>
           <CardTitle>
-            <h1>{codeSent ? "Check your email" : "Log in to serch"}</h1>
+            <h1>{isLoginCodeSent ? "Check your email" : "Log in to serch"}</h1>
           </CardTitle>
           <CardDescription>
-            {codeSent
+            {isLoginCodeSent
               ? `Enter the 6-digit code sent to ${email}.`
               : "Enter your email and we will send you a login code."}
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {codeSent ? (
-            <CodeForm email={email} loginId={loginId} />
+          {isLoginCodeSent ? (
+            <LoginCodeForm email={email} loginId={loginId} />
           ) : (
-            <EmailForm />
+            <RequestLoginCodeForm />
           )}
         </CardContent>
       </Card>

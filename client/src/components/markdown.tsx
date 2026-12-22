@@ -79,7 +79,7 @@ const renderers: MarkdownRenderers = {
 };
 
 /** Shows images embedded as data URLs and leaves every other image without a source. */
-function embeddedImageSource({ url }: MarkdownImageOccurrence) {
+function resolveEmbeddedImageSource({ url }: MarkdownImageOccurrence) {
   return isDataUrl(url) ? undefined : { uri: "" };
 }
 
@@ -91,7 +91,7 @@ interface MarkdownProps {
 
 /** Renders Markdown, including partial Markdown that is still streaming in. */
 export function Markdown({ markdown, onAppLink }: MarkdownProps) {
-  const openLink = ({ url }: LinkPressEvent) => {
+  const handleLinkPress = ({ url }: LinkPressEvent) => {
     if (!isWebUrl(url)) {
       onAppLink?.(url);
       return;
@@ -107,8 +107,8 @@ export function Markdown({ markdown, onAppLink }: MarkdownProps) {
         markdown={markdown}
         markdownStyle={markdownStyle}
         renderers={renderers}
-        resolveImageSource={embeddedImageSource}
-        onLinkPress={openLink}
+        resolveImageSource={resolveEmbeddedImageSource}
+        onLinkPress={handleLinkPress}
         // Without a color the selection highlight is transparent.
         selectionColor="Highlight"
       />

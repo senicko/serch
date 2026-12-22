@@ -2,22 +2,24 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 
 import { logIn } from "@/features/auth/api";
-import { changeUser } from "@/features/auth/queries";
-import { usePendingLogin } from "../-store/use-pending-login";
+import { replaceCurrentUser } from "@/features/auth/queries";
+import { usePendingLoginStore } from "../-store/use-pending-login-store";
 
 /** Exchanges a code for a session and opens the app. */
-export function useLogIn(loginId: string) {
+export function useLogInMutation(loginId: string) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const clear = usePendingLogin((state) => state.clear);
+  const clearPendingLogin = usePendingLoginStore(
+    (state) => state.clearPendingLogin
+  );
 
   return useMutation({
     mutationFn: (code: string) => logIn(loginId, code),
     onSuccess: async (user) => {
-      await changeUser(queryClient, user);
+      await replaceCurrentUser(queryClient, user);
       await navigate({ to: "/", replace: true });
 
-      clear();
+      clearPendingLogin();
     },
   });
 }

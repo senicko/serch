@@ -13,6 +13,21 @@
 - Routes are folders with a `route.tsx`. Pathless layouts start with `_`.
 - Do not edit `src/routeTree.gen.ts`.
 
+# Naming
+
+General rules are under Naming in the root `AGENTS.md`.
+
+| Kind                  | Pattern                  | Example                       |
+| --------------------- | ------------------------ | ----------------------------- |
+| Form component        | What it submits + `Form` | `RequestLoginCodeForm`        |
+| Mutation hook         | `use*Mutation`           | `useRequestLoginCodeMutation` |
+| Query options         | `*QueryOptions`          | `currentUserQueryOptions`     |
+| Store hook            | `use*Store`              | `usePendingLoginStore`        |
+| Event handler         | `handle*`                | `handleSubmit`                |
+| Problem type constant | `*_PROBLEM`              | `LOGIN_REQUIRED_PROBLEM`      |
+
+- Component, hook and store files match their main export: `RequestLoginCodeForm` lives in `request-login-code-form.tsx`.
+
 # State
 
 - Server state: TanStack Query. Keys and `queryOptions` live with the feature.
