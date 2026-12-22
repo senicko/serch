@@ -27,17 +27,17 @@ flowchart TB
         routes --> runs["runs"]
     end
     subgraph redis["Redis"]
-        queue[["Job queue"]]
+        queue[["Job queues: ingestion, runs"]]
         stream[["Event log: one Stream per run"]]
     end
-    subgraph worker["Worker process (Dramatiq)"]
-        ingestion["ingestion"]
+    subgraph worker["Worker processes (Dramatiq), one per queue"]
+        ingestion["ingestion (Docling)"]
         agents["agents (LangGraph)"]
         llm["llm"]
         ingestion --> llm
         agents --> llm
     end
-    subgraph stores["Used by both processes"]
+    subgraph stores["Used by all processes"]
         postgres[("Postgres: app tables, checkpoints")]
         lancedb[("LanceDB: chunks, vectors")]
     end
@@ -63,7 +63,7 @@ flowchart TB
 | **Modular monolith** | Clear boundaries, simple debugging | Boundaries need discipline |
 | Microservices | Independent deployment | Network failures, versioned APIs, harder local setup |
 
-The worker is separate because its work is slow, not because it is a different block. A run belongs to the worker, never to an HTTP connection: closing the browser does not stop it.
+The worker is separate because its work is slow, not because it is a different block. The worker is started twice, once for uploads and once for runs, because parsing papers would slow the runs down. A run belongs to the worker, never to an HTTP connection: closing the browser does not stop it.
 
 Read: [Monolith First](https://martinfowler.com/bliki/MonolithFirst.html)
 
@@ -177,7 +177,7 @@ class LanceChunkIndex:
 
 | Port | Owned by | Real adapter | Other adapter | Why it earns a port |
 |---|---|---|---|---|
-| `DocumentParser` | ingestion | PyMuPDF | Docling | We plan to compare them |
+| `DocumentParser` | ingestion | Docling | PyMuPDF | Slow and heavy in tests; we may need the fallback |
 | `FactExtractor` | ingestion | Mistral Flash | Fixed facts | Paid and unpredictable |
 | `Embedder` | knowledge | OpenRouter | Fixed vectors | Paid; we may switch models |
 | `ChunkIndex` | knowledge | LanceDB | In-memory list | Lets us test agents without a database |
@@ -282,7 +282,7 @@ A Unit of Work covers only Postgres. Email, Redis and LanceDB cannot be rolled b
 | CQRS and event sourcing | They solve scale and audit problems we do not have |
 | Generic `BaseRepository` | Each block needs different queries |
 
-**Check yourself:** you want to try Docling. Which files change, and which must not?
+**Check yourself:** you want to try PyMuPDF instead of Docling. Which files change, and which must not?
 
 Further reading: [Architecture Patterns with Python](https://www.cosmicpython.com/book/preface), a free online book. It uses more patterns than we do, so read it for the reasoning, not as a checklist.
 
@@ -474,13 +474,21 @@ flowchart LR
 
 | Choice | Start with | Alternative | Why |
 |---|---|---|---|
-| PDF parser | PyMuPDF | Docling | PyMuPDF is quick and light, but AGPL or commercially licensed. Docling understands layout and tables better, but is heavier. |
-| Chunking | By section, then size | Fixed size | Papers have useful structure |
+| PDF parser | Docling | PyMuPDF | Docling understands sections, tables and formulas, and its code is MIT licensed. PyMuPDF is much lighter and faster, but AGPL or commercially licensed. |
+| Chunking | By section, then size, with Docling's `HybridChunker` | Fixed size | Papers have useful structure |
 | Extraction | One call per section | One call per paper | Smaller calls are easier to retry and trace to evidence |
+
+**What Docling costs**
+
+- About 1 GB installed, plus the models it downloads. Its own benchmarks show 1.2–1.5 pages per second on a fast desktop CPU, so a 20-page paper takes roughly 15 seconds there.
+- Parsing keeps the CPU busy, while agent runs mostly wait for the LLM. So ingestion gets its own Dramatiq queue and worker process. Otherwise a large upload could slow down runs, or stop them from renewing their leases.
+- It does not extract references yet, and detailed heading levels must be switched on.
+
+Store the page and position that Docling gives for each chunk, where available, so that a citation can point to the exact place in the paper.
 
 Each step must be **safe to run twice**, because jobs can be retried. Chunk IDs are derived from the document, its version and the chunk position, so a retry replaces rows instead of duplicating them.
 
-**Read:** [PyMuPDF](https://pymupdf.readthedocs.io/en/latest/) · [Docling](https://docling-project.github.io/docling/) · [Structured output in LangChain](https://docs.langchain.com/oss/python/langchain/structured-output)
+**Read:** [Docling](https://docling-project.github.io/docling/) · [Docling chunking](https://docling-project.github.io/docling/concepts/chunking/) · [PyMuPDF](https://pymupdf.readthedocs.io/en/latest/) · [Structured output in LangChain](https://docs.langchain.com/oss/python/langchain/structured-output)
 
 **Check yourself:** the worker crashes after saving chunks but before marking the job complete. What happens on retry?
 
@@ -765,7 +773,7 @@ The worker appends each event to one Redis Stream per run. Flask reads that stre
 | Event format | AG-UI, not our own | A specified format with a tested client; other AG-UI interfaces can be tried later |
 | Redis delivery | Streams, not pub/sub | Streams keep events, so a reloaded page can catch up |
 | Browser connection | SSE through `fetch`, not `EventSource` or WebSockets | AG-UI starts a run with a POST, which `EventSource` cannot send. Our client must reconnect by itself |
-| Job queue | Dramatiq | Smaller than Celery; threads suit work that mostly waits for the LLM |
+| Job queue | Dramatiq, not Celery or Procrastinate | Smaller than Celery; threads suit work that mostly waits for the LLM. Procrastinate could queue a job in the same Postgres transaction as the run, but it is looking for maintainers. We accept the dual write and the sweeper instead |
 
 **Uploads do not use any of this.** They have no conversation, and AG-UI events require one. The status is a column on the document, and the client asks for it every few seconds while something is unfinished. Ingestion jobs may use Dramatiq's retries, because each step is safe to run twice.
 
@@ -838,6 +846,6 @@ From milestone 3, keep about 15 questions with known answers for one set of pape
 ## 7. Still open
 
 - Embeddings: `bge-m3` (cheaper) or `mistral-embed` (all Mistral)? The test questions can decide.
-- PDF parsing: is PyMuPDF good enough for your papers? Compare it with Docling in milestone 3.
+- PDF parsing: how well and how fast does Docling handle your papers? Try 3–5 of them at the start of milestone 3, before building on it.
 - Questions to the user: should `planned` always show its plan for approval, or only when asked? Approval makes runs harder to compare, so comparisons need it switched off.
 - Reconnecting: AG-UI is discussing a standard ([issue 2105](https://github.com/ag-ui-protocol/ag-ui/issues/2105)). If it arrives, it may replace `GET /runs/<id>/events`.
