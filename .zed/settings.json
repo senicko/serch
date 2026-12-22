@@ -9,6 +9,42 @@
                 "source.fixAll.ruff": true,
             },
         },
+        "CSS": {
+            "format_on_save": "on",
+            "formatter": {
+                "external": {
+                    "command": "pnpm",
+                    "arguments": ["--dir", "client", "exec", "oxfmt", "--stdin-filepath", "{buffer_path}"],
+                },
+            },
+        },
+        "JavaScript": {
+            "format_on_save": "on",
+            "formatter": {
+                "external": {
+                    "command": "pnpm",
+                    "arguments": ["--dir", "client", "exec", "oxfmt", "--stdin-filepath", "{buffer_path}"],
+                },
+            },
+        },
+        "TSX": {
+            "format_on_save": "on",
+            "formatter": {
+                "external": {
+                    "command": "pnpm",
+                    "arguments": ["--dir", "client", "exec", "oxfmt", "--stdin-filepath", "{buffer_path}"],
+                },
+            },
+        },
+        "TypeScript": {
+            "format_on_save": "on",
+            "formatter": {
+                "external": {
+                    "command": "pnpm",
+                    "arguments": ["--dir", "client", "exec", "oxfmt", "--stdin-filepath", "{buffer_path}"],
+                },
+            },
+        },
         "YAML": {
             "tab_size": 2,
         },

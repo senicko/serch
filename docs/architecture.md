@@ -38,7 +38,7 @@ This is a monorepo. Each side keeps its own tools and lockfile, and the root hol
 
 ```text
 backend/       Python: uv, Ruff, ty, pytest
-client/        React and TypeScript: pnpm, Vite, ESLint, Prettier
+client/        React and TypeScript: pnpm, Vite, Oxlint, Oxfmt
 docs/
 compose.yaml   local services
 ```
