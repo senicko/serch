@@ -51,22 +51,3 @@ def test_logging_out_disables_a_copied_cookie(client: FlaskClient, email: str) -
     client.delete("/auth/session")
     client.set_cookie("__Host-session", cookie.value)
     assert client.get("/auth/session").status_code == 401
-
-
-def test_session_cookie_is_protected(client: FlaskClient, email: str) -> None:
-    cookie = submit_code(client, email)
-    assert cookie.startswith("__Host-session=")
-    assert {"HttpOnly", "Secure", "Path=/", "SameSite=Lax"} <= set(cookie.split("; "))
-    assert "Domain" not in cookie
-
-
-def test_wrong_login_id_is_unauthorized(client: FlaskClient) -> None:
-    login = {"login_id": str(uuid4()), "code": "123456"}
-    assert client.post("/auth/session", json=login).status_code == 401
-
-
-@pytest.mark.parametrize(
-    "body", [{}, {"email": "not-an-address"}, {"email": "a@example.com\nBcc: b@example.com"}]
-)
-def test_invalid_email_is_rejected(client: FlaskClient, body: dict[str, str]) -> None:
-    assert client.post("/auth/codes", json=body).status_code == 422

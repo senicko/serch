@@ -13,7 +13,7 @@ from pydantic import SecretStr
 from serch.bootstrap import WebProcess, build_web
 from serch.config import Settings
 
-ROOT = Path(__file__).parent.parent
+ROOT = Path(__file__).parents[2]
 TEST_DATABASE_URL = os.environ.get(
     "TEST_DATABASE_URL",
     "postgresql://serch:serch@127.0.0.1:5432/serch_test?sslmode=disable",

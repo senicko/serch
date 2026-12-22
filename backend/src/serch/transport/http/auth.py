@@ -4,7 +4,8 @@ from flask import Blueprint, Response, abort, g, make_response, request
 from flask.typing import ResponseReturnValue
 from pydantic import BaseModel, EmailStr, Field
 
-from serch.application.auth.service import SESSION_LIFETIME, AuthService, TooManyCodes
+from serch.application.auth.ports import AuthService
+from serch.domain.auth.errors import TooManyCodes
 from serch.domain.auth.models import User
 from serch.transport.http.requests import parse_body
 
@@ -65,7 +66,7 @@ def auth_blueprint(auth: AuthService) -> Blueprint:
         response.set_cookie(
             SESSION_COOKIE,
             session.token,
-            max_age=SESSION_LIFETIME,
+            max_age=session.lifetime,
             httponly=True,
             secure=True,
             samesite="Lax",

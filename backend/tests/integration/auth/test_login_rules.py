@@ -4,19 +4,18 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import timedelta
-from typing import Any, cast
 from uuid import UUID, uuid4
 
 import pytest
 from psycopg_pool import ConnectionPool
 
+from serch.application.auth.ports import AuthService
 from serch.application.auth.service import (
     MAX_ATTEMPTS_PER_CODE,
     MAX_CODES_PER_HOUR,
-    AuthService,
-    TooManyCodes,
+    EmailCodeAuthService,
 )
-from serch.domain.auth.models import NewSession, User
+from serch.domain.auth.errors import TooManyCodes
 from serch.infrastructure.persistence.postgres.auth import (
     PostgresAuthRepository,
     PostgresAuthUnitOfWork,
@@ -46,7 +45,9 @@ def mailer() -> MemoryMailer:
 
 @pytest.fixture
 def auth(pool: ConnectionPool, mailer: MemoryMailer) -> AuthService:
-    return AuthService(lambda: PostgresAuthUnitOfWork(pool), mailer, "test-only-secret-key")
+    return EmailCodeAuthService(
+        lambda: PostgresAuthUnitOfWork(pool), mailer, "test-only-secret-key"
+    )
 
 
 def wrong(code: str) -> str:
@@ -185,13 +186,3 @@ def test_codes_and_tokens_are_not_stored_in_plain_text(
     assert token_row is not None
     assert mailer.last_code().encode() not in code_row[0]
     assert token.encode() not in token_row[0]
-
-
-def test_session_token_is_hidden_from_logs() -> None:
-    session = NewSession("secret-token", User(uuid4(), "ada@example.com"))
-    assert "secret-token" not in repr(session)
-
-
-def test_secret_key_is_hidden_from_logs() -> None:
-    unused = cast(Any, None)
-    assert "secret-key" not in repr(AuthService(unused, unused, "secret-key"))

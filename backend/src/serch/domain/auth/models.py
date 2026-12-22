@@ -1,4 +1,5 @@
 from dataclasses import dataclass, field
+from datetime import timedelta
 from uuid import UUID
 
 
@@ -22,3 +23,4 @@ class NewSession:
 
     token: str = field(repr=False)
     user: User
+    lifetime: timedelta

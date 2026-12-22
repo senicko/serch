@@ -3,7 +3,43 @@ from types import TracebackType
 from typing import Protocol, Self
 from uuid import UUID
 
-from serch.domain.auth.models import LoginCode, User
+from serch.domain.auth.models import LoginCode, NewSession, User
+
+
+class AuthService(Protocol):
+    """Logs users in with single-use email codes and manages their sessions."""
+
+    def request_code(self, email: str) -> UUID:
+        """
+        Email a short-lived login code.
+
+        Returns:
+            The login ID to pass to `log_in` with the code.
+
+        Raises:
+            TooManyCodes: The address has requested too many codes recently.
+        """
+        ...
+
+    def log_in(self, login_id: UUID, code: str) -> NewSession | None:
+        """
+        Exchange a code for a session, creating the user on first login.
+
+        Every call counts towards the attempt limit of the code. Concurrent calls for the same
+        login ID run one at a time.
+
+        Returns:
+            The new session, or None if the code is wrong, used, expired or out of attempts.
+        """
+        ...
+
+    def find_user(self, token: str) -> User | None:
+        """Return the user who owns an unexpired session, or None."""
+        ...
+
+    def log_out(self, token: str) -> None:
+        """Delete the session. Does nothing if it does not exist."""
+        ...
 
 
 class Mailer(Protocol):

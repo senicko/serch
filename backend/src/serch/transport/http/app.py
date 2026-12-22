@@ -4,7 +4,7 @@ from flask import Flask
 from flask.typing import ResponseReturnValue
 from werkzeug.exceptions import HTTPException
 
-from serch.application.auth.service import AuthService
+from serch.application.auth.ports import AuthService
 from serch.transport.http.auth import auth_blueprint
 from serch.transport.http.cors import allow_only
 

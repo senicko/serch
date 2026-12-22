@@ -74,3 +74,9 @@ name = "Domain and application do not know the technology"
 type = "forbidden"
 source_modules = ["serch.domain", "serch.application"]
 forbidden_modules = ["flask", "psycopg", "psycopg_pool", "redis"]
+
+[[tool.importlinter.contracts]]
+name = "Controllers use service Protocols, not implementations"
+type = "forbidden"
+source_modules = ["serch.transport"]
+forbidden_modules = ["serch.application.*.service"]
