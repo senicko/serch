@@ -47,7 +47,6 @@ General rules are under Naming in the root `AGENTS.md`.
 - Blank line between logical blocks and before a final `return`.
 - Always use curly braces.
 - In components and hooks, call every hook first, then declare derived values, then handlers. A value a later hook needs may stay above it.
-- Local lint rules live in `lint/`.
 - JSDoc only, written as reference documentation. No narration or rationale.
 
 # Tests

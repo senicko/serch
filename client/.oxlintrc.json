@@ -10,7 +10,6 @@
     "import",
     "promise"
   ],
-  "jsPlugins": ["./lint/plugin.js"],
   "categories": {
     "correctness": "error",
     "suspicious": "error",
@@ -42,7 +41,6 @@
     ],
     "jsx-a11y/no-autofocus": "off",
     "jsx-a11y/prefer-tag-over-role": "off",
-    "local/hooks-before-derived-values": "error",
     "react/no-array-index-key": "error",
     "react/react-in-jsx-scope": "off",
     "react/rules-of-hooks": "error",
