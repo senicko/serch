@@ -67,3 +67,9 @@ uv run ty check
 uv run lint-imports
 uv run pytest
 ```
+
+The unit tests need no Docker services:
+
+```bash
+uv run pytest tests/unit
+```

@@ -126,7 +126,7 @@ class LanceChunkIndex:
 
 `LanceChunkIndex` does not inherit from `ChunkIndex`. With `Protocol`, matching methods are enough, and ty checks the match.
 
-**Decision: the application layer uses a Protocol for everything outside it.** Without one, a service would have to import infrastructure. Services themselves have no Protocol: controllers may import the application layer directly, and each service has one implementation.
+**Decision: the application layer uses a Protocol for everything outside it.** Without one, a service would have to import infrastructure. Services have a Protocol too, so controllers can be tested with a mock service.
 
 | Port | Owned by | Real adapter | Other adapter | Why it earns a port |
 |---|---|---|---|---|
@@ -202,7 +202,7 @@ with self.unit_of_work() as uow:
     uow.commit()
 ```
 
-This follows [chapter 6 of Architecture Patterns with Python](https://www.cosmicpython.com/book/chapter_06_uow): nothing is saved without `commit()`. We differ in two ways. Services are shared between threads, so they create a new Unit of Work for each operation. We also have no fake version, because a fake cannot test locks or constraints: the tests use real Postgres.
+This follows [chapter 6 of Architecture Patterns with Python](https://www.cosmicpython.com/book/chapter_06_uow): nothing is saved without `commit()`. We differ in two ways. Services are shared between threads, so they create a new Unit of Work for each operation. Mocks test the order of steps, such as committing before sending an email. Locks, limits and constraints are always tested against real Postgres.
 
 A Unit of Work covers only Postgres. Email, Redis and LanceDB cannot be rolled back, so they are used after the commit.
 
