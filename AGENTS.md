@@ -24,6 +24,8 @@ Rules for `client/` are in `client/AGENTS.md`. Naming applies to the whole repo.
 # Layers
 
 - `transport` → `application` → `domain`. `infrastructure` implements the Protocols in `application/*/ports.py`.
+- `agents` sits beside `transport` and `infrastructure`, and imports only `application` and `domain`. It uses LangGraph directly: no Protocol around graphs, checkpointers or chat models. No other layer except `bootstrap` imports LangGraph.
+- Every research graph takes `messages` and ends with the answer as its last message.
 - Controllers call service Protocols only. SQL only in repositories. Repositories never commit.
 - One unit of work per service, exposing only the repositories it needs.
 - No email, HTTP, LLM, Redis or LanceDB calls inside a unit of work.

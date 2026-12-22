@@ -95,6 +95,7 @@ src/serch/
     persistence/postgres/
   transport/         ways into the app
     http/            Flask routes, CORS, request parsing
+  agents/            LangGraph graphs, their tools, and the loop that runs them (later)
   config.py          settings, read once at startup
   bootstrap.py       builds the real classes and connects them
   web.py             entry point: Flask
@@ -107,12 +108,12 @@ Imports point only downwards:
 ```mermaid
 flowchart LR
     entry["web, worker, relay"] --> bootstrap
-    bootstrap --> transport & infrastructure
-    transport & infrastructure --> application
+    bootstrap --> transport & infrastructure & agents
+    transport & infrastructure & agents --> application
     application --> domain
 ```
 
-Import Linter checks this in CI. The blocks still to come (`projects`, `runs`, `ingestion`, `knowledge`, `agents`) each get a folder in the layers they need:
+Import Linter checks this in CI. The blocks still to come (`projects`, `runs`, `ingestion`, `knowledge`) each get a folder in the layers they need. `agents` is different: it is one package beside `transport` and `infrastructure`, because it uses LangGraph directly.
 
 | Block | May use | Must not know about |
 |---|---|---|
@@ -125,9 +126,9 @@ Import Linter checks this in CI. The blocks still to come (`projects`, `runs`, `
 
 The HTTP API is not a block. It is the `transport/http` layer, and it calls services only.
 
-At runtime, `worker.py` takes a job. For a question, `runs` claims the run, starts a workflow from `agents` and publishes its events. For an upload, it calls `ingestion`. `bootstrap.py` decides which concrete implementations they receive. So `agents` can be tested without Redis or Flask.
+At runtime, `worker.py` takes a job. For a question, it calls the loop in `agents`, which claims the run through `runs`, streams the graph and publishes its events. For an upload, it calls `ingestion`. `bootstrap.py` decides which concrete implementations they receive. `agents` reaches Redis only through the `EventLog` port, so it can be tested without Redis or Flask.
 
-The layer rules are in `pyproject.toml`; see [Import Linter](https://import-linter.readthedocs.io/en/stable/). Rules between blocks are added as the blocks appear. With the first agent, forbid `langgraph`, `langchain`, `deepagents`, `dramatiq` and `lancedb` in `domain` and `application`, and `ag_ui` in `domain`.
+The layer rules are in `pyproject.toml`; see [Import Linter](https://import-linter.readthedocs.io/en/stable/). Rules between blocks are added as the blocks appear. With the first agent, forbid `langgraph`, `langchain`, `deepagents`, `dramatiq` and `lancedb` in `domain` and `application`, and `ag_ui` in `domain`. `agents` may not import `infrastructure` or `transport`.
 
 ## 3. Data: what lives where
 
@@ -187,21 +188,20 @@ class LanceChunkIndex:
 | `FactExtractor` | ingestion | Mistral Flash |
 | `Embedder` | knowledge | OpenRouter |
 | `ChunkIndex` | knowledge | LanceDB |
-| `ResearchWorkflow` | agents | One per workflow: single, parallel, planned, deep |
 | `EventLog` | runs | Redis Streams |
 | `OutboxRepo` | outbox | Postgres |
 | `JobQueue` | outbox | Dramatiq |
 | `Mailer` | auth | SMTP |
 | `AuthUnitOfWork`, `AuthRepo` | auth | Postgres |
 
-**Decision: one adapter per port.** We build no fallbacks and no in-memory versions. Unit tests mock the port, and integration tests use the real adapter. `ResearchWorkflow` is the exception, because comparing workflows is what this project studies.
+**Decision: one adapter per port.** We build no fallbacks and no in-memory versions. Unit tests mock the port, and integration tests use the real adapter.
 
 **No port for these:**
 
 - **Chat models.** LangChain's `BaseChatModel` already is that interface. Wrapping it again would hide useful features.
 - **Flask.** It is already an outer layer that calls our code.
-- **AG-UI events.** They are a published standard, so `runs` and the `ResearchWorkflow` port use the `ag_ui.core` types directly. An event format of our own would need a second translation and give nothing back.
-- **LangGraph's checkpointer.** Only the workflow adapters use it. The rest of the code sees `ResearchWorkflow`.
+- **AG-UI events.** They are a published standard, so `agents`, `runs` and the `EventLog` port use the `ag_ui.core` types directly. An event format of our own would need a second translation and give nothing back.
+- **LangGraph.** Graphs, checkpoints and resuming are already the right level of abstraction. LangChain agents, Deep Agents and our own graphs all become the same compiled graph, so that is the common interface. The cost: replacing LangGraph would mean rewriting `agents`. The other blocks would not change.
 
 A port hides which *library* we use, not every difference. Ingestion still has to know that a newly written chunk may not be visible immediately.
 
@@ -218,11 +218,9 @@ def build_worker(settings: Settings) -> WorkerProcess:
     index = LanceChunkIndex(lancedb.connect(settings.lancedb_path), embedder)
     model = build_chat_model(settings)
     checkpointer = PostgresSaver(checkpoint_pool)
-    workflows = {
-        "single": SingleAgentWorkflow(model, index, checkpointer),
-        "planned": PlannedGraphWorkflow(model, index, checkpointer),
-    }
-    return WorkerProcess(workflows=workflows, event_log=RedisEventLog(settings.redis_url))
+    event_log = RedisEventLog(settings.redis_url)
+
+    return WorkerProcess(model, index, checkpointer, event_log)
 ```
 
 This single place is called the **composition root**. The web process has its own `build_web`, because it does not need agents or a parser.
@@ -269,7 +267,7 @@ A Unit of Work covers only Postgres. Email, Redis and LanceDB cannot be rolled b
 
 | Pattern | Where | Problem it solves |
 |---|---|---|
-| **Strategy** | `ResearchWorkflow` | Swap approaches and compare them with the same questions |
+| **Strategy** | `WORKFLOWS`, a dictionary of functions that build graphs | Swap approaches and compare them with the same questions |
 | **Factory** | `create_app()`, `make_tools(project_id)` | Build objects with the right settings or scope |
 | **Pipeline** | Ingestion | Small steps that can be tested and retried separately |
 | **State machine** | Run and document status | Prevents impossible changes, such as `completed → running` |
@@ -359,7 +357,7 @@ Further reading: [Architecture Patterns with Python](https://www.cosmicpython.co
 
 | Kind | Uses | Covers | Runs |
 |---|---|---|---|
-| **Unit** (`backend/tests/unit`) | Our code only; ports are mocked, chat models are LangChain's fake ones | Rules, order of steps, status codes, plan validation, the LangGraph → AG-UI mapper | Every pull request |
+| **Unit** (`backend/tests/unit`) | Our code only; ports are mocked, chat models are LangChain's fake ones, and graphs run with LangGraph's own `InMemorySaver` | Rules, order of steps, status codes, plan validation, the LangGraph → AG-UI mapper | Every pull request |
 | **Client** (`client/tests`) | Node only | Client decisions; recorded AG-UI streams through the real `@ag-ui/client` | Every pull request |
 | **Integration** (`backend/tests/integration`) | Real Postgres, Redis, LanceDB, Mailpit and Docling | SQL, locks, constraints, parsing a real paper, reconnecting, recovery after a killed worker or relay | On your machine before merging, and after each push to `main` |
 | **Evaluation** | Real models through OpenRouter | Answer quality on questions with known answers | By hand, because it costs money and results vary |
@@ -631,19 +629,45 @@ Entity merges ("GPT-4" and "GPT 4") are stored as suggestions that can be undone
 
 ### Swappable research graphs
 
-The computation graph is what this project studies, so it is a replaceable part. A `ResearchWorkflow` is the *whole team*, from question to final answer, not one agent:
+The computation graph is what this project studies, so it is a replaceable part. A workflow is the *whole team*, from question to final answer, not one agent.
+
+**Decision: a workflow is a LangGraph graph, with no Protocol of our own around it.** Each one is a function that builds a compiled graph, and choosing one is a dictionary lookup:
 
 ```python
-class ResearchWorkflow(Protocol):
-    def run(
-        self, task: ResearchTask, stop_signal: StopSignal
-    ) -> Generator[BaseEvent, None, WorkflowResult]: ...
+WORKFLOWS = {
+    "single": build_single_graph,
+    "parallel": build_parallel_graph,
+    "planned": build_planned_graph,
+    "deep": build_deep_graph,
+}
 ```
 
-- `ResearchTask` holds the question, the chat history, the project scope, the `graph_thread_id` and any answers from the user.
-- The generator yields AG-UI events for everything *inside* a run: messages, tool calls, subagents. `runs` adds the start and the end.
-- `WorkflowResult` says how it ended: completed with an answer and citations, interrupted with questions, or stopped.
-- The workflow decides alone whether to start or to continue, by looking at its checkpoints. The caller does the same thing in both cases.
+The worker treats them all alike:
+
+```python
+graph = WORKFLOWS[run.workflow](model, tools, checkpointer)
+config = {"configurable": {"thread_id": str(run.graph_thread_id)}}
+graph_input = choose_graph_input(graph, config, messages, run.answers)
+
+chunks = graph.stream(
+    graph_input,
+    config,
+    stream_mode=["messages", "updates"],
+    subgraphs=True,
+    version="v2",
+    durability="sync",
+    control=run_control,
+)
+
+for event in map_to_ag_ui_events(chunks):
+    event_log.append(run.id, event)
+```
+
+- **One rule makes this work:** every graph takes `messages` (the history and the new question) and ends with the answer as its last message. Anything else in its state is private to that graph.
+- `tools` are built for each run, with `project_id` fixed inside.
+- `map_to_ag_ui_events` is the only place that knows both LangGraph's output and AG-UI. It covers what happens *inside* a run. The loop adds the start and the end.
+- After the stream, `graph.get_state(config)` tells how it ended: open interrupts, or a final answer. A stopped graph raises `GraphDrained`.
+- Citations are chunk IDs in the answer. Our code keeps only those that the tools really returned in this run.
 
 Example: *"Tell me about A and B. How do they connect with C?"*
 
@@ -688,7 +712,7 @@ flowchart LR
 | `planned` | The model, once, as data we can check | Handles dependencies; the graph can be saved | A bad plan harms the whole run |
 | `deep` | The model, continuously | Adapts to what it finds | Hard to reproduce; cost varies |
 
-The first three use LangGraph, whose `Send` starts a variable number of parallel workers. The last uses Deep Agents.
+`single` uses LangChain's `create_agent` and `deep` uses Deep Agents; both return a LangGraph graph. We write the graphs of `parallel` and `planned` ourselves. LangGraph's `Send` starts a variable number of parallel workers.
 
 For `planned`, the model produces a plan that our code validates (no cycles, no unknown IDs, a maximum number of tasks) and runs:
 
@@ -707,11 +731,29 @@ class PlannedTask(BaseModel):
 
 LangGraph saves the state of a graph in Postgres after each step. A series of these checkpoints is a *thread*. Running the same thread again with no new input continues it.
 
-| Situation | How the workflow continues | What runs again |
+| Situation | Input to the graph | What runs again |
 |---|---|---|
 | No checkpoint yet | Question and history as input | Everything |
 | Worker died, node failed, or run was stopped | `None` as input | Only nodes that had not finished; finished parallel branches are kept |
 | Graph asked the user something with `interrupt()` | `Command(resume=answers)` | The node that asked, from its first line |
+
+The worker does not need to know why a run was delivered. The checkpoints tell it:
+
+```python
+def choose_graph_input(
+    graph: CompiledStateGraph, config: RunnableConfig, messages: list[AnyMessage], answers: Answers
+) -> dict | Command | None:
+    state = graph.get_state(config)
+    if state.created_at is None:
+        return {"messages": messages}
+
+    if state.interrupts and answers:
+        return Command(resume=answers)
+
+    return None
+```
+
+With `None`, a finished graph runs nothing and an unanswered one asks again. So delivering the same job twice is safe here too.
 
 **The unit of resuming is the node.** An unfinished node starts again, including its LLM calls. So keep nodes small, with one LLM call each, or wrap each call in LangGraph's `@task`, whose finished results are kept. Whatever a node writes elsewhere must be safe to write twice.
 
@@ -860,7 +902,7 @@ The worker appends each event to one Redis Stream per run. Flask reads that stre
 
 **Uploads do not use any of this.** They have no conversation, and AG-UI events require one. The status is a column on the document, and the client asks for it every few seconds while something is unfinished. Ingestion jobs may use Dramatiq's retries, because each step is safe to run twice.
 
-**Tested, and not tested.** In small experiments with fake models we confirmed: continuing after a killed worker, continuing a graph thread from a second run, the four repair steps, reconnecting, and the outbox with four relays at once and one that crashed. Not tested yet: real models, a browser with cookies and CORS, and the whole path through Flask and Redis. Versions used: LangGraph 1.3.6, `langgraph-checkpoint-postgres` 3.3.0, Deep Agents 0.7.55, Dramatiq 2.2.1, `ag-ui-protocol` 1.0.0, `@ag-ui/client` 1.0.6.
+**Tested, and not tested.** In small experiments with fake models we confirmed: continuing after a killed worker, continuing a graph thread from a second run, one loop running all three kinds of graph, the four repair steps, reconnecting, and the outbox with four relays at once and one that crashed. Not tested yet: real models, a browser with cookies and CORS, and the whole path through Flask and Redis. Versions used: LangGraph 1.3.6, `langgraph-checkpoint-postgres` 3.3.0, Deep Agents 0.7.55, Dramatiq 2.2.1, `ag-ui-protocol` 1.0.0, `@ag-ui/client` 1.0.6.
 
 **Read:** [AG-UI run lifecycle](https://docs.ag-ui.com/spec/1.0/events/lifecycle.md) · [AG-UI interrupts](https://docs.ag-ui.com/spec/1.0/basic/patterns/interrupt-resume.md) · [AG-UI subagents](https://docs.ag-ui.com/spec/1.0/events/subagents.md) · [Redis Streams](https://redis.io/docs/latest/develop/data-types/streams/) · [Server-sent events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events) · [Dramatiq](https://dramatiq.io/guide.html)
 
