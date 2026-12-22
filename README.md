@@ -2,80 +2,34 @@
 
 Research a collection of papers with swappable agent workflows. See [the architecture plan](docs/architecture.md).
 
-## Setup
-
-```bash
-brew install dbmate
-docker compose up --detach --wait
-cd backend
-uv sync
-./scripts/migrate.sh
-cp .env.example .env  # then fill in SECRET_KEY
-cd ../client
-pnpm install
-```
-
 ## Run
 
-Start the API from `backend/`:
+1. Services, from the repository root:
+
+   ```bash
+   docker compose up --detach --wait
+   ```
+
+2. API, from `backend/`. The first time, run `cp .env.example .env` and set `SECRET_KEY`.
+
+   ```bash
+   ./scripts/migrate.sh
+   uv run flask --app serch.web:create run --port 8000 --debug
+   ```
+
+3. Client, from `client/`, in a second terminal:
+
+   ```bash
+   pnpm install
+   pnpm dev
+   ```
+
+Open <http://localhost:5173>. Login codes arrive at <http://localhost:8025>.
+
+## Tooling
+
+Install [Docker](https://docs.docker.com/get-docker/) and [Node 24](https://nodejs.org), then:
 
 ```bash
-uv run flask --app serch.web:create run --port 8000 --debug
-```
-
-Start the client from `client/`, in a second terminal:
-
-```bash
-pnpm dev
-```
-
-Then open <http://localhost:5173>, not `127.0.0.1`: the API accepts only that exact address. Login codes arrive in Mailpit.
-
-| Service                | Address                 |
-| ---------------------- | ----------------------- |
-| App                    | <http://localhost:5173> |
-| API                    | <http://localhost:8000> |
-| Postgres               | `127.0.0.1:5432`        |
-| Redis                  | `127.0.0.1:6380`        |
-| Mailpit, sending email | `127.0.0.1:1025`        |
-| Mailpit, reading email | <http://127.0.0.1:8025> |
-
-## Database changes
-
-Run these from `backend/`.
-
-Create a migration, edit the new file in `backend/db/migrations`, then apply it:
-
-```bash
-dbmate new add_something
-./scripts/migrate.sh
-```
-
-Commit the migration together with the updated `db/schema.sql`. Never edit a migration that others have already applied; add a new one.
-
-## Checks
-
-Backend, from `backend/`:
-
-```bash
-uv run ruff format --check
-uv run ruff check
-uv run ty check
-uv run lint-imports
-uv run pytest
-```
-
-The unit tests need no Docker services:
-
-```bash
-uv run pytest tests/unit
-```
-
-Client, from `client/`:
-
-```bash
-pnpm format:check
-pnpm lint
-pnpm test
-pnpm build
+brew install uv dbmate pnpm
 ```
