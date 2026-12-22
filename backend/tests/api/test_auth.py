@@ -6,7 +6,8 @@ from uuid import uuid4
 
 import pytest
 from flask.testing import FlaskClient
-from mailpit import delete_mail, read_mail
+
+from tests.support.mailpit import delete_mail, read_mail
 
 
 @pytest.fixture
