@@ -11,13 +11,15 @@ Each block below has the same parts: its job, the decision, what we give up, wha
 | Foundation, code checks, CI | Built |
 | Email login, sessions, CORS, problem details | Built, with a client |
 | Projects and chats | Tables only: no service, routes or pages |
-| LLM gateway, ingestion, knowledge, agents, runs, `worker.py` | Not started. Redis runs in Compose, but nothing uses it yet |
+| LLM gateway, ingestion, knowledge, agents, runs, outbox, `worker.py`, `relay.py` | Not started. Redis runs in Compose, but nothing uses it yet |
+
+The goal is to learn how reliable software is built. So we use the production solution from the start wherever a shortcut could lose or corrupt data. Where we do accept a limit, this document says so.
 
 Everything about the parts not yet built is a plan. Two choices shape it: **LangGraph** runs the agents and makes them resumable, and **[AG-UI](https://docs.ag-ui.com/introduction)** is the protocol between agents and browser.
 
 ## 1. The shape of the system
 
-One Python codebase, started as two kinds of process:
+One Python codebase, started as three kinds of process:
 
 ```mermaid
 flowchart TB
@@ -30,6 +32,7 @@ flowchart TB
         queue[["Job queues: ingestion, runs"]]
         stream[["Event log: one Stream per run"]]
     end
+    relay["Relay process"]
     subgraph worker["Worker processes (Dramatiq), one per queue"]
         ingestion["ingestion (Docling)"]
         agents["agents (LangGraph)"]
@@ -38,13 +41,14 @@ flowchart TB
         agents --> llm
     end
     subgraph stores["Used by all processes"]
-        postgres[("Postgres: app tables, checkpoints")]
+        postgres[("Postgres: app tables, outbox, checkpoints")]
         lancedb[("LanceDB: chunks, vectors")]
     end
     openrouter["OpenRouter"]
 
     browser -->|HTTP| routes
-    runs -->|jobs| queue
+    stores -->|outbox messages| relay
+    relay -->|jobs| queue
     queue --> ingestion
     queue --> agents
     agents -->|AG-UI events| stream
@@ -63,7 +67,7 @@ flowchart TB
 | **Modular monolith** | Clear boundaries, simple debugging | Boundaries need discipline |
 | Microservices | Independent deployment | Network failures, versioned APIs, harder local setup |
 
-The worker is separate because its work is slow, not because it is a different block. The worker is started twice, once for uploads and once for runs, because parsing papers would slow the runs down. A run belongs to the worker, never to an HTTP connection: closing the browser does not stop it.
+The worker is separate because its work is slow, not because it is a different block. The relay moves jobs from Postgres to Redis; section 4 explains why that needs its own process. The worker is started twice, once for uploads and once for runs, because parsing papers would slow the runs down. A run belongs to the worker, never to an HTTP connection: closing the browser does not stop it.
 
 Read: [Monolith First](https://martinfowler.com/bliki/MonolithFirst.html)
 
@@ -95,13 +99,14 @@ src/serch/
   bootstrap.py       builds the real classes and connects them
   web.py             entry point: Flask
   worker.py          entry point: Dramatiq (later)
+  relay.py           entry point: outbox relay and sweeper (later)
 ```
 
 Imports point only downwards:
 
 ```mermaid
 flowchart LR
-    entry["web, worker"] --> bootstrap
+    entry["web, worker, relay"] --> bootstrap
     bootstrap --> transport & infrastructure
     transport & infrastructure --> application
     application --> domain
@@ -112,6 +117,7 @@ Import Linter checks this in CI. The blocks still to come (`projects`, `runs`, `
 | Block | May use | Must not know about |
 |---|---|---|
 | `runs` | Redis, projects, AG-UI event types | Flask, LangGraph |
+| `outbox` | Postgres, `JobQueue` | What the jobs do |
 | `ingestion` | knowledge, llm, projects | Flask, agents |
 | `agents` | knowledge, llm, LangGraph, AG-UI event types | Flask, Redis |
 | `knowledge` | LanceDB, Postgres, an `Embedder` it is given | OpenRouter, agents, chats |
@@ -131,7 +137,7 @@ The layer rules are in `pyproject.toml`; see [Import Linter](https://import-lint
 | Postgres, `public` schema | Users, projects, chats, messages, runs, subject graph | Cannot be fully recovered |
 | Postgres, `langgraph` schema | Agent checkpoints | Unfinished runs cannot continue; answers are safe |
 | LanceDB | Chunks and vectors | Rebuild from the files |
-| Redis | Job queue, live event streams | Active runs are queued again from Postgres; their live details are lost |
+| Redis | Job queue, live event streams | Unfinished runs and uploads are queued again from Postgres; live details are lost |
 
 ```mermaid
 erDiagram
@@ -183,7 +189,8 @@ class LanceChunkIndex:
 | `ChunkIndex` | knowledge | LanceDB |
 | `ResearchWorkflow` | agents | One per workflow: single, parallel, planned, deep |
 | `EventLog` | runs | Redis Streams |
-| `JobQueue` | runs | Dramatiq |
+| `OutboxRepo` | outbox | Postgres |
+| `JobQueue` | outbox | Dramatiq |
 | `Mailer` | auth | SMTP |
 | `AuthUnitOfWork`, `AuthRepo` | auth | Postgres |
 
@@ -267,6 +274,7 @@ A Unit of Work covers only Postgres. Email, Redis and LanceDB cannot be rolled b
 | **Pipeline** | Ingestion | Small steps that can be tested and retried separately |
 | **State machine** | Run and document status | Prevents impossible changes, such as `completed → running` |
 | **Checkpoint** | LangGraph, after each step | A crashed run continues instead of starting again |
+| **[Transactional outbox](https://microservices.io/patterns/data/transactional-outbox.html)** | Every background job | A change and its job are saved together or not at all |
 | **Lease** | `runs.lease_expires_at` | Another worker can take over a run whose worker died |
 | **Producer–consumer** | Web, queue, worker | Slow work does not block a request |
 | **Append-only log** | Redis Stream per run | A reader can disconnect and catch up |
@@ -274,7 +282,66 @@ A Unit of Work covers only Postgres. Email, Redis and LanceDB cannot be rolled b
 | **[Anti-corruption layer](https://learn.microsoft.com/en-us/azure/architecture/patterns/anti-corruption-layer)** | LangGraph chunks → AG-UI events | LangGraph changes stop at the edge |
 | **[Orchestrator–workers](https://www.anthropic.com/research/building-effective-agents)** | Planned graph and Deep Agents workflows | Splits research whose steps are not known beforehand |
 
-**One problem to watch: the dual write.** Starting a run saves a row in Postgres *and* adds a job to Redis. If the app crashes between the two, the run stays `queued` forever. The full solution is a [transactional outbox](https://microservices.io/patterns/data/transactional-outbox.html). We start with something simpler: a periodic check, the *sweeper*, that queues forgotten runs again. A duplicate job is harmless, because a worker must first claim the run. Block 9 explains how.
+### The transactional outbox
+
+**The problem is called a dual write.** Starting a run changes Postgres *and* adds a job to Redis. No transaction covers both. If the app crashes between them, the run is saved but never starts. In the opposite order, a job can start for a run that was never saved.
+
+**Decision:** services never add jobs to Redis. They save a message in the `outbox_messages` table, in the same transaction as the change itself. A separate process, the *relay*, moves the messages to Redis.
+
+```mermaid
+sequenceDiagram
+    participant W as Web process
+    participant P as Postgres
+    participant R as Relay
+    participant Q as Redis queue
+    participant K as Worker
+    W->>P: one transaction: save run + outbox message
+    P-->>R: NOTIFY, sent only on commit
+    R->>P: claim the message for 30 seconds, commit
+    R->>Q: add the job
+    R->>P: delete the message, commit
+    Q->>K: deliver the job
+    K->>P: claim the run
+```
+
+```python
+with self.unit_of_work() as uow:
+    uow.runs_repo.add_run(run)
+    uow.outbox_repo.add_message(ResearchJob(run_id=run.id))
+    uow.commit()
+```
+
+| If this happens | Then |
+|---|---|
+| The transaction rolls back | There is no run and no message |
+| The relay is down | Messages wait in Postgres |
+| Redis is down | The claim runs out and the relay tries again |
+| The relay dies after adding the job, before deleting the message | The job is added twice |
+
+The last row is why the outbox promises **at least once**, never exactly once. So every job must be safe to run twice: a run is claimed first, and ingestion steps replace their own results.
+
+**Rules**
+
+- A message holds a job name and IDs, never content or secrets. The worker reads the current data from Postgres.
+- The relay claims with `FOR UPDATE SKIP LOCKED`, so several relays can run side by side. It commits before it talks to Redis, so no transaction waits for the network.
+- `NOTIFY` makes it fast. The relay also looks every five seconds, because a notification sent while it is disconnected is lost.
+- Order is not guaranteed. No job may depend on another one having run first.
+- Watch the age of the oldest message. If it grows, the relay or Redis is broken.
+
+**The sweeper is still needed.** The outbox guarantees that a job reaches Redis, not that it is completed. A worker can die, and Redis can lose the last second of its data in a crash. The sweeper runs in the relay process. It looks for runs and uploads that are not progressing, and writes a new outbox message for them.
+
+We write this ourselves, in one table and one small loop. The alternative is Procrastinate, a queue inside Postgres that would need no relay. We keep Dramatiq, and learn the pattern that also works with any other queue.
+
+**Every place where two stores can disagree:**
+
+| Change | Second store | How we keep them together |
+|---|---|---|
+| Start a run or an upload | Redis queue | Outbox |
+| Delete a project or document | LanceDB, files | Outbox: a job deletes the chunks and files |
+| Upload a file | Disk | Save the file first, then the row and message. The sweeper removes files that still have no row after a day |
+| Save chunks | LanceDB | Fixed chunk IDs, so repeating the step replaces them. The status changes last |
+| Finish a run | Redis Stream | Postgres first. Flask sends the final event if it is missing |
+| Send a login code | Email | Sent directly after the commit. The outbox would have to store the code in plain text. If sending fails, the user sees an error and asks for a new code |
 
 ### Patterns we leave out
 
@@ -294,7 +361,7 @@ Further reading: [Architecture Patterns with Python](https://www.cosmicpython.co
 |---|---|---|---|
 | **Unit** (`backend/tests/unit`) | Our code only; ports are mocked, chat models are LangChain's fake ones | Rules, order of steps, status codes, plan validation, the LangGraph → AG-UI mapper | Every pull request |
 | **Client** (`client/tests`) | Node only | Client decisions; recorded AG-UI streams through the real `@ag-ui/client` | Every pull request |
-| **Integration** (`backend/tests/integration`) | Real Postgres, Redis, LanceDB, Mailpit and Docling | SQL, locks, constraints, parsing a real paper, reconnecting, recovery after a killed worker | On your machine before merging, and after each push to `main` |
+| **Integration** (`backend/tests/integration`) | Real Postgres, Redis, LanceDB, Mailpit and Docling | SQL, locks, constraints, parsing a real paper, reconnecting, recovery after a killed worker or relay | On your machine before merging, and after each push to `main` |
 | **Evaluation** | Real models through OpenRouter | Answer quality on questions with known answers | By hand, because it costs money and results vary |
 
 - Integration tests may be slow. That is why pull requests do not wait for them.
@@ -385,7 +452,7 @@ GET  /chunks/<id>                   source passage for a citation
 
 `202 Accepted` means "I have taken the job, but it is not finished."
 
-`POST /chats/<id>/runs` is an exception. AG-UI's [HTTP binding](https://docs.ag-ui.com/spec/1.0/basic/transports/http-sse.md) requires that the POST itself returns the event stream. The route still does no research: it saves the run, queues the job, and then only forwards events from Redis.
+`POST /chats/<id>/runs` is an exception. AG-UI's [HTTP binding](https://docs.ag-ui.com/spec/1.0/basic/transports/http-sse.md) requires that the POST itself returns the event stream. The route still does no research: it saves the run with its outbox message, and then only forwards events from Redis.
 
 **What we accept from the browser.** The body is AG-UI's `RunAgentInput`. AG-UI treats its `messages` as the complete history, but a browser can change them, so we deliberately trust less:
 
@@ -413,7 +480,7 @@ Clients decide what to do from `type`, never from the text. Ordinary HTTP errors
 
 Problem details work only until the stream starts. After that the status is already `200`, so failures arrive as a `RUN_ERROR` event. Its `code` is as stable as a problem `type`.
 
-**Trade-off:** Flask is simple and mature, but each open SSE connection occupies a thread. FastAPI would hold many idle connections more cheaply. For a learning project, Flask with a threaded server is enough. A stream must not hold a database connection while it waits; the pool has only 10.
+**Trade-off:** Flask is simple and mature, but each open SSE connection occupies a thread. FastAPI would hold many idle connections more cheaply. Flask with a threaded server is enough for the number of users we expect; the number of threads limits how many answers can stream at once. Flask's built-in server is for development only, so production needs a real one, such as Gunicorn with threads. A stream must not hold a database connection while it waits; the pool has only 10.
 
 **Read:** [Application factories](https://flask.palletsprojects.com/en/stable/patterns/appfactories/) · [Blueprints](https://flask.palletsprojects.com/en/stable/blueprints/) · [Streaming](https://flask.palletsprojects.com/en/stable/patterns/streaming/)
 
@@ -738,9 +805,9 @@ stateDiagram-v2
 
 1. The worker claims a run that is `queued`, or `running` with an expired lease. In one `UPDATE` it sets a new lease and increases `attempt`.
 2. While it works, it renews the lease every few seconds. The same query tells it whether the user pressed stop.
-3. On shutdown it stops the graph, then ends its lease so that another worker can continue.
+3. On shutdown it stops the graph. Then it ends its lease and writes an outbox message in one transaction, so that another worker continues at once.
 4. If it cannot renew its lease, it stops. It may save an answer only while `attempt` is still its own.
-5. The sweeper, a small loop in the worker process, queues runs that were forgotten or whose lease expired. After three attempts it marks the run `failed`.
+5. The sweeper finds runs whose lease expired, or that have been `queued` for more than five minutes, and writes a new outbox message for each. It notes the time, so a run that only waits for a free worker is not queued again on every pass. After three attempts it marks the run `failed`.
 
 Dramatiq only delivers the job. Its own retries are off for runs, because our table already decides. Its recovery of dead workers is not enough: it can take many minutes and does not count attempts. Its time limit cannot interrupt a graph reliably either, so our own deadline stops the graph and Dramatiq's limit is set well above it.
 
@@ -789,11 +856,11 @@ The worker appends each event to one Redis Stream per run. Flask reads that stre
 | Event format | AG-UI, not our own | A specified format with a tested client; other AG-UI interfaces can be tried later |
 | Redis delivery | Streams, not pub/sub | Streams keep events, so a reloaded page can catch up |
 | Browser connection | SSE through `fetch`, not `EventSource` or WebSockets | AG-UI starts a run with a POST, which `EventSource` cannot send. Our client must reconnect by itself |
-| Job queue | Dramatiq, not Celery or Procrastinate | Smaller than Celery; threads suit work that mostly waits for the LLM. Procrastinate could queue a job in the same Postgres transaction as the run, but it is looking for maintainers. We accept the dual write and the sweeper instead |
+| Job queue | Dramatiq, not Celery or Procrastinate | Smaller than Celery; threads suit work that mostly waits for the LLM. Procrastinate would replace the outbox, but it is looking for maintainers. See section 4 |
 
 **Uploads do not use any of this.** They have no conversation, and AG-UI events require one. The status is a column on the document, and the client asks for it every few seconds while something is unfinished. Ingestion jobs may use Dramatiq's retries, because each step is safe to run twice.
 
-**Tested, and not tested.** In small experiments with fake models we confirmed: continuing after a killed worker, continuing a graph thread from a second run, the four repair steps, and reconnecting. Not tested yet: real models, a browser with cookies and CORS, and the whole path through Flask and Redis. Versions used: LangGraph 1.3.6, `langgraph-checkpoint-postgres` 3.3.0, Deep Agents 0.7.55, Dramatiq 2.2.1, `ag-ui-protocol` 1.0.0, `@ag-ui/client` 1.0.6.
+**Tested, and not tested.** In small experiments with fake models we confirmed: continuing after a killed worker, continuing a graph thread from a second run, the four repair steps, reconnecting, and the outbox with four relays at once and one that crashed. Not tested yet: real models, a browser with cookies and CORS, and the whole path through Flask and Redis. Versions used: LangGraph 1.3.6, `langgraph-checkpoint-postgres` 3.3.0, Deep Agents 0.7.55, Dramatiq 2.2.1, `ag-ui-protocol` 1.0.0, `@ag-ui/client` 1.0.6.
 
 **Read:** [AG-UI run lifecycle](https://docs.ag-ui.com/spec/1.0/events/lifecycle.md) · [AG-UI interrupts](https://docs.ag-ui.com/spec/1.0/basic/patterns/interrupt-resume.md) · [AG-UI subagents](https://docs.ag-ui.com/spec/1.0/events/subagents.md) · [Redis Streams](https://redis.io/docs/latest/develop/data-types/streams/) · [Server-sent events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events) · [Dramatiq](https://dramatiq.io/guide.html)
 
@@ -830,7 +897,7 @@ The worker appends each event to one Redis Stream per run. Flask reads that stre
 
 1. The browser creates a run ID and sends "Do these papers agree on X?" to `POST /chats/<id>/runs`.
 2. `auth` identifies the user; `projects` confirms that the chat is theirs.
-3. `runs` saves the message and a `queued` run in one transaction, then queues the job. The response stays open and forwards the run's Redis Stream.
+3. `runs` saves the message, a `queued` run and an outbox message in one transaction. The relay adds the job to Redis. The response stays open and forwards the run's Redis Stream.
 4. A worker claims the run and publishes `RUN_STARTED`. It builds the agent tools, fixing `project_id` inside them.
 5. The selected workflow runs its graph. Researchers call `knowledge`, which searches LanceDB and Postgres. LangGraph saves a checkpoint after each step.
 6. The mapper turns LangGraph's output into AG-UI events. They go into the Redis Stream, then through Flask to the browser.
@@ -845,7 +912,7 @@ Each milestone works on its own and teaches one main idea.
 |---|---|---|---|
 | 1 | Foundation, email login, projects and chats | Project structure, dependency injection, SQL, migrations, web security | User A can create a project and a chat, and user B cannot reach them |
 | 2 | LLM gateway and a small command-line test | Models, tools, structured output | Flash returns valid JSON and an embedding call works |
-| 3 | Parse, chunk, embed and search | Retrieval, ports and adapters | Searching a real paper returns the right passage |
+| 3 | Outbox, relay and worker; then parse, chunk, embed and search | Reliable background work, retrieval | Killing the relay or worker mid-upload loses nothing, and searching a real paper returns the right passage |
 | 4 | Runs with one agent: leases, checkpoints, AG-UI stream | Queues, resumability, protocols | Killing the worker *and* reloading the page mid-answer still gives one complete answer |
 | 5 | Chat page with citations, stop and continue | Live client state, provenance | Clicking a citation shows its source, and a stopped run can continue |
 | 6 | `parallel`, then `planned`, then `deep` workflows; the first question to the user | Multi-agent design, Strategy, interrupts | All four workflows are compared on the same questions |
@@ -853,11 +920,20 @@ Each milestone works on its own and teaches one main idea.
 
 Milestone 1 still needs projects and chats: service, repository, routes and pages.
 
-Build milestone 4 in this order, because each step can be tested without the next: the `runs` table with claiming and the sweeper, one agent with checkpoints, the mapper with its recorded streams, then the HTTP stream.
+Build milestone 4 in this order, because each step can be tested without the next: the `runs` table with claiming and its sweeper query, one agent with checkpoints, the mapper with its recorded streams, then the HTTP stream.
 
 Create each port in the milestone that first needs it, not all of them at the start.
 
 From milestone 3, keep about 15 questions with known answers for one set of papers. This is the evaluation from section 4. Run it after each change to chunking, models or agents. Without it, you cannot tell whether a change helped.
+
+**In every milestone,** not at the end:
+
+- Every call to another system has a timeout.
+- Logs are structured and carry the run or document ID, but never login codes, tokens or paper text.
+- Every process stops cleanly on `SIGTERM`: it finishes or hands over its work.
+- Every failure in the tables above has an integration test that causes it.
+
+**Before the first deployment:** HTTPS and cookies across subdomains, a limit per IP address, a production web server and mail server, tested backups of Postgres and the uploaded files, and alerts for old outbox messages and failed runs.
 
 ## 7. Still open
 

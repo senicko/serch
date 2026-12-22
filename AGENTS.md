@@ -27,6 +27,8 @@ Rules for `client/` are in `client/AGENTS.md`. Naming applies to the whole repo.
 - Controllers call service Protocols only. SQL only in repositories. Repositories never commit.
 - One unit of work per service, exposing only the repositories it needs.
 - No email, HTTP, LLM, Redis or LanceDB calls inside a unit of work.
+- Start background jobs only through the outbox, in the same transaction as the change. Only the relay uses `JobQueue`.
+- Every job is safe to run twice. Its message holds IDs, never content or secrets.
 - Document a method on its Protocol, not on the implementation.
 - `uv run lint-imports` must pass.
 
