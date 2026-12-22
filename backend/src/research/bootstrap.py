@@ -1,4 +1,4 @@
-"""The composition root: the only place that chooses concrete classes."""
+"""Composition root."""
 
 from dataclasses import dataclass
 
@@ -11,12 +11,18 @@ from research.config import Settings
 
 @dataclass(frozen=True)
 class WebServices:
+    """Dependencies of the web process."""
+
     pool: ConnectionPool
     auth: AuthService
     app_origin: str
 
 
 def build_web(settings: Settings) -> WebServices:
+    """Build the web process dependencies and open the database pool.
+
+    The caller must close `pool`.
+    """
     pool = ConnectionPool(settings.database_url, min_size=1, max_size=10, open=True)
     mailer = SmtpMailer(settings.smtp_host, settings.smtp_port, settings.mail_from)
     auth = AuthService(pool, mailer, settings.secret_key.get_secret_value())

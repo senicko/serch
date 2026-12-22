@@ -8,4 +8,5 @@ from research.config import Settings
 
 
 def create() -> Flask:
+    """Create the Flask app from environment settings."""
     return create_app(build_web(Settings()))

@@ -3,7 +3,11 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    """Settings from environment variables or .env. A missing value stops the app at startup."""
+    """Settings read from environment variables, then `.env`.
+
+    Raises:
+        ValidationError: A value is missing or invalid.
+    """
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
@@ -12,5 +16,5 @@ class Settings(BaseSettings):
     smtp_host: str
     smtp_port: int
     mail_from: str
-    # The only website allowed to call the API from a browser, such as https://app.example.com
     app_origin: str = Field(pattern=r"^https://[^/]+$")
+    """Browser origin allowed to call the API, for example `https://app.example.com`."""

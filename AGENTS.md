@@ -4,13 +4,7 @@
 - Blank line before a final `return`.
 - No blank line between an assignment and the `if` that checks it.
 
-```python
-row = conn.execute(query).fetchone()
-if row is None:
-    return None
+# Python comments
 
-with open_mailer() as mailer:
-    mailer.send(row)
-
-return row
-```
+- Docstrings only, written as reference documentation: behaviour, return value, raised exceptions.
+- No inline comments, narration or rationale.

@@ -5,6 +5,8 @@ from email.message import EmailMessage
 
 @dataclass(frozen=True)
 class SmtpMailer:
+    """`Mailer` that sends over unencrypted, unauthenticated SMTP."""
+
     host: str
     port: int
     sender: str

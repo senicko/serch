@@ -43,7 +43,7 @@ def migrated_database() -> str:
 
 @pytest.fixture
 def conn(migrated_database: str) -> Iterator[psycopg.Connection]:
-    """Give each test a connection whose changes are undone afterwards."""
+    """Connection to the test database. Changes are rolled back after the test."""
     with psycopg.connect(migrated_database, connect_timeout=5) as connection:
         yield connection
         connection.rollback()
@@ -63,10 +63,10 @@ def settings(migrated_database: str) -> Settings:
 
 @pytest.fixture
 def services(settings: Settings) -> Iterator[WebServices]:
+    """Web services backed by the test database. All users and codes are deleted after the test."""
     services = build_web(settings)
     yield services
 
-    # The app commits its changes, so remove them for the next test.
     with services.pool.connection() as conn:
         conn.execute("TRUNCATE users, login_codes CASCADE")
 

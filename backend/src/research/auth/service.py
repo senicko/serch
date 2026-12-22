@@ -1,4 +1,4 @@
-"""Log in with a one-time code sent by email. The first login creates the account."""
+"""Email code login and sessions."""
 
 import hashlib
 import hmac
@@ -19,7 +19,7 @@ MAX_CODES_PER_HOUR = 5
 
 
 class TooManyCodes(Exception):
-    """This email address has requested too many codes recently."""
+    """The email address has reached `MAX_CODES_PER_HOUR`."""
 
 
 @dataclass(frozen=True)
@@ -30,18 +30,29 @@ class User:
 
 @dataclass(frozen=True)
 class NewSession:
+    """A created session. `token` is not stored and cannot be retrieved again."""
+
     token: str
     user: User
 
 
 @dataclass(frozen=True)
 class AuthService:
+    """Logs users in with single-use email codes and manages their sessions."""
+
     pool: ConnectionPool
     mailer: Mailer
     secret_key: str
 
     def request_code(self, email: str) -> UUID:
-        """Email a code and return the login ID that must be submitted with it."""
+        """Email a login code valid for `CODE_LIFETIME`.
+
+        Returns:
+            The login ID to pass to `log_in` with the code.
+
+        Raises:
+            TooManyCodes: The address has reached `MAX_CODES_PER_HOUR`.
+        """
         email = email.lower()
         code = f"{secrets.randbelow(1_000_000):06}"
         login_id = self._save_code(email, code)
@@ -57,8 +68,8 @@ class AuthService:
         return login_id
 
     def _save_code(self, email: str, code: str) -> UUID:
+        """Store a hashed code. Calls for the same email run one at a time."""
         with self.pool.connection() as conn:
-            # Handle one request per address at a time, so parallel requests cannot pass the limit.
             conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (email,))
             conn.execute("DELETE FROM login_codes WHERE created_at < now() - interval '1 day'")
             recent = conn.execute(
@@ -85,10 +96,15 @@ class AuthService:
             return row[0]
 
     def log_in(self, login_id: UUID, code: str) -> NewSession | None:
-        """Exchange a correct code for a session. Return None if it is wrong or expired."""
+        """Exchange a code for a session, creating the user on first login.
+
+        Every call counts towards `MAX_ATTEMPTS_PER_CODE`. Concurrent calls for the same login ID
+        run one at a time.
+
+        Returns:
+            The new session, or None if the code is wrong, used, expired or out of attempts.
+        """
         with self.pool.connection() as conn:
-            # Count the attempt before checking it. This also locks the row until we finish,
-            # so parallel requests can neither use a code twice nor gain extra guesses.
             row = conn.execute(
                 """
                 UPDATE login_codes SET attempts = attempts + 1
@@ -107,7 +123,6 @@ class AuthService:
             conn.execute("UPDATE login_codes SET used_at = now() WHERE id = %s", (login_id,))
 
             with conn.cursor(row_factory=class_row(User)) as cur:
-                # DO UPDATE changes nothing, but lets RETURNING find an existing user.
                 user = cur.execute(
                     """
                     INSERT INTO users (email) VALUES (%s)
@@ -135,6 +150,7 @@ class AuthService:
             return NewSession(token=token, user=user)
 
     def find_user(self, token: str) -> User | None:
+        """Return the user who owns an unexpired session, or None."""
         with self.pool.connection() as conn, conn.cursor(row_factory=class_row(User)) as cur:
             return cur.execute(
                 """
@@ -146,15 +162,15 @@ class AuthService:
             ).fetchone()
 
     def log_out(self, token: str) -> None:
+        """Delete the session. Does nothing if it does not exist."""
         with self.pool.connection() as conn:
             conn.execute("DELETE FROM sessions WHERE token_hash = %s", (hash_token(token),))
 
     def _hash_code(self, code: str) -> bytes:
-        # A six-digit code has only a million values, so a plain hash is easy to reverse.
-        # The secret key, which is not in the database, prevents that.
+        """Return the HMAC-SHA256 of a login code, keyed with `secret_key`."""
         return hmac.digest(self.secret_key.encode(), code.encode(), "sha256")
 
 
 def hash_token(token: str) -> bytes:
-    # Tokens are long and random, so a plain hash is enough.
+    """Return the SHA-256 of a session token."""
     return hashlib.sha256(token.encode()).digest()

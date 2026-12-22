@@ -3,7 +3,10 @@ from pydantic import BaseModel, ValidationError
 
 
 def parse_body[T: BaseModel](model: type[T]) -> T:
-    """Read the JSON body, or stop with a 4xx error that names the invalid fields."""
+    """Parse the JSON request body into `model`.
+
+    Aborts with 415 if the body is not JSON, 400 if it is malformed, or 422 if it is invalid.
+    """
     try:
         return model.model_validate(request.get_json())
     except ValidationError as error:

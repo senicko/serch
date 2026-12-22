@@ -1,4 +1,4 @@
-"""Let one website call the API from a browser, and no others."""
+"""Cross-origin access control."""
 
 from flask import Flask, Response, abort, request
 
@@ -6,10 +6,15 @@ SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
 
 def allow_only(app: Flask, app_origin: str) -> None:
+    """Restrict browser access to a single origin.
+
+    Adds CORS headers, with credentials, to responses for `app_origin`. Responds with 403 to
+    POST, PATCH, PUT and DELETE requests from any other origin. Requests without an `Origin`
+    header are allowed.
+    """
+
     @app.before_request
     def block_other_origins() -> None:
-        # CORS alone only hides responses: a simple POST from another site would still run.
-        # Browsers always send Origin with changes. Other clients, such as curl, send none.
         origin = request.headers.get("Origin", app_origin)
         if request.method not in SAFE_METHODS and origin != app_origin:
             abort(403, "This website may not use the API")
