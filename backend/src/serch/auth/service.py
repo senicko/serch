@@ -40,6 +40,7 @@ class AuthService:
         Raises:
             TooManyCodes: The address has reached `MAX_CODES_PER_HOUR`.
         """
+
         email = email.lower()
         code = f"{secrets.randbelow(1_000_000):06}"
 
@@ -66,7 +67,8 @@ class AuthService:
         return login_id
 
     def log_in(self, login_id: UUID, code: str) -> NewSession | None:
-        """Exchange a code for a session, creating the user on first login.
+        """
+        Exchange a code for a session, creating the user on first login.
 
         Every call counts towards `MAX_ATTEMPTS_PER_CODE`. Concurrent calls for the same login ID
         run one at a time.
@@ -74,6 +76,7 @@ class AuthService:
         Returns:
             The new session, or None if the code is wrong, used, expired or out of attempts.
         """
+
         with self.unit_of_work() as uow:
             login = uow.auth.claim_attempt(login_id, MAX_ATTEMPTS_PER_CODE)
             if login is None:
@@ -81,7 +84,6 @@ class AuthService:
 
             if not hmac.compare_digest(login.code_hash, self._hash_code(code)):
                 uow.commit()
-
                 return None
 
             uow.auth.mark_code_used(login_id)
@@ -96,20 +98,24 @@ class AuthService:
 
     def find_user(self, token: str) -> User | None:
         """Return the user who owns an unexpired session, or None."""
+
         with self.unit_of_work() as uow:
             return uow.auth.find_session_user(hash_token(token))
 
     def log_out(self, token: str) -> None:
         """Delete the session. Does nothing if it does not exist."""
+
         with self.unit_of_work() as uow:
             uow.auth.delete_session(hash_token(token))
             uow.commit()
 
     def _hash_code(self, code: str) -> bytes:
         """Return the HMAC-SHA256 of a login code, keyed with `secret_key`."""
+
         return hmac.digest(self.secret_key.encode(), code.encode(), "sha256")
 
 
 def hash_token(token: str) -> bytes:
     """Return the SHA-256 of a session token."""
+
     return hashlib.sha256(token.encode()).digest()

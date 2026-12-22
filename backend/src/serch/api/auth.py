@@ -22,6 +22,7 @@ class LoginRequest(BaseModel):
 
 def current_user(auth: AuthService) -> User:
     """Return the logged-in user. Aborts with 401 if there is no valid session."""
+
     if "user" not in g:
         token = request.cookies.get(SESSION_COOKIE)
         g.user = auth.find_user(token) if token else None
@@ -38,6 +39,7 @@ def user_response(user: User, status: int) -> Response:
 
 def auth_blueprint(auth: AuthService) -> Blueprint:
     """Create the `/auth` routes."""
+
     blueprint = Blueprint("auth", __name__, url_prefix="/auth")
 
     @blueprint.post("/codes")

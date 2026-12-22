@@ -32,6 +32,7 @@ def dbmate(*args: str) -> None:
 @pytest.fixture(scope="session")
 def migrated_database() -> str:
     """Recreate the test database and apply every migration."""
+
     if not urlsplit(TEST_DATABASE_URL).path.endswith("_test"):
         pytest.exit("Refusing to drop a database whose name does not end in _test")
 
@@ -44,6 +45,7 @@ def migrated_database() -> str:
 @pytest.fixture
 def conn(migrated_database: str) -> Iterator[psycopg.Connection]:
     """Connection to the test database. Changes are rolled back after the test."""
+
     with psycopg.connect(migrated_database, connect_timeout=5) as connection:
         yield connection
         connection.rollback()
@@ -64,6 +66,7 @@ def settings(migrated_database: str) -> Settings:
 @pytest.fixture
 def services(settings: Settings) -> Iterator[WebServices]:
     """Web services backed by the test database. All users and codes are deleted after the test."""
+
     services = build_web(settings)
     yield services
 

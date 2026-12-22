@@ -25,6 +25,7 @@ def build_web(settings: Settings) -> WebServices:
 
     The caller must close `pool`.
     """
+
     pool = ConnectionPool(settings.database_url, min_size=1, max_size=10, open=True)
     mailer = SmtpMailer(settings.smtp_host, settings.smtp_port, settings.mail_from)
     auth = AuthService(

@@ -16,6 +16,7 @@ class AuthRepository:
 
     def lock_email(self, email: str) -> None:
         """Block other transactions that lock the same email until this one ends."""
+
         self._connection.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (email,))
 
     def delete_codes_older_than(self, age: timedelta) -> None:
@@ -23,6 +24,7 @@ class AuthRepository:
 
     def count_codes_since(self, email: str, age: timedelta) -> int:
         """Count the codes created for an email within the last `age`."""
+
         with self._connection.cursor(row_factory=scalar_row) as cursor:
             cursor.execute(
                 "SELECT count(*) FROM login_codes WHERE email = %s AND created_at > now() - %s",
@@ -33,6 +35,7 @@ class AuthRepository:
 
     def add_code(self, email: str, code_hash: bytes, lifetime: timedelta) -> UUID:
         """Store a login code and return its login ID."""
+
         with self._connection.cursor(row_factory=scalar_row) as cursor:
             cursor.execute(
                 """
@@ -51,6 +54,7 @@ class AuthRepository:
         Returns:
             The code, or None if it is unknown, used, expired or out of attempts.
         """
+
         with self._connection.cursor(row_factory=class_row(LoginCode)) as cursor:
             return cursor.execute(
                 """
@@ -68,6 +72,7 @@ class AuthRepository:
 
     def get_or_create_user(self, email: str) -> User:
         """Return the user with this email, ignoring case, creating it if needed."""
+
         with self._connection.cursor(row_factory=class_row(User)) as cursor:
             cursor.execute(
                 """
@@ -91,6 +96,7 @@ class AuthRepository:
 
     def find_session_user(self, token_hash: bytes) -> User | None:
         """Return the user who owns an unexpired session, or None."""
+
         with self._connection.cursor(row_factory=class_row(User)) as cursor:
             return cursor.execute(
                 """

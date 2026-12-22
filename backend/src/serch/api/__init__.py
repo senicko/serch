@@ -9,6 +9,7 @@ from serch.bootstrap import WebServices
 
 def create_app(services: WebServices) -> Flask:
     """Create the Flask app with all routes, CORS and JSON error responses."""
+
     app = Flask("serch")
     allow_only(app, services.app_origin)
 

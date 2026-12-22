@@ -39,6 +39,7 @@ class UnitOfWork:
 
     def commit(self) -> None:
         """Save all changes made since the block started or since the last commit."""
+
         self.connection.commit()
 
 
@@ -48,6 +49,7 @@ def one[T](row: T | None) -> T:
     Raises:
         RuntimeError: The query returned no row.
     """
+
     if row is None:
         raise RuntimeError("Expected a row, but the query returned none")
 

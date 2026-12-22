@@ -8,6 +8,7 @@ def parse_body[T: BaseModel](model: type[T]) -> T:
 
     Aborts with 415 if the body is not JSON, 400 if it is malformed, or 422 if it is invalid.
     """
+
     try:
         return model.model_validate(request.get_json())
     except ValidationError as error:

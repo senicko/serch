@@ -19,6 +19,7 @@ def email() -> Iterator[str]:
 
 def submit_code(client: FlaskClient, email: str) -> str:
     """Log in and return the Set-Cookie header."""
+
     response = client.post("/auth/codes", json={"email": email})
     assert response.status_code == 202
     assert response.json is not None
