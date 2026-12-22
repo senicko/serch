@@ -56,6 +56,7 @@ src/serch/
   knowledge/     storing and searching both graphs
   agents/        coordinator, subagents and their tools
   llm/           the only code that knows about OpenRouter
+  db.py          transactions (Unit of Work)
   bootstrap.py   builds the real adapters and connects them
   web.py         entry point: Flask
   worker.py      entry point: Dramatiq
@@ -177,6 +178,26 @@ Call `build_worker` *inside* each worker process, so that connections are not co
 
 Read: [Dependency Injection](https://martinfowler.com/articles/injection.html) · [Composition Root](https://blog.ploeh.dk/2011/07/28/CompositionRoot/) · [DI in Python](https://www.cosmicpython.com/book/chapter_13_dependency_injection)
 
+### Layers and transactions
+
+| Layer | Job | Must not |
+|---|---|---|
+| Controller (`api/`) | Validate input, choose status codes, set cookies | Contain rules or SQL |
+| Service (`service.py`) | Rules, order of steps, when to commit | Contain SQL or know about HTTP |
+| Unit of Work (`unit_of_work.py`) | One transaction and the repositories that share it | Contain rules |
+| Repository (`repository.py`) | SQL in, typed objects out | Commit or make decisions |
+
+```python
+with self.unit_of_work() as uow:
+    uow.auth.mark_code_used(login_id)
+    uow.auth.add_session(user.id, token_hash, SESSION_LIFETIME)
+    uow.commit()
+```
+
+This follows [chapter 6 of Architecture Patterns with Python](https://www.cosmicpython.com/book/chapter_06_uow): nothing is saved without `commit()`. We differ in two ways. Services are shared between threads, so they create a new Unit of Work for each operation. We also have no abstract or fake version.
+
+A Unit of Work covers only Postgres. Email, Redis and LanceDB cannot be rolled back, so they are used after the commit.
+
 ### Other patterns we use on purpose
 
 | Pattern | Where | Problem it solves |
@@ -197,9 +218,9 @@ Read: [Dependency Injection](https://martinfowler.com/articles/injection.html) �
 
 | Pattern | Why not now |
 |---|---|
-| Repository for every table | Plain functions that run SQL are enough |
+| Repository interfaces and fake repositories | Postgres will not be replaced, and a fake cannot test locks or constraints |
 | CQRS and event sourcing | They solve scale and audit problems we do not have |
-| Generic base classes | `Protocol` and ordinary functions are simpler |
+| Generic `BaseRepository` | Each block needs different queries |
 
 **Check yourself:** you want to try Docling. Which files change, and which must not?
 

@@ -1,3 +1,10 @@
+# Layers
+
+- `api/` → `service.py` → `unit_of_work.py` → `repository.py`. Never skip a layer.
+- SQL only in repositories. Repositories never commit.
+- One unit of work class per service; add repositories to it as needed.
+- No email, HTTP, LLM, Redis or LanceDB calls inside a unit of work.
+
 # Python formatting
 
 - Blank line before and after `with`, `if`, `for` and `try` blocks.

@@ -4,14 +4,16 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import timedelta
+from functools import partial
 from typing import Any, cast
 from uuid import UUID, uuid4
 
 import pytest
+from psycopg_pool import ConnectionPool
 
-from serch.auth import AuthService, NewSession, TooManyCodes, User
+from serch.auth import AuthService, AuthUnitOfWork, NewSession, TooManyCodes, User
+from serch.auth.repository import AuthRepository
 from serch.auth.service import MAX_ATTEMPTS_PER_CODE, MAX_CODES_PER_HOUR
-from serch.bootstrap import WebServices
 
 EMAIL = "ada@example.com"
 
@@ -36,8 +38,8 @@ def mailer() -> MemoryMailer:
 
 
 @pytest.fixture
-def auth(services: WebServices, mailer: MemoryMailer) -> AuthService:
-    return AuthService(services.pool, mailer, "test-only-secret-key")
+def auth(pool: ConnectionPool, mailer: MemoryMailer) -> AuthService:
+    return AuthService(partial(AuthUnitOfWork, pool), mailer, "test-only-secret-key")
 
 
 def wrong(code: str) -> str:
@@ -62,10 +64,10 @@ def test_first_login_creates_a_user_and_later_logins_reuse_it(
     assert first == second
 
 
-def test_requesting_a_code_does_not_create_a_user(auth: AuthService) -> None:
+def test_requesting_a_code_does_not_create_a_user(auth: AuthService, pool: ConnectionPool) -> None:
     auth.request_code(EMAIL)
 
-    with auth.pool.connection() as conn:
+    with pool.connection() as conn:
         assert conn.execute("SELECT count(*) FROM users").fetchone() == (0,)
 
 
@@ -98,10 +100,29 @@ def test_code_stops_working_after_too_many_wrong_guesses(
     assert auth.log_in(login_id, code) is None
 
 
-def test_expired_code_is_rejected(auth: AuthService, mailer: MemoryMailer) -> None:
+def test_failed_login_leaves_the_code_usable(
+    auth: AuthService, mailer: MemoryMailer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail(*_: object) -> None:
+        raise ConnectionError
+
     login_id = auth.request_code(EMAIL)
 
-    with auth.pool.connection() as conn:
+    with monkeypatch.context() as patch:
+        patch.setattr(AuthRepository, "add_session", fail)
+
+        with pytest.raises(ConnectionError):
+            auth.log_in(login_id, mailer.last_code())
+
+    assert auth.log_in(login_id, mailer.last_code()) is not None
+
+
+def test_expired_code_is_rejected(
+    auth: AuthService, mailer: MemoryMailer, pool: ConnectionPool
+) -> None:
+    login_id = auth.request_code(EMAIL)
+
+    with pool.connection() as conn:
         conn.execute("UPDATE login_codes SET expires_at = now()")
 
     assert auth.log_in(login_id, mailer.last_code()) is None
@@ -133,21 +154,23 @@ def test_logging_out_ends_only_that_session(auth: AuthService, mailer: MemoryMai
     assert auth.find_user(phone) is not None
 
 
-def test_expired_session_is_rejected(auth: AuthService, mailer: MemoryMailer) -> None:
+def test_expired_session_is_rejected(
+    auth: AuthService, mailer: MemoryMailer, pool: ConnectionPool
+) -> None:
     token = token_for(auth, mailer)
 
-    with auth.pool.connection() as conn:
+    with pool.connection() as conn:
         conn.execute("UPDATE sessions SET expires_at = now() - %s", (timedelta(seconds=1),))
 
     assert auth.find_user(token) is None
 
 
 def test_codes_and_tokens_are_not_stored_in_plain_text(
-    auth: AuthService, mailer: MemoryMailer
+    auth: AuthService, mailer: MemoryMailer, pool: ConnectionPool
 ) -> None:
     token = token_for(auth, mailer)
 
-    with auth.pool.connection() as conn:
+    with pool.connection() as conn:
         code_row = conn.execute("SELECT code_hash FROM login_codes").fetchone()
         token_row = conn.execute("SELECT token_hash FROM sessions").fetchone()
 

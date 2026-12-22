@@ -7,6 +7,7 @@ from urllib.parse import urlsplit
 import psycopg
 import pytest
 from flask.testing import FlaskClient
+from psycopg_pool import ConnectionPool
 from pydantic import SecretStr
 
 from serch.api import create_app
@@ -70,6 +71,11 @@ def services(settings: Settings) -> Iterator[WebServices]:
         conn.execute("TRUNCATE users, login_codes CASCADE")
 
     services.pool.close()
+
+
+@pytest.fixture
+def pool(services: WebServices) -> ConnectionPool:
+    return services.pool
 
 
 @pytest.fixture

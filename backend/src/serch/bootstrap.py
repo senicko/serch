@@ -1,10 +1,11 @@
 """Composition root."""
 
 from dataclasses import dataclass
+from functools import partial
 
 from psycopg_pool import ConnectionPool
 
-from serch.auth import AuthService
+from serch.auth import AuthService, AuthUnitOfWork
 from serch.auth.smtp import SmtpMailer
 from serch.config import Settings
 
@@ -26,7 +27,11 @@ def build_web(settings: Settings) -> WebServices:
     """
     pool = ConnectionPool(settings.database_url, min_size=1, max_size=10, open=True)
     mailer = SmtpMailer(settings.smtp_host, settings.smtp_port, settings.mail_from)
-    auth = AuthService(pool, mailer, settings.secret_key.get_secret_value())
+    auth = AuthService(
+        unit_of_work=partial(AuthUnitOfWork, pool),
+        mailer=mailer,
+        secret_key=settings.secret_key.get_secret_value(),
+    )
 
     return WebServices(
         pool=pool,
