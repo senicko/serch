@@ -4,7 +4,6 @@ from collections.abc import Iterator
 from pathlib import Path
 from urllib.parse import urlsplit
 
-import psycopg
 import pytest
 from flask.testing import FlaskClient
 from psycopg_pool import ConnectionPool
@@ -39,15 +38,6 @@ def migrated_database() -> str:
     dbmate("up")
 
     return TEST_DATABASE_URL
-
-
-@pytest.fixture
-def conn(migrated_database: str) -> Iterator[psycopg.Connection]:
-    """Connection to the test database. Changes are rolled back after the test."""
-
-    with psycopg.connect(migrated_database, connect_timeout=5) as connection:
-        yield connection
-        connection.rollback()
 
 
 @pytest.fixture
