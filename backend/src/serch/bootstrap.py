@@ -28,4 +28,8 @@ def build_web(settings: Settings) -> WebServices:
     mailer = SmtpMailer(settings.smtp_host, settings.smtp_port, settings.mail_from)
     auth = AuthService(pool, mailer, settings.secret_key.get_secret_value())
 
-    return WebServices(pool=pool, auth=auth, app_origin=settings.app_origin)
+    return WebServices(
+        pool=pool,
+        auth=auth,
+        app_origin=settings.app_origin,
+    )
