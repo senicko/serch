@@ -37,7 +37,7 @@ services:
       - "127.0.0.1:1025:1025" # SMTP: the app sends here
       - "127.0.0.1:8025:8025" # web inbox and API
 
-  # Serves https://app.serch.localhost:8443 and https://api.serch.localhost:8443. Other projects may use port 443.
+  # Serves https://app.serch.localtest.me:8443 and https://api.serch.localtest.me:8443. Other projects may use port 443.
   caddy:
     image: caddy:2.11.9-alpine
     ports:

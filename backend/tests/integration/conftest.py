@@ -48,7 +48,7 @@ def settings(migrated_database: str) -> Settings:
         smtp_host="127.0.0.1",
         smtp_port=1025,
         mail_from="serch@example.com",
-        app_origin="https://app.serch.localhost:8443",
+        app_origin="https://app.serch.localtest.me:8443",
     )
 
 

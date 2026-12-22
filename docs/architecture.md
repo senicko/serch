@@ -284,8 +284,8 @@ We do not use Flask-Login. It keeps the user ID in a signed cookie, while a row 
 
 | | Local | Production example |
 |---|---|---|
-| Client | `https://app.serch.localhost:8443` | `https://app.service.com` |
-| API | `https://api.serch.localhost:8443` | `https://api.service.com` |
+| Client | `https://app.serch.localtest.me:8443` | `https://app.service.com` |
+| API | `https://api.serch.localtest.me:8443` | `https://api.service.com` |
 
 These are different *origins*, so the API needs CORS, but the same *site*, so the login cookie still works. One origin would avoid CORS; separate ones let us host each side independently.
 

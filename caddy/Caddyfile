@@ -10,13 +10,17 @@
 	}
 }
 
-# Names ending in .localhost automatically get certificates from Caddy's own local authority.
-app.serch.localhost {
+# localtest.me and its subdomains resolve to 127.0.0.1. Safari drops cookies between .localhost names.
+app.serch.localtest.me {
+	tls internal
+
 	# Vite runs on the host, not in Docker.
 	reverse_proxy host.docker.internal:5173
 }
 
-api.serch.localhost {
+api.serch.localtest.me {
+	tls internal
+
 	# Flask runs on the host, not in Docker.
 	reverse_proxy host.docker.internal:8000
 }

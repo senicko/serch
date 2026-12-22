@@ -5,7 +5,7 @@ import { tanstackRouter } from "@tanstack/router-plugin/vite"
 import react, { reactCompilerPreset } from "@vitejs/plugin-react"
 import { defineConfig, type Plugin } from "vite"
 
-const APP_URL = "https://app.serch.localhost:8443"
+const APP_URL = "https://app.serch.localtest.me:8443"
 
 /** Prints the address served by Caddy, the only one the API accepts. */
 function printAppUrl(): Plugin {
@@ -36,5 +36,6 @@ export default defineConfig({
     host: "127.0.0.1",
     port: 5173,
     strictPort: true,
+    allowedHosts: [new URL(APP_URL).hostname],
   },
 })

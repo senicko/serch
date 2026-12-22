@@ -3,9 +3,9 @@ from flask.testing import FlaskClient
 
 OTHER_ORIGINS = [
     "https://evil.example",
-    "https://other.serch.localhost:8443",
-    "https://app.serch.localhost",
-    "http://app.serch.localhost:8443",
+    "https://other.serch.localtest.me:8443",
+    "https://app.serch.localtest.me",
+    "http://app.serch.localtest.me:8443",
     "null",
 ]
 

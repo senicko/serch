@@ -29,18 +29,26 @@ Start the client from `client/`, in a second terminal:
 pnpm dev
 ```
 
-Then open <https://app.serch.localhost:8443>. Login codes arrive in Mailpit.
+Then open <https://app.serch.localtest.me:8443>. Login codes arrive in Mailpit.
 
 | Service                | Address                 |
 | ---------------------- | ----------------------- |
-| App                    | <https://app.serch.localhost:8443> |
-| API                    | <https://api.serch.localhost:8443> |
+| App                    | <https://app.serch.localtest.me:8443> |
+| API                    | <https://api.serch.localtest.me:8443> |
 | Postgres               | `127.0.0.1:5432`        |
 | Redis                  | `127.0.0.1:6380`        |
 | Mailpit, sending email | `127.0.0.1:1025`        |
 | Mailpit, reading email | <http://127.0.0.1:8025> |
 
 ## Local HTTPS
+
+`localtest.me` is a public domain whose subdomains all point to `127.0.0.1`, so the local setup behaves like a real one. The more obvious `.localhost` does not work: Safari and other WebKit browsers treat `app.` and `api.` as unrelated sites there and drop the session cookie.
+
+Looking the name up needs an internet connection. To work offline, add this line to `/etc/hosts`:
+
+```text
+127.0.0.1 app.serch.localtest.me api.serch.localtest.me
+```
 
 Caddy creates its own certificate authority. Trust it once, from the repository root, to avoid browser warnings:
 
