@@ -58,6 +58,7 @@ class AuthService:
         code = f"{secrets.randbelow(1_000_000):06}"
         login_id = self._save_code(email, code)
         minutes = CODE_LIFETIME // timedelta(minutes=1)
+
         self.mailer.send(
             to=email,
             subject="Your login code",
@@ -73,6 +74,7 @@ class AuthService:
         with self.pool.connection() as conn:
             conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (email,))
             conn.execute("DELETE FROM login_codes WHERE created_at < now() - interval '1 day'")
+
             recent = conn.execute(
                 """
                 SELECT count(*) FROM login_codes
@@ -138,9 +140,11 @@ class AuthService:
                 raise RuntimeError("INSERT returned no row")
 
             token = secrets.token_urlsafe(32)
+
             conn.execute(
                 "DELETE FROM sessions WHERE user_id = %s AND expires_at <= now()", (user.id,)
             )
+
             conn.execute(
                 """
                 INSERT INTO sessions (token_hash, user_id, expires_at)

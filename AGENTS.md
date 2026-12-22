@@ -1,8 +1,9 @@
 # Python formatting
 
 - Blank line before and after `with`, `if`, `for` and `try` blocks.
+- Blank line before and after multi-line statements.
 - Blank line before a final `return`.
-- No blank line between an assignment and the `if` that checks it.
+- No blank line between an assignment and the `if` or `assert` that checks it.
 
 # Python comments
 

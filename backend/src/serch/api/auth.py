@@ -59,6 +59,7 @@ def auth_blueprint(auth: AuthService) -> Blueprint:
             abort(401, "The code is wrong or has expired")
 
         response = user_response(session.user, 201)
+
         response.set_cookie(
             SESSION_COOKIE,
             session.token,
