@@ -12,5 +12,8 @@
         "YAML": {
             "tab_size": 2,
         },
+        "Docker Compose": {
+            "tab_size": 2,
+        },
     },
 }
