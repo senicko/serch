@@ -3,7 +3,7 @@
 import hashlib
 import hmac
 import secrets
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import timedelta
 from uuid import UUID
 
@@ -32,7 +32,7 @@ class User:
 class NewSession:
     """A created session. `token` is not stored and cannot be retrieved again."""
 
-    token: str
+    token: str = field(repr=False)
     user: User
 
 
@@ -42,7 +42,7 @@ class AuthService:
 
     pool: ConnectionPool
     mailer: Mailer
-    secret_key: str
+    secret_key: str = field(repr=False)
 
     def request_code(self, email: str) -> UUID:
         """

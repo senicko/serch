@@ -20,3 +20,8 @@ def test_errors_are_json(client: FlaskClient) -> None:
 def test_app_refuses_a_short_secret_key(settings: Settings) -> None:
     with pytest.raises(ValidationError):
         Settings.model_validate(settings.model_dump() | {"secret_key": "short"})
+
+
+def test_settings_hide_secrets_from_logs(settings: Settings) -> None:
+    assert settings.database_url not in repr(settings)
+    assert settings.secret_key.get_secret_value() not in repr(settings)

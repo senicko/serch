@@ -12,7 +12,7 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    database_url: str
+    database_url: str = Field(repr=False)
     secret_key: SecretStr = Field(min_length=32)
     smtp_host: str
     smtp_port: int
