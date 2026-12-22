@@ -25,6 +25,6 @@
 
 - `tests/unit`: no database, network or Docker. Mock Protocols with `create_autospec(..., instance=True)`. Mirror the source: `src/serch/application/auth/service.py` → `tests/unit/application/auth/test_service.py`.
 - `tests/integration`: real services. Required for SQL, locks and constraints.
-- `tests/support`: helpers. `conftest.py`: fixtures only, in the narrowest folder that needs them.
+- `tests/integration/support`: helpers. `conftest.py`: fixtures only, in the narrowest folder that needs them.
 - Name tests after behaviour, not functions.
 - No tests for configuration, schema definitions, libraries or code without decisions. Test a constraint through the service that relies on it.

@@ -1,7 +1,7 @@
 from uuid import uuid4
 
 from serch.infrastructure.email.smtp import SmtpMailer
-from tests.support.mailpit import delete_mail, inbox, read_mail
+from tests.integration.support.mailpit import delete_mail, inbox, read_mail
 
 
 def test_mailer_delivers_a_plain_text_email() -> None:
