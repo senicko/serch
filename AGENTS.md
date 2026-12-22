@@ -7,6 +7,7 @@
 # Python comments
 
 - Docstrings only, written as reference documentation: behaviour, return value, raised exceptions.
+- Start multiline docstrings on the line below the opening `"""`. Keep one-line docstrings on a single line.
 - No inline comments, narration or rationale.
 
 # Tests
