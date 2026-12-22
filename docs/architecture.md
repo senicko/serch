@@ -19,17 +19,40 @@ Everything about the parts not yet built is a plan. Two choices shape it: **Lang
 
 One Python codebase, started as two kinds of process:
 
-```text
-Browser
-  │  HTTP + AG-UI events over SSE
-  ▼
-WEB PROCESS (Flask)                      WORKER PROCESS (Dramatiq)
-  routes → auth, projects                  ingestion      agents (LangGraph)
-         → runs ───────── Redis queue ───────►  │            │
-              ◄────────── Redis Stream ─────── AG-UI events ─┤
-                                                             │
-         Postgres ◄── both ──► LanceDB                llm ◄──┘──► OpenRouter
-         app tables, checkpoints
+```mermaid
+flowchart TB
+    browser["Browser"]
+    subgraph web["Web process (Flask)"]
+        routes["routes"] --> auth["auth, projects"]
+        routes --> runs["runs"]
+    end
+    subgraph redis["Redis"]
+        queue[["Job queue"]]
+        stream[["Event log: one Stream per run"]]
+    end
+    subgraph worker["Worker process (Dramatiq)"]
+        ingestion["ingestion"]
+        agents["agents (LangGraph)"]
+        llm["llm"]
+        ingestion --> llm
+        agents --> llm
+    end
+    subgraph stores["Used by both processes"]
+        postgres[("Postgres: app tables, checkpoints")]
+        lancedb[("LanceDB: chunks, vectors")]
+    end
+    openrouter["OpenRouter"]
+
+    browser -->|HTTP| routes
+    runs -->|jobs| queue
+    queue --> ingestion
+    queue --> agents
+    agents -->|AG-UI events| stream
+    stream --> runs
+    runs -->|AG-UI events over SSE| browser
+    llm --> openrouter
+    web --> stores
+    worker --> stores
 ```
 
 **Decision: a modular monolith.** Blocks are Python packages with clear boundaries, not network services.
@@ -76,8 +99,12 @@ src/serch/
 
 Imports point only downwards:
 
-```text
-web, worker → bootstrap → transport, infrastructure → application → domain
+```mermaid
+flowchart LR
+    entry["web, worker"] --> bootstrap
+    bootstrap --> transport & infrastructure
+    transport & infrastructure --> application
+    application --> domain
 ```
 
 Import Linter checks this in CI. The blocks still to come (`projects`, `runs`, `ingestion`, `knowledge`, `agents`) each get a folder in the layers they need:
@@ -106,12 +133,17 @@ The layer rules are in `pyproject.toml`; see [Import Linter](https://import-lint
 | LanceDB | Chunks and vectors | Rebuild from the files |
 | Redis | Job queue, live event streams | Active runs are queued again from Postgres; their live details are lost |
 
-```text
-user ─< project ─┬─< document ─< chunk (LanceDB)
-                 │                 ▲
-                 │                 └── evidence >─ fact ─ entity
-                 └─< chat ─┬─< message
-                           └─< run
+```mermaid
+erDiagram
+    user ||--o{ project : owns
+    project ||--o{ document : contains
+    project ||--o{ chat : contains
+    chat ||--o{ message : contains
+    chat ||--o{ run : contains
+    document ||--o{ chunk : "split into (LanceDB)"
+    chunk ||--o{ evidence : "quoted by"
+    fact ||--|{ evidence : "supported by"
+    fact }o--|{ entity : about
 ```
 
 Four rules:
@@ -432,8 +464,10 @@ Mistral 5 Flash is listed with both tool calling and structured output, which ag
 
 **Job:** turn a file into searchable, connected knowledge.
 
-```text
-upload → parse → chunk → embed ──► SEARCHABLE → extract facts → resolve entities ──► COMPLETE
+```mermaid
+flowchart LR
+    upload --> parse --> chunk --> embed --> searchable(["SEARCHABLE"])
+    searchable --> extract["extract facts"] --> resolve["resolve entities"] --> complete(["COMPLETE"])
 ```
 
 **Decision: a fixed pipeline, not an agent.** We already know the steps, so an agent would add cost and unpredictability. Use agents where the next step depends on what was just found.
@@ -522,17 +556,38 @@ class ResearchWorkflow(Protocol):
 
 Example: *"Tell me about A and B. How do they connect with C?"*
 
-```text
-single     question → one agent → answer
+`single`: one agent does everything.
 
-parallel   question → split ─┬─ research A ──────────┐
-                             ├─ research B ──────────┼→ synthesize → answer
-                             └─ research A, B and C ─┘
+```mermaid
+flowchart LR
+    question([question]) --> agent["one agent"] --> answer([answer])
+```
 
-planned    question → plan ─┬─ research A ─┬→ connect with C → synthesize → answer
-                            └─ research B ─┘
+`parallel`: independent researchers, then one synthesis.
 
-deep       question → coordinator ⇄ any subagents it chooses → answer
+```mermaid
+flowchart LR
+    question([question]) --> split
+    split --> a["research A"] & b["research B"] & abc["research A, B and C"]
+    a & b & abc --> synthesize --> answer([answer])
+```
+
+`planned`: tasks can wait for each other.
+
+```mermaid
+flowchart LR
+    question([question]) --> plan
+    plan --> a["research A"] & b["research B"]
+    a & b --> connect["connect with C"] --> synthesize --> answer([answer])
+```
+
+`deep`: the coordinator decides as it goes.
+
+```mermaid
+flowchart LR
+    question([question]) --> coordinator
+    coordinator <--> subagents["any subagents it chooses"]
+    coordinator --> answer([answer])
 ```
 
 | Workflow | Who decides the graph? | Strength | Weakness |
@@ -616,23 +671,36 @@ LangGraph and AG-UI solve different halves of this, and neither covers the other
 
 The last two differ because AG-UI closes a run when it asks the user something. The answer arrives as a *new* run, which must continue the *old* checkpoints:
 
-```text
-run 1  "Compare A and B"        graph thread 1   → interrupted: "Is this plan right?"
-run 2  answer: "Yes"            graph thread 1   → completed
-run 3  "What about C?"          graph thread 3   → completed
+```mermaid
+flowchart LR
+    subgraph one["Graph thread 1"]
+        run1["Run 1: Compare A and B"] -->|"interrupted: Is this plan right?"| run2["Run 2: Yes"]
+        run2 --> done2(["completed"])
+    end
+    subgraph three["Graph thread 3"]
+        run3["Run 3: What about C?"] --> done3(["completed"])
+    end
+    one -->|next question| three
 ```
 
 ### Status of a run
 
-```text
-queued ──► running ─┬─► completed
-   │                ├─► interrupted   waits for the user
-   │                ├─► cancelled     stopped by the user
-   │                └─► failed
-   └──► cancelled
+```mermaid
+stateDiagram-v2
+    [*] --> queued
+    queued --> running
+    queued --> cancelled: stopped by the user
+    running --> completed
+    running --> interrupted: waits for the user
+    running --> cancelled: stopped by the user
+    running --> failed
+    completed --> [*]
+    interrupted --> [*]
+    cancelled --> [*]
+    failed --> [*]
 ```
 
-The last four never change again. Continuing always creates a new run with the same `graph_thread_id`. A partial unique index allows one `queued` or `running` run per chat, because LangGraph does not lock threads.
+`completed`, `interrupted`, `cancelled` and `failed` never change again. Continuing always creates a new run with the same `graph_thread_id`. A partial unique index allows one `queued` or `running` run per chat, because LangGraph does not lock threads.
 
 | What happens | What we do | Same run? |
 |---|---|---|
