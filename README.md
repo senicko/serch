@@ -6,13 +6,16 @@ Research a collection of papers with swappable agent workflows. See [the archite
 
 ```bash
 brew install dbmate
-uv sync
 docker compose up --detach --wait
+cd backend
+uv sync
 ./scripts/migrate.sh
 cp .env.example .env  # then fill in SECRET_KEY
 ```
 
 ## Run
+
+Run this and all the commands below from `backend/`.
 
 ```bash
 uv run flask --app research.web:create run --port 8000 --debug
@@ -28,7 +31,7 @@ uv run flask --app research.web:create run --port 8000 --debug
 
 ## Database changes
 
-Create a migration, edit the new file in `db/migrations`, then apply it:
+Create a migration, edit the new file in `backend/db/migrations`, then apply it:
 
 ```bash
 dbmate new add_something

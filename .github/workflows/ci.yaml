@@ -8,13 +8,17 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    working-directory: backend
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   lint:
-    name: Format, lint and types
+    name: Backend format, lint and types
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -30,7 +34,7 @@ jobs:
       - run: uv run ty check
 
   test:
-    name: Tests
+    name: Backend tests
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

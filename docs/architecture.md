@@ -34,10 +34,20 @@ Read: [Monolith First](https://martinfowler.com/bliki/MonolithFirst.html)
 
 ## 2. The blocks and who may call whom
 
+This is a monorepo. Each side keeps its own tools and lockfile, and the root holds only what both share:
+
+```text
+backend/       Python: uv, Ruff, ty, pytest
+frontend/      React and TypeScript, added with the first page
+docs/
+compose.yaml   local services
+```
+
+Inside `backend/`:
+
 ```text
 src/research/
   config.py      settings, read once at startup
-  db.py          Postgres engine and sessions
   auth/          who is this user?
   api/           HTTP in, JSON or SSE out
   projects/      projects, chats, messages, document records
@@ -477,7 +487,7 @@ Set retries deliberately: ingestion may retry, but an agent run should not, beca
 
 **Job:** project list, documents with status, chat, live agent activity and clickable citations.
 
-**Decision:** start with Flask templates and a little JavaScript. React would suit a richer interface, but adds a second toolchain before we have learned the backend.
+**Decision:** a React client in `frontend/`, built with Vite and TypeScript. It costs a second toolchain, but suits live agent activity better than Flask templates. TypeScript types are generated from the backend's Pydantic models, so the two sides cannot drift apart unnoticed.
 
 ---
 
