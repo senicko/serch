@@ -3,7 +3,8 @@ from pydantic import BaseModel, ValidationError
 
 
 def parse_body[T: BaseModel](model: type[T]) -> T:
-    """Parse the JSON request body into `model`.
+    """
+    Parse the JSON request body into `model`.
 
     Aborts with 415 if the body is not JSON, 400 if it is malformed, or 422 if it is invalid.
     """

@@ -19,7 +19,8 @@ class WebServices:
 
 
 def build_web(settings: Settings) -> WebServices:
-    """Build the web process dependencies and open the database pool.
+    """
+    Build the web process dependencies and open the database pool.
 
     The caller must close `pool`.
     """

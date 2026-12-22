@@ -6,7 +6,8 @@ SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
 
 def allow_only(app: Flask, app_origin: str) -> None:
-    """Restrict browser access to a single origin.
+    """
+    Restrict browser access to a single origin.
 
     Adds CORS headers, with credentials, to responses for `app_origin`. Responds with 403 to
     POST, PATCH, PUT and DELETE requests from any other origin. Requests without an `Origin`

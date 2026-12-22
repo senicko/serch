@@ -3,7 +3,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    """Settings read from environment variables, then `.env`.
+    """
+    Settings read from environment variables, then `.env`.
 
     Raises:
         ValidationError: A value is missing or invalid.

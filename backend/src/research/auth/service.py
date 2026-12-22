@@ -45,7 +45,8 @@ class AuthService:
     secret_key: str
 
     def request_code(self, email: str) -> UUID:
-        """Email a login code valid for `CODE_LIFETIME`.
+        """
+        Email a login code valid for `CODE_LIFETIME`.
 
         Returns:
             The login ID to pass to `log_in` with the code.
@@ -96,7 +97,8 @@ class AuthService:
             return row[0]
 
     def log_in(self, login_id: UUID, code: str) -> NewSession | None:
-        """Exchange a code for a session, creating the user on first login.
+        """
+        Exchange a code for a session, creating the user on first login.
 
         Every call counts towards `MAX_ATTEMPTS_PER_CODE`. Concurrent calls for the same login ID
         run one at a time.
