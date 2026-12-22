@@ -17,5 +17,9 @@ class Settings(BaseSettings):
     smtp_host: str
     smtp_port: int
     mail_from: str
-    app_origin: str = Field(pattern=r"^https://[^/]+$")
-    """Browser origin allowed to call the API, for example `https://app.example.com`."""
+    app_origin: str = Field(pattern=r"^(https://[^/]+|http://localhost(:[0-9]+)?)$")
+    """
+    Browser origin allowed to call the API, for example `https://app.example.com`.
+
+    Plain HTTP is accepted only for `localhost`.
+    """

@@ -1,7 +1,7 @@
 from http import HTTPStatus
 from uuid import UUID
 
-from flask import Blueprint, Response, g, make_response, request
+from flask import Blueprint, Response, g, make_response
 from flask.typing import ResponseReturnValue
 from pydantic import BaseModel, EmailStr, Field
 
@@ -10,8 +10,7 @@ from serch.domain.auth.errors import TooManyCodes
 from serch.domain.auth.models import User
 from serch.transport.http.problems import Problem
 from serch.transport.http.requests import parse_body
-
-SESSION_COOKIE = "__Host-session"
+from serch.transport.http.session_cookie import SessionCookie
 
 
 class CodeRequest(BaseModel):
@@ -23,7 +22,7 @@ class LoginRequest(BaseModel):
     code: str = Field(pattern=r"^[0-9]{6}$")
 
 
-def current_user(auth: AuthService) -> User:
+def current_user(auth: AuthService, cookie: SessionCookie) -> User:
     """
     Return the logged-in user.
 
@@ -32,7 +31,7 @@ def current_user(auth: AuthService) -> User:
     """
 
     if "user" not in g:
-        token = request.cookies.get(SESSION_COOKIE)
+        token = cookie.read()
         g.user = auth.find_user(token) if token else None
 
     if g.user is None:
@@ -50,7 +49,7 @@ def user_response(user: User, status: int) -> Response:
     return make_response({"user": {"id": str(user.id), "email": user.email}}, status)
 
 
-def auth_blueprint(auth: AuthService) -> Blueprint:
+def auth_blueprint(auth: AuthService, cookie: SessionCookie) -> Blueprint:
     """Create the `/auth` routes."""
 
     blueprint = Blueprint("auth", __name__, url_prefix="/auth")
@@ -84,29 +83,21 @@ def auth_blueprint(auth: AuthService) -> Blueprint:
             )
 
         response = user_response(session.user, 201)
-
-        response.set_cookie(
-            SESSION_COOKIE,
-            session.token,
-            max_age=session.lifetime,
-            httponly=True,
-            secure=True,
-            samesite="Lax",
-        )
+        cookie.set(response, session)
 
         return response
 
     @blueprint.get("/session")
     def show_session() -> ResponseReturnValue:
-        return user_response(current_user(auth), 200)
+        return user_response(current_user(auth, cookie), 200)
 
     @blueprint.delete("/session")
     def log_out() -> ResponseReturnValue:
-        if token := request.cookies.get(SESSION_COOKIE):
+        if token := cookie.read():
             auth.log_out(token)
 
         response = make_response("", 204)
-        response.delete_cookie(SESSION_COOKIE, httponly=True, secure=True, samesite="Lax")
+        cookie.delete(response)
 
         return response
 

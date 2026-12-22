@@ -8,6 +8,7 @@ from werkzeug.test import TestResponse
 
 from serch.domain.auth.errors import TooManyCodes
 from serch.domain.auth.models import NewSession, User
+from serch.transport.http.app import create_app
 
 USER = User(uuid4(), "ada@example.com")
 LOGIN = {"login_id": str(uuid4()), "code": "123456"}
@@ -65,6 +66,15 @@ def test_login_sets_a_protected_cookie(client: FlaskClient, auth: Mock) -> None:
     assert {"__Host-session=token", "Max-Age=3600", "Path=/"} <= cookie
     assert {"HttpOnly", "Secure", "SameSite=Lax"} <= cookie
     assert not any(part.startswith("Domain") for part in cookie)
+
+
+def test_cookie_works_without_https_on_localhost(auth: Mock, check_health: Mock) -> None:
+    client = create_app(auth, "http://localhost:5173", check_health).test_client()
+    auth.log_in.return_value = NewSession("token", USER, timedelta(hours=1))
+    cookie = client.post("/auth/session", json=LOGIN).headers["Set-Cookie"].split("; ")
+    assert "session=token" in cookie
+    assert "HttpOnly" in cookie
+    assert "Secure" not in cookie
 
 
 def test_session_shows_the_current_user(client: FlaskClient, auth: Mock) -> None:

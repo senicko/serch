@@ -7,18 +7,21 @@ from serch.application.auth.ports import AuthService
 from serch.transport.http.auth import auth_blueprint
 from serch.transport.http.cors import allow_only
 from serch.transport.http.problems import register_problem_handlers
+from serch.transport.http.session_cookie import SessionCookie
 
 
 def create_app(auth: AuthService, app_origin: str, check_health: Callable[[], None]) -> Flask:
     """
     Create the Flask app with all routes, CORS and problem details for errors.
 
-    `check_health` must raise an exception if a required service is unavailable.
+    The session cookie is secure unless `app_origin` uses plain HTTP. `check_health` must raise an
+    exception if a required service is unavailable.
     """
 
     app = Flask("serch")
     register_problem_handlers(app)
     allow_only(app, app_origin)
+    cookie = SessionCookie(secure=app_origin.startswith("https://"))
 
     @app.get("/health")
     def health() -> ResponseReturnValue:
@@ -26,6 +29,6 @@ def create_app(auth: AuthService, app_origin: str, check_health: Callable[[], No
 
         return {"status": "ok"}
 
-    app.register_blueprint(auth_blueprint(auth))
+    app.register_blueprint(auth_blueprint(auth, cookie))
 
     return app

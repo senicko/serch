@@ -9,7 +9,7 @@ from serch.transport.http.app import create_app
 
 @pytest.fixture
 def app_origin() -> str:
-    return "https://app.serch.localtest.me:8443"
+    return "https://app.serch.example.com:8443"
 
 
 @pytest.fixture

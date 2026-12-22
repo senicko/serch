@@ -280,14 +280,16 @@ DELETE /auth/session                  → 204, session deleted
 
 We do not use Flask-Login. It keeps the user ID in a signed cookie, while a row per session lets us end one device's session immediately.
 
-**Domains:** the client and API use separate addresses, locally and in production. Caddy provides local HTTPS.
+**Domains:** the client and API use separate addresses, locally and in production. Local development uses plain HTTP, so nobody has to install a certificate.
 
 | | Local | Production example |
 |---|---|---|
-| Client | `https://app.serch.localtest.me:8443` | `https://app.service.com` |
-| API | `https://api.serch.localtest.me:8443` | `https://api.service.com` |
+| Client | `http://localhost:5173` | `https://app.service.com` |
+| API | `http://localhost:8000` | `https://api.service.com` |
 
 These are different *origins*, so the API needs CORS, but the same *site*, so the login cookie still works. One origin would avoid CORS; separate ones let us host each side independently.
+
+Plain HTTP is accepted only for `localhost`, and there the cookie is not `Secure`, because Safari would refuse it. Test HTTPS and cookies across subdomains before the first deployment: local development does not cover them.
 
 **Before opening this to the public:** add a limit per IP address, plus encryption and a login for the production mail server.
 

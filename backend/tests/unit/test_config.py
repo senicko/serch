@@ -24,3 +24,12 @@ def test_short_secret_key_is_refused(settings: Settings) -> None:
 def test_secrets_are_hidden_from_logs(settings: Settings) -> None:
     assert "password" not in repr(settings)
     assert settings.secret_key.get_secret_value() not in repr(settings)
+
+
+def test_plain_http_is_refused_outside_localhost(settings: Settings) -> None:
+    values = settings.model_dump()
+    Settings.model_validate(values | {"app_origin": "http://localhost:5173"})
+
+    for origin in ("http://app.example.com", "http://localhost.example.com"):
+        with pytest.raises(ValidationError):
+            Settings.model_validate(values | {"app_origin": origin})
