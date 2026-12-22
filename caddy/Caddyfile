@@ -1,0 +1,17 @@
+{
+	# Do not try to change the certificates trusted inside the container.
+	skip_install_trust
+
+	pki {
+		ca local {
+			name "Research Local Development"
+			root_cn "Research Local Development Root"
+		}
+	}
+}
+
+# Names ending in .localhost automatically get certificates from Caddy's own local authority.
+api.research.localhost {
+	# Flask runs on the host, not in Docker.
+	reverse_proxy host.docker.internal:8000
+}

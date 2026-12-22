@@ -13,6 +13,7 @@ from research.api import create_app
 from research.bootstrap import WebServices, build_web
 from research.config import Settings
 
+APP_ORIGIN = "https://app.research.localhost:8443"
 ROOT = Path(__file__).parent.parent
 TEST_DATABASE_URL = os.environ.get(
     "TEST_DATABASE_URL",
@@ -56,7 +57,7 @@ def settings(migrated_database: str) -> Settings:
         smtp_host="127.0.0.1",
         smtp_port=1025,
         mail_from="research@example.com",
-        cookie_secure=False,
+        app_origin=APP_ORIGIN,
     )
 
 

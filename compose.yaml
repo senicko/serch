@@ -37,6 +37,23 @@ services:
       - "127.0.0.1:1025:1025" # SMTP: the app sends here
       - "127.0.0.1:8025:8025" # web inbox and API
 
+  # Serves https://api.research.localhost:8443. Other projects may use port 443.
+  caddy:
+    image: caddy:2.11.9-alpine
+    ports:
+      - "127.0.0.1:8443:443"
+    volumes:
+      - ./caddy:/etc/caddy:ro
+      - caddy-data:/data # certificates and the authority's private key
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
 volumes:
   postgres-data:
   redis-data:
+  caddy-data:

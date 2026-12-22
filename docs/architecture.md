@@ -246,10 +246,19 @@ DELETE /auth/session                  → 204, session deleted
 | A code lasts 10 minutes, works once and allows 5 attempts | Guessing |
 | 5 codes per email address per hour | Guessing across many codes; flooding an inbox |
 | Codes and session tokens are stored only as hashes | A leaked database |
-| Cookie is `HttpOnly`, `SameSite=Lax` and, in production, `Secure` | Script theft, cross-site requests, network snooping |
-| Cross-site changes are refused using `Sec-Fetch-Site` | Cross-site request forgery |
+| Cookie is `HttpOnly`, `SameSite=Lax`, `Secure` and named `__Host-` | Script theft, cross-site requests, network snooping, cookies planted by another subdomain |
+| Changes are refused unless `Origin` is exactly our app | Cross-site request forgery |
 
 We do not use Flask-Login. It keeps the user ID in a signed cookie, while a row per session lets us end one device's session immediately.
+
+**Domains:** the client and API use separate addresses, locally and in production. Caddy provides local HTTPS.
+
+| | Local | Production example |
+|---|---|---|
+| Client | `https://app.research.localhost:8443` | `https://app.service.com` |
+| API | `https://api.research.localhost:8443` | `https://api.service.com` |
+
+These are different *origins*, so the API needs CORS, but the same *site*, so the login cookie still works. One origin would avoid CORS; separate ones let us host each side independently.
 
 **Before opening this to the public:** add a limit per IP address, plus encryption and a login for the production mail server.
 

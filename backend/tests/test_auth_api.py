@@ -8,10 +8,6 @@ import pytest
 from flask.testing import FlaskClient
 from mailpit import delete_mail, read_mail
 
-from research.api import create_app
-from research.bootstrap import build_web
-from research.config import Settings
-
 
 @pytest.fixture
 def email() -> Iterator[str]:
@@ -48,24 +44,18 @@ def test_log_in_and_out(client: FlaskClient, email: str) -> None:
 
 def test_logging_out_disables_a_copied_cookie(client: FlaskClient, email: str) -> None:
     submit_code(client, email)
-    cookie = client.get_cookie("session")
+    cookie = client.get_cookie("__Host-session")
     assert cookie is not None
     client.delete("/auth/session")
-    client.set_cookie("session", cookie.value)
+    client.set_cookie("__Host-session", cookie.value)
     assert client.get("/auth/session").status_code == 401
 
 
-def test_session_cookie_is_protected(settings: Settings, client: FlaskClient, email: str) -> None:
-    services = build_web(settings.model_copy(update={"cookie_secure": True}))
-
-    try:
-        cookie = submit_code(create_app(services).test_client(), email)
-    finally:
-        services.pool.close()
-
-    assert "HttpOnly" in cookie
-    assert "Secure" in cookie
-    assert "SameSite=Lax" in cookie
+def test_session_cookie_is_protected(client: FlaskClient, email: str) -> None:
+    cookie = submit_code(client, email)
+    assert cookie.startswith("__Host-session=")
+    assert {"HttpOnly", "Secure", "Path=/", "SameSite=Lax"} <= set(cookie.split("; "))
+    assert "Domain" not in cookie
 
 
 def test_wrong_login_id_is_unauthorized(client: FlaskClient) -> None:

@@ -8,7 +8,8 @@ from research.api.requests import parse_body
 from research.auth import AuthService, TooManyCodes, User
 from research.auth.service import SESSION_LIFETIME
 
-SESSION_COOKIE = "session"
+# Browsers accept the __Host- prefix only on secure cookies that no other subdomain can set.
+SESSION_COOKIE = "__Host-session"
 
 
 class CodeRequest(BaseModel):
@@ -36,7 +37,7 @@ def user_response(user: User, status: int) -> Response:
     return make_response({"user": {"id": str(user.id), "email": user.email}}, status)
 
 
-def auth_blueprint(auth: AuthService, *, cookie_secure: bool) -> Blueprint:
+def auth_blueprint(auth: AuthService) -> Blueprint:
     blueprint = Blueprint("auth", __name__, url_prefix="/auth")
 
     @blueprint.post("/codes")
@@ -63,7 +64,7 @@ def auth_blueprint(auth: AuthService, *, cookie_secure: bool) -> Blueprint:
             session.token,
             max_age=SESSION_LIFETIME,
             httponly=True,
-            secure=cookie_secure,
+            secure=True,
             samesite="Lax",
         )
 
@@ -79,7 +80,7 @@ def auth_blueprint(auth: AuthService, *, cookie_secure: bool) -> Blueprint:
             auth.log_out(token)
 
         response = make_response("", 204)
-        response.delete_cookie(SESSION_COOKIE, httponly=True, secure=cookie_secure, samesite="Lax")
+        response.delete_cookie(SESSION_COOKIE, httponly=True, secure=True, samesite="Lax")
 
         return response
 

@@ -7,3 +7,6 @@ dist/
 # Secrets and local data
 .env
 data/
+
+# Local certificate authority, different on every computer
+/caddy/root.crt

@@ -12,5 +12,5 @@ class Settings(BaseSettings):
     smtp_host: str
     smtp_port: int
     mail_from: str
-    # Send the session cookie over HTTPS only. Turn off for local development.
-    cookie_secure: bool = True
+    # The only website allowed to call the API from a browser, such as https://app.example.com
+    app_origin: str = Field(pattern=r"^https://[^/]+$")

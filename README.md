@@ -23,11 +23,29 @@ uv run flask --app research.web:create run --port 8000 --debug
 
 | Service                | Address                 |
 | ---------------------- | ----------------------- |
-| API                    | <http://127.0.0.1:8000> |
+| API                    | <https://api.research.localhost:8443> |
 | Postgres               | `127.0.0.1:5432`        |
 | Redis                  | `127.0.0.1:6380`        |
 | Mailpit, sending email | `127.0.0.1:1025`        |
 | Mailpit, reading email | <http://127.0.0.1:8025> |
+
+## Local HTTPS
+
+Caddy creates its own certificate authority. Trust it once, from the repository root, to avoid browser warnings:
+
+```bash
+docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt caddy/root.crt
+```
+
+```bash
+security add-trusted-cert -r trustRoot -k ~/Library/Keychains/login.keychain-db caddy/root.crt
+```
+
+Anyone who has this authority's private key could impersonate websites to your computer. The key stays in the `research_caddy-data` Docker volume. To undo the trust:
+
+```bash
+security remove-trusted-cert caddy/root.crt
+```
 
 ## Database changes
 
