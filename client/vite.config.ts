@@ -3,7 +3,20 @@ import babel from "@rolldown/plugin-babel"
 import tailwindcss from "@tailwindcss/vite"
 import { tanstackRouter } from "@tanstack/router-plugin/vite"
 import react, { reactCompilerPreset } from "@vitejs/plugin-react"
-import { defineConfig } from "vite"
+import { defineConfig, type Plugin } from "vite"
+
+const APP_URL = "https://app.serch.localhost:8443"
+
+/** Prints the address served by Caddy, the only one the API accepts. */
+function printAppUrl(): Plugin {
+  return {
+    name: "print-app-url",
+    configureServer(server) {
+      server.printUrls = () =>
+        server.config.logger.info(`  ➜  Open:    ${APP_URL}/`)
+    },
+  }
+}
 
 export default defineConfig({
   plugins: [
@@ -11,6 +24,7 @@ export default defineConfig({
     react(),
     babel({ presets: [reactCompilerPreset()] }),
     tailwindcss(),
+    printAppUrl(),
   ],
   resolve: {
     alias: {
