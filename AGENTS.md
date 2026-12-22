@@ -12,7 +12,7 @@
 
 # Tests
 
-- Mirror the source: `src/research/auth/service.py` → `tests/auth/test_service.py`.
-- `tests/infrastructure`: database schema and Compose services.
+- Mirror the source: `src/serch/auth/service.py` → `tests/auth/test_service.py`.
+- `tests/db`: rules enforced by the database schema.
 - `tests/support`: helpers. `conftest.py`: fixtures only, in the narrowest folder that needs them.
 - Name tests after behaviour, not functions.

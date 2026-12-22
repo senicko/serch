@@ -8,9 +8,9 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from research.auth import AuthService, TooManyCodes
-from research.auth.service import MAX_ATTEMPTS_PER_CODE, MAX_CODES_PER_HOUR
-from research.bootstrap import WebServices
+from serch.auth import AuthService, TooManyCodes
+from serch.auth.service import MAX_ATTEMPTS_PER_CODE, MAX_CODES_PER_HOUR
+from serch.bootstrap import WebServices
 
 EMAIL = "ada@example.com"
 

@@ -2,7 +2,7 @@ import pytest
 from flask.testing import FlaskClient
 from pydantic import ValidationError
 
-from research.config import Settings
+from serch.config import Settings
 
 
 def test_health_reaches_the_database(client: FlaskClient) -> None:

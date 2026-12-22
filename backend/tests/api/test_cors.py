@@ -1,13 +1,13 @@
 import pytest
 from flask.testing import FlaskClient
 
-from research.config import Settings
+from serch.config import Settings
 
 OTHER_ORIGINS = [
     "https://evil.example",
-    "https://other.research.localhost:8443",
-    "https://app.research.localhost",
-    "http://app.research.localhost:8443",
+    "https://other.serch.localhost:8443",
+    "https://app.serch.localhost",
+    "http://app.serch.localhost:8443",
     "null",
 ]
 

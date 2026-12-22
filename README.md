@@ -1,4 +1,4 @@
-# Research assistant
+# serch
 
 Research a collection of papers with swappable agent workflows. See [the architecture plan](docs/architecture.md).
 
@@ -18,12 +18,12 @@ cp .env.example .env  # then fill in SECRET_KEY
 Run this and all the commands below from `backend/`.
 
 ```bash
-uv run flask --app research.web:create run --port 8000 --debug
+uv run flask --app serch.web:create run --port 8000 --debug
 ```
 
 | Service                | Address                 |
 | ---------------------- | ----------------------- |
-| API                    | <https://api.research.localhost:8443> |
+| API                    | <https://api.serch.localhost:8443> |
 | Postgres               | `127.0.0.1:5432`        |
 | Redis                  | `127.0.0.1:6380`        |
 | Mailpit, sending email | `127.0.0.1:1025`        |
@@ -41,7 +41,7 @@ docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt caddy/root.cr
 security add-trusted-cert -r trustRoot -k ~/Library/Keychains/login.keychain-db caddy/root.crt
 ```
 
-Anyone who has this authority's private key could impersonate websites to your computer. The key stays in the `research_caddy-data` Docker volume. To undo the trust:
+Anyone who has this authority's private key could impersonate websites to your computer. The key stays in the `serch_caddy-data` Docker volume. To undo the trust:
 
 ```bash
 security remove-trusted-cert caddy/root.crt

@@ -2,9 +2,9 @@
 
 from flask import Flask
 
-from research.api import create_app
-from research.bootstrap import build_web
-from research.config import Settings
+from serch.api import create_app
+from serch.bootstrap import build_web
+from serch.config import Settings
 
 
 def create() -> Flask:

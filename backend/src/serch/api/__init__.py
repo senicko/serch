@@ -2,14 +2,14 @@ from flask import Flask
 from flask.typing import ResponseReturnValue
 from werkzeug.exceptions import HTTPException
 
-from research.api.auth import auth_blueprint
-from research.api.cors import allow_only
-from research.bootstrap import WebServices
+from serch.api.auth import auth_blueprint
+from serch.api.cors import allow_only
+from serch.bootstrap import WebServices
 
 
 def create_app(services: WebServices) -> Flask:
     """Create the Flask app with all routes, CORS and JSON error responses."""
-    app = Flask("research")
+    app = Flask("serch")
     allow_only(app, services.app_origin)
 
     @app.errorhandler(HTTPException)

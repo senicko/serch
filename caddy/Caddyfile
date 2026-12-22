@@ -4,14 +4,14 @@
 
 	pki {
 		ca local {
-			name "Research Local Development"
-			root_cn "Research Local Development Root"
+			name "Serch Local Development"
+			root_cn "Serch Local Development Root"
 		}
 	}
 }
 
 # Names ending in .localhost automatically get certificates from Caddy's own local authority.
-api.research.localhost {
+api.serch.localhost {
 	# Flask runs on the host, not in Docker.
 	reverse_proxy host.docker.internal:8000
 }

@@ -4,9 +4,9 @@ from dataclasses import dataclass
 
 from psycopg_pool import ConnectionPool
 
-from research.auth import AuthService
-from research.auth.smtp import SmtpMailer
-from research.config import Settings
+from serch.auth import AuthService
+from serch.auth.smtp import SmtpMailer
+from serch.config import Settings
 
 
 @dataclass(frozen=True)
