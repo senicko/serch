@@ -15,7 +15,7 @@ import {
   InputOTPSlot,
 } from "@/components/ui/input-otp";
 import { Spinner } from "@/components/ui/spinner";
-import { usePendingLogin } from "@/features/auth/store/use-pending-login";
+import { usePendingLogin } from "../-store/use-pending-login";
 
 import { useLogIn } from "../-hooks/use-log-in";
 import { useRequestCode } from "../-hooks/use-request-code";

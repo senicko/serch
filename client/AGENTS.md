@@ -4,12 +4,12 @@
 | ------------------ | ------------------------------------------------------ |
 | `components/ui/`   | shadcn primitives                                      |
 | `components/`      | Generic building blocks                                |
-| `features/<name>/` | API calls, queries and `store/` of one feature         |
+| `features/<name>/` | API calls and queries, plus `store/` for shared state  |
 | `integrations/`    | External services: an interface and its implementation |
 | `lib/`             | Feature-agnostic utilities                             |
 | `routes/`          | TanStack Router file routes                            |
 
-- Code used by one route stays next to it in `-components/`, `-hooks/` and `-utils/`. Move it up once it is shared.
+- Code used by one route stays next to it in `-components/`, `-hooks/`, `-store/` and `-utils/`. Move it up once it is shared.
 - Routes are folders with a `route.tsx`. Pathless layouts start with `_`.
 - Do not edit `src/routeTree.gen.ts`.
 

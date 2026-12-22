@@ -3,7 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 
 import { logIn } from "@/features/auth/api";
 import { changeUser } from "@/features/auth/queries";
-import { usePendingLogin } from "@/features/auth/store/use-pending-login";
+import { usePendingLogin } from "../-store/use-pending-login";
 
 /** Exchanges a code for a session and opens the app. */
 export function useLogIn(loginId: string) {

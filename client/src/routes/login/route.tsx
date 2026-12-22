@@ -8,7 +8,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { userQueryOptions } from "@/features/auth/queries";
-import { usePendingLogin } from "@/features/auth/store/use-pending-login";
+import { usePendingLogin } from "./-store/use-pending-login";
 
 import { CodeForm } from "./-components/code-form";
 import { EmailForm } from "./-components/email-form";

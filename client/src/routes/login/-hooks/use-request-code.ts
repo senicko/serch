@@ -1,7 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 
 import { requestCode } from "@/features/auth/api";
-import { usePendingLogin } from "@/features/auth/store/use-pending-login";
+import { usePendingLogin } from "../-store/use-pending-login";
 
 /** Sends a login code to an address and waits for it to be entered. */
 export function useRequestCode() {
