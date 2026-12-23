@@ -10,7 +10,7 @@ class Settings(BaseSettings):
         ValidationError: A value is missing or invalid.
     """
 
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
 
     database_url: str = Field(repr=False)
     secret_key: SecretStr = Field(min_length=32)

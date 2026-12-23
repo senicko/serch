@@ -16,9 +16,11 @@ def settings() -> Settings:
     )
 
 
-def test_short_secret_key_is_refused(settings: Settings) -> None:
-    with pytest.raises(ValidationError):
-        Settings.model_validate(settings.model_dump() | {"secret_key": "short"})
+def test_short_secret_key_is_refused_without_revealing_it(settings: Settings) -> None:
+    with pytest.raises(ValidationError) as error:
+        Settings.model_validate(settings.model_dump() | {"secret_key": "weak-key"})
+
+    assert "weak-key" not in str(error.value)
 
 
 def test_plain_http_is_refused_outside_localhost(settings: Settings) -> None:
