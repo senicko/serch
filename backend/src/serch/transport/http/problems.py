@@ -1,5 +1,3 @@
-"""Error responses as RFC 9457 problem details."""
-
 import json
 from collections.abc import Sequence
 from http import HTTPStatus

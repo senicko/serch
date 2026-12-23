@@ -1,5 +1,3 @@
-"""Cross-origin access control."""
-
 from http import HTTPStatus
 
 from flask import Flask, Response, request

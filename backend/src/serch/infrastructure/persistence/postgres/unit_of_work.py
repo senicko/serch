@@ -1,5 +1,3 @@
-"""Database transactions."""
-
 from types import TracebackType
 from typing import Self
 

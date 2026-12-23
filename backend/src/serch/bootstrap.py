@@ -1,5 +1,3 @@
-"""Composition root."""
-
 from dataclasses import dataclass
 
 from flask import Flask

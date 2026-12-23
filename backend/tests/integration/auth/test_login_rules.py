@@ -1,5 +1,3 @@
-"""Check the login rules, using real Postgres and an in-memory mailer."""
-
 import re
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field

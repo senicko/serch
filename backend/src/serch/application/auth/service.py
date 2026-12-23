@@ -1,5 +1,3 @@
-"""Email code login and sessions."""
-
 import hashlib
 import hmac
 import secrets

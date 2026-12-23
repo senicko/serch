@@ -1,5 +1,3 @@
-"""Follow the login flow as a browser would, with email going through Mailpit."""
-
 import re
 from collections.abc import Iterator
 from uuid import uuid4
