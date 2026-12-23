@@ -6,12 +6,12 @@ Each block below has the same parts: its job, the decision, what we give up, wha
 
 **Built so far** (2026-12-23):
 
-| Part | State |
-|---|---|
-| Foundation, code checks, CI | Built |
-| Email login, sessions, CORS, problem details | Built, with a client |
-| Projects and chats | API built, without pages |
-| Documents and messages | Tables and list routes only. Nothing creates them yet |
+| Part                                                                             | State                                                       |
+| -------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Foundation, code checks, CI                                                      | Built                                                       |
+| Email login, sessions, CORS, problem details                                     | Built, with a client                                        |
+| Projects and chats                                                               | API built, without pages                                    |
+| Documents and messages                                                           | Tables and list routes only. Nothing creates them yet       |
 | LLM gateway, ingestion, knowledge, agents, runs, outbox, `worker.py`, `relay.py` | Not started. Redis runs in Compose, but nothing uses it yet |
 
 The goal is to learn how reliable software is built. So we use the production solution from the start wherever a shortcut could lose or corrupt data. Where we do accept a limit, this document says so.
@@ -62,11 +62,11 @@ flowchart TB
 
 **Decision: a modular monolith.** Blocks are Python packages with clear boundaries, not network services.
 
-| Option | You gain | You pay |
-|---|---|---|
-| One unstructured app | Fastest start | Everything ends up depending on everything |
-| **Modular monolith** | Clear boundaries, simple debugging | Boundaries need discipline |
-| Microservices | Independent deployment | Network failures, versioned APIs, harder local setup |
+| Option               | You gain                           | You pay                                              |
+| -------------------- | ---------------------------------- | ---------------------------------------------------- |
+| One unstructured app | Fastest start                      | Everything ends up depending on everything           |
+| **Modular monolith** | Clear boundaries, simple debugging | Boundaries need discipline                           |
+| Microservices        | Independent deployment             | Network failures, versioned APIs, harder local setup |
 
 The worker is separate because its work is slow, not because it is a different block. The relay moves jobs from Postgres to Redis; section 4 explains why that needs its own process. The worker is started twice, once for ingestion and once for runs, because parsing documents would slow the runs down. A run belongs to the worker, never to an HTTP connection: closing the browser does not stop it.
 
@@ -116,14 +116,14 @@ flowchart LR
 
 Import Linter checks this in CI. The blocks still to come (`projects`, `runs`, `ingestion`, `knowledge`) each get a folder in the layers they need. `agents` is different: it is one package beside `transport` and `infrastructure`, because it uses LangGraph directly.
 
-| Block | May use | Must not know about |
-|---|---|---|
-| `runs` | Redis, projects, AG-UI event types | Flask, LangGraph |
-| `outbox` | Postgres, `JobQueue` | What the jobs do |
-| `ingestion` | knowledge, llm, projects | Flask, agents |
-| `agents` | knowledge, llm, LangGraph, AG-UI event types | Flask, Redis |
+| Block       | May use                                      | Must not know about       |
+| ----------- | -------------------------------------------- | ------------------------- |
+| `runs`      | Redis, projects, AG-UI event types           | Flask, LangGraph          |
+| `outbox`    | Postgres, `JobQueue`                         | What the jobs do          |
+| `ingestion` | knowledge, llm, projects                     | Flask, agents             |
+| `agents`    | knowledge, llm, LangGraph, AG-UI event types | Flask, Redis              |
 | `knowledge` | LanceDB, Postgres, an `Embedder` it is given | OpenRouter, agents, chats |
-| `llm` | OpenRouter | everything else |
+| `llm`       | OpenRouter                                   | everything else           |
 
 The HTTP API is not a block. It is the `transport/http` layer, and it calls services only.
 
@@ -133,13 +133,13 @@ The layer rules are in `pyproject.toml`; see [Import Linter](https://import-lint
 
 ## 3. Data: what lives where
 
-| Store | Holds | If lost |
-|---|---|---|
-| Disk (`data/files/`) | Original files of the documents | Cannot be recovered |
-| Postgres, `public` schema | Users, projects, chats, messages, runs, subject graph | Cannot be fully recovered |
-| Postgres, `langgraph` schema | Agent checkpoints | Unfinished runs cannot continue; answers are safe |
-| LanceDB | Chunks and vectors | Rebuild from the files |
-| Redis | Job queue, live event streams | Unfinished runs and documents are queued again from Postgres; live details are lost |
+| Store                        | Holds                                                 | If lost                                                                             |
+| ---------------------------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Disk (`data/files/`)         | Original files of the documents                       | Cannot be recovered                                                                 |
+| Postgres, `public` schema    | Users, projects, chats, messages, runs, subject graph | Cannot be fully recovered                                                           |
+| Postgres, `langgraph` schema | Agent checkpoints                                     | Unfinished runs cannot continue; answers are safe                                   |
+| LanceDB                      | Chunks and vectors                                    | Rebuild from the files                                                              |
+| Redis                        | Job queue, live event streams                         | Unfinished runs and documents are queued again from Postgres; live details are lost |
 
 ```mermaid
 erDiagram
@@ -183,18 +183,18 @@ class LanceChunkIndex:
 
 **Decision: the application layer uses a Protocol for everything outside it.** Without one, a service would have to import infrastructure. Services have a Protocol too, so controllers can be tested with a mock service.
 
-| Port | Owned by | Adapter |
-|---|---|---|
-| `DocumentParser` | ingestion | Docling |
-| `FactExtractor` | ingestion | Mistral Flash |
-| `Embedder` | knowledge | OpenRouter |
-| `ChunkIndex` | knowledge | LanceDB |
-| `EventLog` | runs | Redis Streams |
-| `OutboxRepo` | outbox | Postgres |
-| `JobQueue` | outbox | Dramatiq |
-| `Mailer` | auth | SMTP |
-| `AuthUnitOfWork`, `AuthRepo` | auth | Postgres |
-| `ProjectUnitOfWork`, `ProjectRepo`, `ChatRepo` | projects | Postgres |
+| Port                                           | Owned by  | Adapter       |
+| ---------------------------------------------- | --------- | ------------- |
+| `DocumentParser`                               | ingestion | Docling       |
+| `FactExtractor`                                | ingestion | Mistral Flash |
+| `Embedder`                                     | knowledge | OpenRouter    |
+| `ChunkIndex`                                   | knowledge | LanceDB       |
+| `EventLog`                                     | runs      | Redis Streams |
+| `OutboxRepo`                                   | outbox    | Postgres      |
+| `JobQueue`                                     | outbox    | Dramatiq      |
+| `Mailer`                                       | auth      | SMTP          |
+| `AuthUnitOfWork`, `AuthRepo`                   | auth      | Postgres      |
+| `ProjectUnitOfWork`, `ProjectRepo`, `ChatRepo` | projects  | Postgres      |
 
 **Decision: one adapter per port.** We build no fallbacks and no in-memory versions. Unit tests mock the port, and integration tests use the real adapter.
 
@@ -205,7 +205,7 @@ class LanceChunkIndex:
 - **AG-UI events.** They are a published standard, so `agents`, `runs` and the `EventLog` port use the `ag_ui.core` types directly. An event format of our own would need a second translation and give nothing back.
 - **LangGraph.** Graphs, checkpoints and resuming are already the right level of abstraction. LangChain agents, Deep Agents and our own graphs all become the same compiled graph, so that is the common interface. The cost: replacing LangGraph would mean rewriting `agents`. The other blocks would not change.
 
-A port hides which *library* we use, not every difference. Ingestion still has to know that a newly written chunk may not be visible immediately.
+A port hides which _library_ we use, not every difference. Ingestion still has to know that a newly written chunk may not be visible immediately.
 
 Read: [Hexagonal Architecture](https://alistair.cockburn.us/hexagonal-architecture) (the original article) · [Python Protocols](https://typing.python.org/en/latest/spec/protocol.html)
 
@@ -227,32 +227,32 @@ def build_worker(settings: Settings) -> WorkerProcess:
 
 This single place is called the **composition root**. The web process has its own `build_web`, because it does not need agents or a parser.
 
-| Option | You gain | You pay |
-|---|---|---|
-| Global objects | Least typing | Hidden dependencies, awkward tests |
-| **Plain constructor arguments** | Visible, checked by ty, no magic | Some wiring code |
-| DI container library | Less wiring in very large apps | Another framework to learn; harder to trace |
+| Option                          | You gain                         | You pay                                     |
+| ------------------------------- | -------------------------------- | ------------------------------------------- |
+| Global objects                  | Least typing                     | Hidden dependencies, awkward tests          |
+| **Plain constructor arguments** | Visible, checked by ty, no magic | Some wiring code                            |
+| DI container library            | Less wiring in very large apps   | Another framework to learn; harder to trace |
 
 **Lifetimes matter as much as wiring:**
 
-| Lives for | Objects |
-|---|---|
-| The process | Settings, database pools, LanceDB connection, Redis client, checkpointer |
-| One request or job | Database connection from the pool, current user |
-| One agent run | Agent tools with `project_id` already fixed inside, the cancel signal |
+| Lives for          | Objects                                                                  |
+| ------------------ | ------------------------------------------------------------------------ |
+| The process        | Settings, database pools, LanceDB connection, Redis client, checkpointer |
+| One request or job | Database connection from the pool, current user                          |
+| One agent run      | Agent tools with `project_id` already fixed inside, the cancel signal    |
 
-Call `build_worker` *inside* each worker process, so that connections are not copied between processes.
+Call `build_worker` _inside_ each worker process, so that connections are not copied between processes.
 
 Read: [Dependency Injection](https://martinfowler.com/articles/injection.html) · [Composition Root](https://blog.ploeh.dk/2011/07/28/CompositionRoot/) · [DI in Python](https://www.cosmicpython.com/book/chapter_13_dependency_injection)
 
 ### Layers and transactions
 
-| Part | Job | Must not |
-|---|---|---|
-| Controller (`transport/http/`) | Validate input, choose status codes, set cookies | Contain rules or SQL |
-| Service (`application/*/service.py`) | Rules, order of steps, when to commit | Contain SQL or know about HTTP |
-| Unit of Work (`infrastructure/persistence/postgres/`) | One transaction and the repositories that share it | Contain rules |
-| Repository (same file) | SQL in, typed objects out | Commit or make decisions |
+| Part                                                  | Job                                                | Must not                       |
+| ----------------------------------------------------- | -------------------------------------------------- | ------------------------------ |
+| Controller (`transport/http/`)                        | Validate input, choose status codes, set cookies   | Contain rules or SQL           |
+| Service (`application/*/service.py`)                  | Rules, order of steps, when to commit              | Contain SQL or know about HTTP |
+| Unit of Work (`infrastructure/persistence/postgres/`) | One transaction and the repositories that share it | Contain rules                  |
+| Repository (same file)                                | SQL in, typed objects out                          | Commit or make decisions       |
 
 ```python
 with self.unit_of_work() as uow:
@@ -267,26 +267,26 @@ A Unit of Work covers only Postgres. Email, Redis and LanceDB cannot be rolled b
 
 ### Other patterns we use on purpose
 
-| Pattern | Where | Problem it solves |
-|---|---|---|
-| **Strategy** | `WORKFLOWS`, a dictionary of functions that build graphs | Swap approaches and compare them with the same questions |
-| **Factory** | `create_app()`, `make_tools(project_id)` | Build objects with the right settings or scope |
-| **Pipeline** | Ingestion | Small steps that can be tested and retried separately |
-| **State machine** | Run and document status | Prevents impossible changes, such as `completed → running` |
-| **Checkpoint** | LangGraph, after each step | A crashed run continues instead of starting again |
-| **[Transactional outbox](https://microservices.io/patterns/data/transactional-outbox.html)** | Every background job | A change and its job are saved together or not at all |
-| **Lease** | `runs.lease_expires_at` | Another worker can take over a run whose worker died |
-| **Producer–consumer** | Web, queue, worker | Slow work does not block a request |
-| **Append-only log** | Redis Stream per run | A reader can disconnect and catch up |
-| **[Idempotent consumer](https://microservices.io/patterns/communication-style/idempotent-consumer.html)** | Ingestion jobs | Running a job twice gives the same result |
-| **[Anti-corruption layer](https://learn.microsoft.com/en-us/azure/architecture/patterns/anti-corruption-layer)** | LangGraph chunks → AG-UI events | LangGraph changes stop at the edge |
-| **[Orchestrator–workers](https://www.anthropic.com/research/building-effective-agents)** | Planned graph and Deep Agents workflows | Splits research whose steps are not known beforehand |
+| Pattern                                                                                                          | Where                                                    | Problem it solves                                          |
+| ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ---------------------------------------------------------- |
+| **Strategy**                                                                                                     | `WORKFLOWS`, a dictionary of functions that build graphs | Swap approaches and compare them with the same questions   |
+| **Factory**                                                                                                      | `create_app()`, `make_tools(project_id)`                 | Build objects with the right settings or scope             |
+| **Pipeline**                                                                                                     | Ingestion                                                | Small steps that can be tested and retried separately      |
+| **State machine**                                                                                                | Run and document status                                  | Prevents impossible changes, such as `completed → running` |
+| **Checkpoint**                                                                                                   | LangGraph, after each step                               | A crashed run continues instead of starting again          |
+| **[Transactional outbox](https://microservices.io/patterns/data/transactional-outbox.html)**                     | Every background job                                     | A change and its job are saved together or not at all      |
+| **Lease**                                                                                                        | `runs.lease_expires_at`                                  | Another worker can take over a run whose worker died       |
+| **Producer–consumer**                                                                                            | Web, queue, worker                                       | Slow work does not block a request                         |
+| **Append-only log**                                                                                              | Redis Stream per run                                     | A reader can disconnect and catch up                       |
+| **[Idempotent consumer](https://microservices.io/patterns/communication-style/idempotent-consumer.html)**        | Ingestion jobs                                           | Running a job twice gives the same result                  |
+| **[Anti-corruption layer](https://learn.microsoft.com/en-us/azure/architecture/patterns/anti-corruption-layer)** | LangGraph chunks → AG-UI events                          | LangGraph changes stop at the edge                         |
+| **[Orchestrator–workers](https://www.anthropic.com/research/building-effective-agents)**                         | Planned graph and Deep Agents workflows                  | Splits research whose steps are not known beforehand       |
 
 ### The transactional outbox
 
-**The problem is called a dual write.** Starting a run changes Postgres *and* adds a job to Redis. No transaction covers both. If the app crashes between them, the run is saved but never starts. In the opposite order, a job can start for a run that was never saved.
+**The problem is called a dual write.** Starting a run changes Postgres _and_ adds a job to Redis. No transaction covers both. If the app crashes between them, the run is saved but never starts. In the opposite order, a job can start for a run that was never saved.
 
-**Decision:** services never add jobs to Redis. They save a message in the `outbox_messages` table, in the same transaction as the change itself. A separate process, the *relay*, moves the messages to Redis.
+**Decision:** services never add jobs to Redis. They save a message in the `outbox_messages` table, in the same transaction as the change itself. A separate process, the _relay_, moves the messages to Redis.
 
 ```mermaid
 sequenceDiagram
@@ -311,12 +311,12 @@ with self.unit_of_work() as uow:
     uow.commit()
 ```
 
-| If this happens | Then |
-|---|---|
-| The transaction rolls back | There is no run and no message |
-| The relay is down | Messages wait in Postgres |
-| Redis is down | The claim runs out and the relay tries again |
-| The relay dies after adding the job, before deleting the message | The job is added twice |
+| If this happens                                                  | Then                                         |
+| ---------------------------------------------------------------- | -------------------------------------------- |
+| The transaction rolls back                                       | There is no run and no message               |
+| The relay is down                                                | Messages wait in Postgres                    |
+| Redis is down                                                    | The claim runs out and the relay tries again |
+| The relay dies after adding the job, before deleting the message | The job is added twice                       |
 
 The last row is why the outbox promises **at least once**, never exactly once. So every job must be safe to run twice: a run is claimed first, and ingestion steps replace their own results.
 
@@ -334,22 +334,22 @@ We write this ourselves, in one table and one small loop. The alternative is Pro
 
 **Every place where two stores can disagree:**
 
-| Change | Second store | How we keep them together |
-|---|---|---|
-| Start a run or ingestion | Redis queue | Outbox |
-| Delete a project or document | LanceDB, files | Outbox: a job deletes the chunks and files |
-| Upload a file | Disk | Save the file first, then the row and message. The sweeper removes files that still have no row after a day |
-| Save chunks | LanceDB | Fixed chunk IDs, so repeating the step replaces them. The status changes last |
-| Finish a run | Redis Stream | Postgres first. Flask sends the final event if it is missing |
-| Send a login code | Email | Sent directly after the commit. The outbox would have to store the code in plain text. If sending fails, the user sees an error and asks for a new code |
+| Change                       | Second store   | How we keep them together                                                                                                                               |
+| ---------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Start a run or ingestion     | Redis queue    | Outbox                                                                                                                                                  |
+| Delete a project or document | LanceDB, files | Outbox: a job deletes the chunks and files                                                                                                              |
+| Upload a file                | Disk           | Save the file first, then the row and message. The sweeper removes files that still have no row after a day                                             |
+| Save chunks                  | LanceDB        | Fixed chunk IDs, so repeating the step replaces them. The status changes last                                                                           |
+| Finish a run                 | Redis Stream   | Postgres first. Flask sends the final event if it is missing                                                                                            |
+| Send a login code            | Email          | Sent directly after the commit. The outbox would have to store the code in plain text. If sending fails, the user sees an error and asks for a new code |
 
 ### Patterns we leave out
 
-| Pattern | Why not now |
-|---|---|
+| Pattern                                        | Why not now                                                                           |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------- |
 | Fake repositories and other in-memory adapters | They cannot test locks or constraints, and may behave differently from the real thing |
-| CQRS and event sourcing | They solve scale and audit problems we do not have |
-| Generic `BaseRepository` | Each block needs different queries |
+| CQRS and event sourcing                        | They solve scale and audit problems we do not have                                    |
+| Generic `BaseRepository`                       | Each block needs different queries                                                    |
 
 **Check yourself:** suppose Docling has to be replaced one day. Which files change, and which must not?
 
@@ -357,16 +357,16 @@ Further reading: [Architecture Patterns with Python](https://www.cosmicpython.co
 
 ### What we test, and where
 
-| Kind | Uses | Covers | Runs |
-|---|---|---|---|
-| **Unit** (`backend/tests/unit`) | Our code only; ports are mocked, chat models are LangChain's fake ones, and graphs run with LangGraph's own `InMemorySaver` | Rules, order of steps, status codes, plan validation, the LangGraph → AG-UI mapper | Every pull request |
-| **Client** (`client/tests`) | Node only | Client decisions; recorded AG-UI streams through the real `@ag-ui/client` | Every pull request |
-| **Integration** (`backend/tests/integration`) | Real Postgres, Redis, LanceDB, Mailpit and Docling | SQL, locks, constraints, parsing a real document, reconnecting, recovery after a killed worker or relay | On your machine before merging, and after each push to `main` |
-| **Evaluation** | Real models through OpenRouter | Answer quality on questions with known answers | By hand, because it costs money and results vary |
+| Kind                                          | Uses                                                                                                                        | Covers                                                                                                  | Runs                                                          |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| **Unit** (`backend/tests/unit`)               | Our code only; ports are mocked, chat models are LangChain's fake ones, and graphs run with LangGraph's own `InMemorySaver` | Rules, order of steps, status codes, plan validation, the LangGraph → AG-UI mapper                      | Every pull request                                            |
+| **Client** (`client/tests`)                   | Node only                                                                                                                   | Client decisions; recorded AG-UI streams through the real `@ag-ui/client`                               | Every pull request                                            |
+| **Integration** (`backend/tests/integration`) | Real Postgres, Redis, LanceDB, Mailpit and Docling                                                                          | SQL, locks, constraints, parsing a real document, reconnecting, recovery after a killed worker or relay | On your machine before merging, and after each push to `main` |
+| **Evaluation**                                | Real models through OpenRouter                                                                                              | Answer quality on questions with known answers                                                          | By hand, because it costs money and results vary              |
 
 - Integration tests may be slow. That is why pull requests do not wait for them.
 - Integration tests never call OpenRouter. They use fixed vectors and fake chat models, so they are free and repeatable.
-- For Docling, we test *our* part: that sections, pages and positions from one small document end up in the right chunks. We do not test how well Docling reads PDFs in general; the evaluation shows that.
+- For Docling, we test _our_ part: that sections, pages and positions from one small document end up in the right chunks. We do not test how well Docling reads PDFs in general; the evaluation shows that.
 - The price of this split: a broken query or lock can reach `main` if nobody ran the integration tests before merging.
 
 ---
@@ -388,13 +388,13 @@ Further reading: [Architecture Patterns with Python](https://www.cosmicpython.co
 
 ## Block 2: Authentication
 
-**Job:** turn a request into a `user_id`. *Authentication* asks who you are; *authorization* asks whether you may open this project. The second check belongs in `projects`, on every query.
+**Job:** turn a request into a `user_id`. _Authentication_ asks who you are; _authorization_ asks whether you may open this project. The second check belongs in `projects`, on every query.
 
-| Option | You gain | You pay |
-|---|---|---|
-| **Session cookie** | Simple, easy to revoke, works with SSE | Needs CSRF protection |
-| JWT in a header | Suits mobile apps and third-party APIs | Hard to revoke; browser `EventSource` cannot send custom headers |
-| External provider | No password handling | Another service and OAuth to learn first |
+| Option             | You gain                               | You pay                                                          |
+| ------------------ | -------------------------------------- | ---------------------------------------------------------------- |
+| **Session cookie** | Simple, easy to revoke, works with SSE | Needs CSRF protection                                            |
+| JWT in a header    | Suits mobile apps and third-party APIs | Hard to revoke; browser `EventSource` cannot send custom headers |
+| External provider  | No password handling                   | Another service and OAuth to learn first                         |
 
 **Decision:** log in with a six-digit code sent by email, then use our own sessions in Postgres. There are no passwords to store or reset, and the first login creates the account. The cost is that login depends on email, and anyone who can read the inbox can log in.
 
@@ -405,24 +405,24 @@ GET  /auth/session                    → current user, or 401
 DELETE /auth/session                  → 204, session deleted
 ```
 
-| Rule | Attack it limits |
-|---|---|
-| A code lasts 10 minutes, works once and allows 5 attempts | Guessing |
-| 5 codes per email address per hour | Guessing across many codes; flooding an inbox |
-| Codes and session tokens are stored only as hashes | A leaked database |
+| Rule                                                               | Attack it limits                                                                          |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| A code lasts 10 minutes, works once and allows 5 attempts          | Guessing                                                                                  |
+| 5 codes per email address per hour                                 | Guessing across many codes; flooding an inbox                                             |
+| Codes and session tokens are stored only as hashes                 | A leaked database                                                                         |
 | Cookie is `HttpOnly`, `SameSite=Lax`, `Secure` and named `__Host-` | Script theft, cross-site requests, network snooping, cookies planted by another subdomain |
-| Changes are refused unless `Origin` is exactly our app | Cross-site request forgery |
+| Changes are refused unless `Origin` is exactly our app             | Cross-site request forgery                                                                |
 
 We do not use Flask-Login. It keeps the user ID in a signed cookie, while a row per session lets us end one device's session immediately.
 
 **Domains:** the client and API use separate addresses, locally and in production. Local development uses plain HTTP, so nobody has to install a certificate.
 
-| | Local | Production example |
-|---|---|---|
+|        | Local                   | Production example        |
+| ------ | ----------------------- | ------------------------- |
 | Client | `http://localhost:5173` | `https://app.service.com` |
-| API | `http://localhost:8000` | `https://api.service.com` |
+| API    | `http://localhost:8000` | `https://api.service.com` |
 
-These are different *origins*, so the API needs CORS, but the same *site*, so the login cookie still works. One origin would avoid CORS; separate ones let us host each side independently.
+These are different _origins_, so the API needs CORS, but the same _site_, so the login cookie still works. One origin would avoid CORS; separate ones let us host each side independently.
 
 Plain HTTP is accepted only for `localhost`, and there the cookie is not `Secure`, because Safari would refuse it. Test HTTPS and cookies across subdomains before the first deployment: local development does not cover them.
 
@@ -472,23 +472,23 @@ GET  /chunks/<id>                   the chunk behind a citation
 
 **What we accept from the browser.** The body is AG-UI's `RunAgentInput`. AG-UI treats its `messages` as the complete history, but a browser can change them, so we deliberately trust less:
 
-| Field | What the server does |
-|---|---|
-| `threadId` | Must equal the chat ID in the path, and the chat must belong to the user |
-| `runId` | A UUID made by the client, stored as the run ID. The same ID again joins the existing run; an ID used in another chat is refused |
-| `messages` | Uses only the last one, and only if it is a new text message from the user. History comes from Postgres |
-| `resume` | Answers to the open interrupts of the chat's latest run |
-| `forwardedProps` | Only `serch.workflow` and `serch.continueRunId`, both checked |
-| `tools`, `state`, `context` | Ignored |
+| Field                       | What the server does                                                                                                             |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `threadId`                  | Must equal the chat ID in the path, and the chat must belong to the user                                                         |
+| `runId`                     | A UUID made by the client, stored as the run ID. The same ID again joins the existing run; an ID used in another chat is refused |
+| `messages`                  | Uses only the last one, and only if it is a new text message from the user. History comes from Postgres                          |
+| `resume`                    | Answers to the open interrupts of the chat's latest run                                                                          |
+| `forwardedProps`            | Only `serch.workflow` and `serch.continueRunId`, both checked                                                                    |
+| `tools`, `state`, `context` | Ignored                                                                                                                          |
 
 **Errors** follow [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457.html) and use the content type `application/problem+json`:
 
 ```json
 {
-  "type": "/problems/invalid-code",
-  "title": "The login code is not valid",
-  "status": 401,
-  "detail": "The code is wrong, has expired or was already used. Request a new one."
+    "type": "/problems/invalid-code",
+    "title": "The login code is not valid",
+    "status": 401,
+    "detail": "The code is wrong, has expired or was already used. Request a new one."
 }
 ```
 
@@ -512,7 +512,7 @@ Problem details work only until the stream starts. After that the status is alre
 - Raw SQL through psycopg 3, not an ORM. We learn Postgres itself, see every query, and keep graph queries natural. In return, ty cannot catch a misspelled column, so every query gets a test against a real Postgres database.
 - Migrations are plain SQL files run by dbmate. `db/schema.sql` always shows the full current structure.
 - Values are always passed as query parameters, never pasted into the SQL text.
-- Store chat messages in our own table *and* agent state in LangGraph checkpoints. This duplicates some text. In return, the UI does not depend on LangGraph's internal format, and checkpoints can be deleted.
+- Store chat messages in our own table _and_ agent state in LangGraph checkpoints. This duplicates some text. In return, the UI does not depend on LangGraph's internal format, and checkpoints can be deleted.
 - `messages` holds what the user asked and the final answers with their citations. A new run reads its history from here, never from an earlier run's checkpoints.
 - The API returns messages in AG-UI's message format, so stored and live messages look the same to the client. AG-UI messages have no timestamp, so the API returns none. Citations are in `metadata["serch.citations"]`, which is left out when there are none.
 - Every query checks the owner through `projects.user_id`. Another user's ID and an unknown ID give the same 404, so nobody can find out which IDs exist.
@@ -525,7 +525,7 @@ Problem details work only until the stream starts. After that the status is alre
 
 ## Block 5: LLM gateway
 
-**Job:** provide models by *role*, so no other block names a provider.
+**Job:** provide models by _role_, so no other block names a provider.
 
 ```bash
 OPENROUTER_API_KEY=...                       # .env only, never committed
@@ -536,11 +536,11 @@ MODEL_EMBEDDING=baai/bge-m3
 
 OpenRouter listed this on 2026-12-22:
 
-| Model | Role | Context | Price per million tokens |
-|---|---|---|---|
-| `mistralai/mistral-5-flash` | Chat, extraction | 1,048,576 | $0.084 in / $0.24 out |
-| `baai/bge-m3` | Embeddings | 8,194 | $0.01 in |
-| `mistralai/mistral-embed-2312` | Embeddings, all-Mistral option | 8,192 | $0.10 in |
+| Model                          | Role                           | Context   | Price per million tokens |
+| ------------------------------ | ------------------------------ | --------- | ------------------------ |
+| `mistralai/mistral-5-flash`    | Chat, extraction               | 1,048,576 | $0.084 in / $0.24 out    |
+| `baai/bge-m3`                  | Embeddings                     | 8,194     | $0.01 in                 |
+| `mistralai/mistral-embed-2312` | Embeddings, all-Mistral option | 8,192     | $0.10 in                 |
 
 Mistral 5 Flash is listed with both tool calling and structured output, which agents and extraction need.
 
@@ -574,11 +574,11 @@ flowchart LR
 
 **Decision: a fixed pipeline, not an agent.** We already know the steps, so an agent would add cost and unpredictability. Use agents where the next step depends on what was just found.
 
-| Choice | Start with | Alternative | Why |
-|---|---|---|---|
-| PDF parser | Docling | PyMuPDF, not built | Docling understands sections, tables and formulas, and its code is MIT licensed. PyMuPDF is much lighter and faster, but AGPL or commercially licensed. |
-| Chunking | By section, then size, with Docling's `HybridChunker` | Fixed size | Research papers have useful structure |
-| Extraction | One call per section | One call per document | Smaller calls are easier to retry and trace to evidence |
+| Choice     | Start with                                            | Alternative           | Why                                                                                                                                                     |
+| ---------- | ----------------------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PDF parser | Docling                                               | PyMuPDF, not built    | Docling understands sections, tables and formulas, and its code is MIT licensed. PyMuPDF is much lighter and faster, but AGPL or commercially licensed. |
+| Chunking   | By section, then size, with Docling's `HybridChunker` | Fixed size            | Research papers have useful structure                                                                                                                   |
+| Extraction | One call per section                                  | One call per document | Smaller calls are easier to retry and trace to evidence                                                                                                 |
 
 **What Docling costs**
 
@@ -600,22 +600,22 @@ Each step must be **safe to run twice**, because jobs can be retried. Chunk IDs 
 
 ### Lexical graph, in LanceDB
 
-What the documents *say*: document → section → chunk.
+What the documents _say_: document → section → chunk.
 
 - One database, with one table per embedding model and a `project_id` column. We give up physical separation between projects, but get simpler maintenance.
-- Hybrid search: vectors find similar *meaning*, while full-text search finds exact terms such as `BERT-large`.
+- Hybrid search: vectors find similar _meaning_, while full-text search finds exact terms such as `BERT-large`.
 - Set `read_consistency_interval`; otherwise the web or agent process may not notice newly ingested rows.
 - Run `optimize()` after ingesting large documents. New rows are searchable before that, only more slowly.
 
 ### Subject graph, in Postgres
 
-What the model *thinks* the documents mean: entities, facts and evidence.
+What the model _thinks_ the documents mean: entities, facts and evidence.
 
-| Option | You gain | You pay |
-|---|---|---|
-| **Postgres tables** | One database, transactions, familiar SQL | Long graph paths are awkward |
-| Neo4j | Natural graph queries | Another database and query language |
-| LanceDB tables | Nothing new to run | Weak fit for relationships and frequent updates |
+| Option              | You gain                                 | You pay                                         |
+| ------------------- | ---------------------------------------- | ----------------------------------------------- |
+| **Postgres tables** | One database, transactions, familiar SQL | Long graph paths are awkward                    |
+| Neo4j               | Natural graph queries                    | Another database and query language             |
+| LanceDB tables      | Nothing new to run                       | Weak fit for relationships and frequent updates |
 
 Entity merges ("GPT-4" and "GPT 4") are stored as suggestions that can be undone.
 
@@ -627,30 +627,30 @@ Entity merges ("GPT-4" and "GPT 4") are stored as suggestions that can be undone
 
 **Job:** answer research questions using the knowledge tools.
 
-| Agent | Tools | Returns |
-|---|---|---|
-| Coordinator | Delegation, planning | Final answer with citations |
-| Document researcher | `search_chunks`, `read_chunk` | Findings and chunk IDs |
-| Graph analyst | `find_entity`, `facts_about` | Connections and contradictions |
-| Citation checker | `read_chunk` | Supported or unsupported claims |
+| Agent               | Tools                         | Returns                         |
+| ------------------- | ----------------------------- | ------------------------------- |
+| Coordinator         | Delegation, planning          | Final answer with citations     |
+| Document researcher | `search_chunks`, `read_chunk` | Findings and chunk IDs          |
+| Graph analyst       | `find_entity`, `facts_about`  | Connections and contradictions  |
+| Citation checker    | `read_chunk`                  | Supported or unsupported claims |
 
 **How the libraries relate:** LangChain supplies models, tools and a basic agent. LangGraph adds state, checkpoints and streaming. Deep Agents builds on both with planning, files and subagents. Every workflow, including Deep Agents, therefore runs on LangGraph and is resumed in the same way.
 
-**Trade-off:** researchers keep their reading out of the coordinator's context and can work in parallel. They also use more tokens, and details can be lost in their summaries. So first build *one* agent with search tools and use it as the baseline. Researchers stay only if they give better answers.
+**Trade-off:** researchers keep their reading out of the coordinator's context and can work in parallel. They also use more tokens, and details can be lost in their summaries. So first build _one_ agent with search tools and use it as the baseline. Researchers stay only if they give better answers.
 
 **Risks**
 
 - A small model may delegate badly. Model roles let us try a stronger coordinator while researchers stay on Flash.
 - Documents are untrusted input and may contain instructions aimed at the model. Our agents get read-only knowledge tools and no shell.
 - Runs need limits on steps, time and cost. LangGraph's own step limit is very high by default (10,007) and starts again after each resume, so we count in the `runs` table.
-- Deep Agents adds file tools and a general-purpose subagent by default. The files live in checkpoints, not on disk. Limit the tools for the coordinator *and* every subagent, and never use its shell or filesystem backends.
+- Deep Agents adds file tools and a general-purpose subagent by default. The files live in checkpoints, not on disk. Limit the tools for the coordinator _and_ every subagent, and never use its shell or filesystem backends.
 - Deep Agents is not yet at 1.0. Pin exact versions of it and of LangGraph.
 
 **Read:** [Deep Agents overview](https://docs.langchain.com/oss/python/deepagents/overview) · [Subagents](https://docs.langchain.com/oss/python/deepagents/subagents) · [Backends](https://docs.langchain.com/oss/python/deepagents/backends) · [OWASP prompt injection](https://cheatsheetseries.owasp.org/cheatsheets/LLM_Prompt_Injection_Prevention_Cheat_Sheet.html)
 
 ### Swappable workflows
 
-The workflow is what this project studies, so it is a replaceable part. It is the *whole team*, from question to final answer, not one agent.
+The workflow is what this project studies, so it is a replaceable part. It is the _whole team_, from question to final answer, not one agent.
 
 **Decision: a workflow is a LangGraph graph, with no Protocol of our own around it.** Each one is a function that builds a compiled graph, and choosing one is a dictionary lookup:
 
@@ -686,11 +686,11 @@ for event in map_to_ag_ui_events(chunks):
 
 - **One rule makes this work:** every graph takes `messages` (the history and the new question) and ends with the answer as its last message. Anything else in its state is private to that graph.
 - `tools` are built for each run, with `project_id` fixed inside.
-- `map_to_ag_ui_events` is the only place that knows both LangGraph's output and AG-UI. It covers what happens *inside* a run. The loop adds the start and the end.
+- `map_to_ag_ui_events` is the only place that knows both LangGraph's output and AG-UI. It covers what happens _inside_ a run. The loop adds the start and the end.
 - After the stream, `graph.get_state(config)` tells how it ended: open interrupts, or a final answer. A stopped graph raises `GraphDrained`.
 - Citations are chunk IDs in the answer. Our code keeps only those that the tools really returned in this run.
 
-Example: *"Tell me about A and B. How do they connect with C?"*
+Example: _"Tell me about A and B. How do they connect with C?"_
 
 `single`: one agent does everything.
 
@@ -726,12 +726,12 @@ flowchart LR
     coordinator --> answer([answer])
 ```
 
-| Workflow | Who decides the graph? | Strength | Weakness |
-|---|---|---|---|
-| `single` | Nobody; there is one agent | Cheap baseline | One context holds everything |
-| `parallel` | Our code; the model only splits the question | Fast, predictable | Branches cannot use each other's findings |
-| `planned` | The model, once, as data we can check | Handles dependencies; the graph can be saved | A bad plan harms the whole run |
-| `deep` | The model, continuously | Adapts to what it finds | Hard to reproduce; cost varies |
+| Workflow   | Who decides the graph?                       | Strength                                     | Weakness                                  |
+| ---------- | -------------------------------------------- | -------------------------------------------- | ----------------------------------------- |
+| `single`   | Nobody; there is one agent                   | Cheap baseline                               | One context holds everything              |
+| `parallel` | Our code; the model only splits the question | Fast, predictable                            | Branches cannot use each other's findings |
+| `planned`  | The model, once, as data we can check        | Handles dependencies; the graph can be saved | A bad plan harms the whole run            |
+| `deep`     | The model, continuously                      | Adapts to what it finds                      | Hard to reproduce; cost varies            |
 
 `single` uses LangChain's `create_agent` and `deep` uses Deep Agents; both return a LangGraph graph. We write the graphs of `parallel` and `planned` ourselves. LangGraph's `Send` starts a variable number of parallel workers.
 
@@ -750,13 +750,13 @@ class PlannedTask(BaseModel):
 
 ### Checkpoints: how a run survives a crash
 
-LangGraph saves the state of a graph in Postgres after each step. A series of these checkpoints is a *thread* in LangGraph and a *graph thread* here. Running the same graph thread again with no new input continues it.
+LangGraph saves the state of a graph in Postgres after each step. A series of these checkpoints is a _thread_ in LangGraph and a _graph thread_ here. Running the same graph thread again with no new input continues it.
 
-| Situation | Input to the graph | What runs again |
-|---|---|---|
-| No checkpoint yet | Question and history as input | Everything |
-| Worker died, node failed, or run was cancelled | `None` as input | Only nodes that had not finished; finished parallel branches are kept |
-| Graph asked the user something with `interrupt()` | `Command(resume=answers)` | The node that asked, from its first line |
+| Situation                                         | Input to the graph            | What runs again                                                       |
+| ------------------------------------------------- | ----------------------------- | --------------------------------------------------------------------- |
+| No checkpoint yet                                 | Question and history as input | Everything                                                            |
+| Worker died, node failed, or run was cancelled    | `None` as input               | Only nodes that had not finished; finished parallel branches are kept |
+| Graph asked the user something with `interrupt()` | `Command(resume=answers)`     | The node that asked, from its first line                              |
 
 The worker does not need to know why a run was delivered. The checkpoints tell it:
 
@@ -780,12 +780,12 @@ With `None`, a finished graph runs nothing and an interrupted one asks again. So
 
 **Decision: one thread per question, not per chat.** The thread ID is the ID of the run that asked the question. We call it `graph_thread_id`, because AG-UI uses "thread" for the chat.
 
-| | One thread per chat | **One thread per question** |
-|---|---|---|
-| Memory between questions | Automatic | We load it from `messages` |
-| Changing workflow within a chat | Different state formats mix | Isolated |
-| New question after a crash | Silently discards the unfinished work | Both survive |
-| Cleaning up | All or nothing | Delete one question's checkpoints |
+|                                 | One thread per chat                   | **One thread per question**       |
+| ------------------------------- | ------------------------------------- | --------------------------------- |
+| Memory between questions        | Automatic                             | We load it from `messages`        |
+| Changing workflow within a chat | Different state formats mix           | Isolated                          |
+| New question after a crash      | Silently discards the unfinished work | Both survive                      |
+| Cleaning up                     | All or nothing                        | Delete one question's checkpoints |
 
 **Settings**
 
@@ -797,7 +797,7 @@ With `None`, a finished graph runs nothing and an interrupted one asks again. So
 - Checkpoints contain text from documents, and LangGraph's encryption covers only part of them. Protect them like the documents themselves.
 - Delete a graph thread seven days after its last run ended. An open interrupt expires with it.
 
-**Changing a graph** also affects runs that are already under way. Adding a node or an optional state field is safe. After removing or renaming one, LangGraph can finish without an error *and* without an answer. So raise the workflow version for such changes, refuse to continue a run with another version, and treat a missing answer as a failure.
+**Changing a graph** also affects runs that are already under way. Adding a node or an optional state field is safe. After removing or renaming one, LangGraph can finish without an error _and_ without an answer. So raise the workflow version for such changes, refuse to continue a run with another version, and treat a missing answer as a failure.
 
 **Read:** [LangGraph workflows](https://docs.langchain.com/oss/python/langgraph/workflows-agents), especially parallelization and orchestrator-worker · [Checkpointers](https://docs.langchain.com/oss/python/langgraph/checkpointers) · [Fault tolerance](https://docs.langchain.com/oss/python/langgraph/fault-tolerance) · [Backward compatibility](https://docs.langchain.com/oss/python/langgraph/backward-compatibility)
 
@@ -809,21 +809,21 @@ With `None`, a finished graph runs nothing and an interrupted one asks again. So
 
 LangGraph and AG-UI solve different halves of this, and neither covers the other:
 
-| If this breaks | This repairs it | Its limit |
-|---|---|---|
-| The worker | LangGraph checkpoints | Knows nothing about browsers or who may work on a run |
-| The browser's connection | Our Redis event log | AG-UI defines the events, but no way to reconnect |
-| Knowing which run is alive | The `runs` table | – |
+| If this breaks             | This repairs it       | Its limit                                             |
+| -------------------------- | --------------------- | ----------------------------------------------------- |
+| The worker                 | LangGraph checkpoints | Knows nothing about browsers or who may work on a run |
+| The browser's connection   | Our Redis event log   | AG-UI defines the events, but no way to reconnect     |
+| Knowing which run is alive | The `runs` table      | –                                                     |
 
 ### Three IDs
 
-| Name | In AG-UI | In LangGraph | Lives for |
-|---|---|---|---|
-| Chat ID | `threadId` | – | The whole chat |
-| Run ID | `runId` | – | One stream, from start to end |
-| `graph_thread_id` | – | `thread_id` | One question, over one or more runs |
+| Name              | In AG-UI   | In LangGraph | Lives for                           |
+| ----------------- | ---------- | ------------ | ----------------------------------- |
+| Chat ID           | `threadId` | –            | The whole chat                      |
+| Run ID            | `runId`    | –            | One stream, from start to end       |
+| `graph_thread_id` | –          | `thread_id`  | One question, over one or more runs |
 
-The last two differ because AG-UI closes a run when it asks the user something. The answer arrives as a *new* run, which must continue the *old* checkpoints:
+The last two differ because AG-UI closes a run when it asks the user something. The answer arrives as a _new_ run, which must continue the _old_ checkpoints:
 
 ```mermaid
 flowchart LR
@@ -856,13 +856,13 @@ stateDiagram-v2
 
 `completed`, `interrupted`, `cancelled` and `failed` never change again. Continuing always creates a new run with the same `graph_thread_id`. A partial unique index allows one `queued` or `running` run per chat, because LangGraph does not lock threads.
 
-| What happens | What we do | Same run? |
-|---|---|---|
-| The LLM call fails briefly | LangGraph's `RetryPolicy` repeats the node | Yes |
-| The worker dies or is restarted | Another worker continues from the checkpoint | Yes |
-| The user answers an interrupt | New run with `resume` | No |
-| The user continues a cancelled or failed run | New run with `serch.continueRunId` | No |
-| The user asks something else instead | New run and new graph thread; the open interrupt is marked `cancelled` in `resume` | No |
+| What happens                                 | What we do                                                                         | Same run? |
+| -------------------------------------------- | ---------------------------------------------------------------------------------- | --------- |
+| The LLM call fails briefly                   | LangGraph's `RetryPolicy` repeats the node                                         | Yes       |
+| The worker dies or is restarted              | Another worker continues from the checkpoint                                       | Yes       |
+| The user answers an interrupt                | New run with `resume`                                                              | No        |
+| The user continues a cancelled or failed run | New run with `serch.continueRunId`                                                 | No        |
+| The user asks something else instead         | New run and new graph thread; the open interrupt is marked `cancelled` in `resume` | No        |
 
 ### Claiming a run
 
@@ -880,16 +880,16 @@ Dramatiq only delivers the job. Its own retries are off for runs, because our ta
 
 Agents' output follows [AG-UI 1.0](https://docs.ag-ui.com/spec/1.0/index.md):
 
-| What happens | AG-UI event |
-|---|---|
-| Run starts | `RUN_STARTED` |
-| Text of an answer | `TEXT_MESSAGE_START`, `_CONTENT`, `_END` |
-| Tool call and its result | `TOOL_CALL_START`, `_ARGS`, `_END`, then `TOOL_CALL_RESULT` |
-| A researcher works | `SUBAGENT_STARTED`, then `SUBAGENT_FINISHED` or `SUBAGENT_ERROR`. Its events carry its `subagentRunId` |
-| The plan of `planned` | `ACTIVITY_SNAPSHOT`, `ACTIVITY_DELTA` |
-| Citations | `metadata["serch.citations"]` on the answer's `TEXT_MESSAGE_END` |
-| Run ends | `RUN_FINISHED` with outcome `success`, `interrupt` or `cancelled` |
-| Run fails | `RUN_ERROR` with a stable `code` |
+| What happens             | AG-UI event                                                                                            |
+| ------------------------ | ------------------------------------------------------------------------------------------------------ |
+| Run starts               | `RUN_STARTED`                                                                                          |
+| Text of an answer        | `TEXT_MESSAGE_START`, `_CONTENT`, `_END`                                                               |
+| Tool call and its result | `TOOL_CALL_START`, `_ARGS`, `_END`, then `TOOL_CALL_RESULT`                                            |
+| A researcher works       | `SUBAGENT_STARTED`, then `SUBAGENT_FINISHED` or `SUBAGENT_ERROR`. Its events carry its `subagentRunId` |
+| The plan of `planned`    | `ACTIVITY_SNAPSHOT`, `ACTIVITY_DELTA`                                                                  |
+| Citations                | `metadata["serch.citations"]` on the answer's `TEXT_MESSAGE_END`                                       |
+| Run ends                 | `RUN_FINISHED` with outcome `success`, `interrupt` or `cancelled`                                      |
+| Run fails                | `RUN_ERROR` with a stable `code`                                                                       |
 
 Citations are metadata because AG-UI attaches metadata to the message itself. A `CUSTOM` event belongs to no message, and a client may ignore it.
 
@@ -910,16 +910,16 @@ The worker appends each event to one Redis Stream per run. Flask reads that stre
 3. Send `MESSAGES_SNAPSHOT` without the unfinished messages. The half sentence disappears from the screen.
 4. Continue with new message and subagent IDs, which the mapper creates itself. Do not send `RUN_STARTED` again, unless Redis lost the log and it is empty.
 
-**The run ends.** Save the answer and the new status in one transaction, *then* publish the last event. If the worker dies between the two, Flask notices that Postgres says the run is over and sends the final event itself. It does the same for a run cancelled while still `queued`.
+**The run ends.** Save the answer and the new status in one transaction, _then_ publish the last event. If the worker dies between the two, Flask notices that Postgres says the run is over and sends the final event itself. It does the same for a run cancelled while still `queued`.
 
 **Cleaning up:** never shorten the log of an active run, because clients count events. Delete it one hour after the run ends. Later requests get a problem, and the client reads the stored messages instead.
 
-| Choice | Decision | Why |
-|---|---|---|
-| Event format | AG-UI, not our own | A specified format with a tested client; other AG-UI interfaces can be tried later |
-| Redis delivery | Streams, not pub/sub | Streams keep events, so a reloaded page can catch up |
-| Browser connection | SSE through `fetch`, not `EventSource` or WebSockets | AG-UI starts a run with a POST, which `EventSource` cannot send. Our client must reconnect by itself |
-| Job queue | Dramatiq, not Celery or Procrastinate | Smaller than Celery; threads suit work that mostly waits for the LLM. Procrastinate would replace the outbox, but it is looking for maintainers. See section 4 |
+| Choice             | Decision                                             | Why                                                                                                                                                            |
+| ------------------ | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Event format       | AG-UI, not our own                                   | A specified format with a tested client; other AG-UI interfaces can be tried later                                                                             |
+| Redis delivery     | Streams, not pub/sub                                 | Streams keep events, so a reloaded page can catch up                                                                                                           |
+| Browser connection | SSE through `fetch`, not `EventSource` or WebSockets | AG-UI starts a run with a POST, which `EventSource` cannot send. Our client must reconnect by itself                                                           |
+| Job queue          | Dramatiq, not Celery or Procrastinate                | Smaller than Celery; threads suit work that mostly waits for the LLM. Procrastinate would replace the outbox, but it is looking for maintainers. See section 4 |
 
 **Ingestion does not use any of this.** It has no chat, and AG-UI events require one. The status is a column on the document, and the client asks for it every few seconds while something is unfinished. Ingestion jobs may use Dramatiq's retries, because each step is safe to run twice.
 
@@ -937,11 +937,11 @@ The worker appends each event to one Redis Stream per run. Flask reads that stre
 
 **Decision: `@ag-ui/client` without a chat framework.** It reads and checks the stream and builds the messages; we build the UI with shadcn.
 
-| Option | Size (gzip) | You gain | You pay |
-|---|---|---|---|
-| **`@ag-ui/client`** | 84 KB | Full control over how parallel researchers look | We build the chat UI |
-| assistant-ui | 193 KB | Ready-made chat, also accepts our agent class | Its structure and state |
-| CopilotKit | 299 KB and more | Most features | A large dependency tree and its own runtime |
+| Option              | Size (gzip)     | You gain                                        | You pay                                     |
+| ------------------- | --------------- | ----------------------------------------------- | ------------------------------------------- |
+| **`@ag-ui/client`** | 84 KB           | Full control over how parallel researchers look | We build the chat UI                        |
+| assistant-ui        | 193 KB          | Ready-made chat, also accepts our agent class   | Its structure and state                     |
+| CopilotKit          | 299 KB and more | Most features                                   | A large dependency tree and its own runtime |
 
 **How it fits in**
 
@@ -971,15 +971,15 @@ The worker appends each event to one Redis Stream per run. Flask reads that stre
 
 Each milestone works on its own and teaches one main idea.
 
-| # | Build | You learn | Finished when |
-|---|---|---|---|
-| 1 | Foundation, email login, projects and chats | Project structure, dependency injection, SQL, migrations, web security | User A can create a project and a chat, and user B cannot reach them |
-| 2 | LLM gateway and a small command-line test | Models, tools, structured output | Flash returns valid JSON and an embedding call works |
-| 3 | Outbox, relay and worker; then parse, chunk, embed and search | Reliable background work, retrieval | Killing the relay or worker during ingestion loses nothing, and searching a real document returns the right chunk |
-| 4 | Runs with one agent: leases, checkpoints, AG-UI stream | Queues, resumability, protocols | Killing the worker *and* reloading the page mid-answer still gives one complete answer |
-| 5 | Chat page with citations, cancel and continue | Live client state, provenance | Clicking a citation shows its chunk, and a cancelled run can be continued |
-| 6 | `parallel`, then `planned`, then `deep` workflows; the first interrupt | Multi-agent design, Strategy, interrupts | All four workflows are compared on the same questions |
-| 7 | Subject graph | Extraction, entity resolution | A question across documents uses graph facts |
+| #   | Build                                                                  | You learn                                                              | Finished when                                                                                                     |
+| --- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| 1   | Foundation, email login, projects and chats                            | Project structure, dependency injection, SQL, migrations, web security | User A can create a project and a chat, and user B cannot reach them                                              |
+| 2   | LLM gateway and a small command-line test                              | Models, tools, structured output                                       | Flash returns valid JSON and an embedding call works                                                              |
+| 3   | Outbox, relay and worker; then parse, chunk, embed and search          | Reliable background work, retrieval                                    | Killing the relay or worker during ingestion loses nothing, and searching a real document returns the right chunk |
+| 4   | Runs with one agent: leases, checkpoints, AG-UI stream                 | Queues, resumability, protocols                                        | Killing the worker _and_ reloading the page mid-answer still gives one complete answer                            |
+| 5   | Chat page with citations, cancel and continue                          | Live client state, provenance                                          | Clicking a citation shows its chunk, and a cancelled run can be continued                                         |
+| 6   | `parallel`, then `planned`, then `deep` workflows; the first interrupt | Multi-agent design, Strategy, interrupts                               | All four workflows are compared on the same questions                                                             |
+| 7   | Subject graph                                                          | Extraction, entity resolution                                          | A question across documents uses graph facts                                                                      |
 
 Milestone 1 still needs the pages for projects and chats.
 
