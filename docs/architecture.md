@@ -4,13 +4,14 @@ Users create a project, upload papers to it, and open chats in which agents rese
 
 Each block below has the same parts: its job, the decision, what we give up, what to read, and a check that you understand it. Read sections 1–4 first, then each block just before building it.
 
-**Built so far** (2026-12-22):
+**Built so far** (2026-12-23):
 
 | Part | State |
 |---|---|
 | Foundation, code checks, CI | Built |
 | Email login, sessions, CORS, problem details | Built, with a client |
-| Projects and chats | Tables only: no service, routes or pages |
+| Projects and chats | API built, without pages |
+| Documents and messages | Tables and list routes only. Nothing creates them yet |
 | LLM gateway, ingestion, knowledge, agents, runs, outbox, `worker.py`, `relay.py` | Not started. Redis runs in Compose, but nothing uses it yet |
 
 The goal is to learn how reliable software is built. So we use the production solution from the start wherever a shortcut could lose or corrupt data. Where we do accept a limit, this document says so.
@@ -193,6 +194,7 @@ class LanceChunkIndex:
 | `JobQueue` | outbox | Dramatiq |
 | `Mailer` | auth | SMTP |
 | `AuthUnitOfWork`, `AuthRepo` | auth | Postgres |
+| `ProjectUnitOfWork`, `ProjectRepo`, `ChatRepo` | projects | Postgres |
 
 **Decision: one adapter per port.** We build no fallbacks and no in-memory versions. Unit tests mock the port, and integration tests use the real adapter.
 
@@ -437,11 +439,27 @@ Plain HTTP is accepted only for `localhost`, and there the cookie is not `Secure
 **Job:** validate input, call another block, format the output. No business logic.
 
 ```text
-POST /projects                      create a project
+POST   /projects                    {name} → 201 {project}
+GET    /projects                    200 {projects}
+GET    /projects/<id>               200 {project}
+PATCH  /projects/<id>               {name} → 200 {project}
+DELETE /projects/<id>               204, or 409 while it contains documents
+POST   /projects/<id>/chats         {title?} → 201 {chat}
+GET    /projects/<id>/chats         200 {chats}
+GET    /chats/<id>                  200 {chat}
+PATCH  /chats/<id>                  {title} → 200 {chat}
+DELETE /chats/<id>                  204
+GET    /projects/<id>/documents     200 {documents}, with ingestion status
+GET    /chats/<id>/messages         200 {messages}
+```
+
+Projects, chats and documents are listed newest first, messages oldest first. There is no pagination yet; each list is wrapped in an object so that a cursor can be added.
+
+Still to come:
+
+```text
 POST /projects/<id>/documents       upload → 202 + document_id
-GET  /projects/<id>/documents       list with ingestion status
-POST /projects/<id>/chats           create a chat
-GET  /chats/<id>/messages           history, plus the latest run and its open questions
+GET  /chats/<id>/messages           also the latest run and its open questions
 POST /chats/<id>/runs               AG-UI: ask, answer or continue → 200 + SSE stream
 GET  /runs/<id>/events              ours: the same stream again, from its first event
 POST /runs/<id>/cancel              ours: 202, stop a run
@@ -496,7 +514,10 @@ Problem details work only until the stream starts. After that the status is alre
 - Values are always passed as query parameters, never pasted into the SQL text.
 - Store chat messages in our own table *and* agent state in LangGraph checkpoints. This duplicates some text. In return, the UI does not depend on LangGraph's internal format, and checkpoints can be deleted.
 - `messages` holds what the user asked and the final answers with their citations. A new run reads its history from here, never from an earlier run's checkpoints.
-- The API returns messages in AG-UI's message format, so stored and live messages look the same to the client.
+- The API returns messages in AG-UI's message format, so stored and live messages look the same to the client. AG-UI messages have no timestamp, so the API returns none. Citations are in `metadata["serch.citations"]`, which is left out when there are none.
+- Every query checks the owner through `projects.user_id`. Another user's ID and an unknown ID give the same 404, so nobody can find out which IDs exist.
+- Creating a chat locks its project with `FOR KEY SHARE`. If the project is being deleted at that moment, the user gets a 404 instead of a foreign key error.
+- A project that contains documents cannot be deleted yet (409), because their files and chunks must be deleted too. That needs the outbox (milestone 3).
 
 **Read:** [psycopg basics](https://www.psycopg.org/psycopg3/docs/basic/usage.html) · [Query parameters](https://www.psycopg.org/psycopg3/docs/basic/params.html) · [Row factories](https://www.psycopg.org/psycopg3/docs/advanced/rows.html) · [LangGraph persistence](https://docs.langchain.com/oss/python/langgraph/persistence)
 
@@ -960,7 +981,7 @@ Each milestone works on its own and teaches one main idea.
 | 6 | `parallel`, then `planned`, then `deep` workflows; the first question to the user | Multi-agent design, Strategy, interrupts | All four workflows are compared on the same questions |
 | 7 | Subject graph | Extraction, entity resolution | A cross-paper question uses graph facts |
 
-Milestone 1 still needs projects and chats: service, repository, routes and pages.
+Milestone 1 still needs the pages for projects and chats.
 
 Build milestone 4 in this order, because each step can be tested without the next: the `runs` table with claiming and its sweeper query, one agent with checkpoints, the mapper with its recorded streams, then the HTTP stream.
 
