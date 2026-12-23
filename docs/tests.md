@@ -8,7 +8,7 @@ This guide says what to test and how. The commands and folders are in `backend/A
 
 Answer these questions in order. Stop at the first one that says no test.
 
-1. **Whose decision is it?** Name the rule or branch in our code. If only Node, the browser, Flask, Pydantic, Postgres, React or TanStack could break it, write no test.
+1. **Whose decision is it?** Name the rule or branch in our code. If only Node, the browser, FastAPI, Pydantic, Postgres, React or TanStack could break it, write no test.
 2. **Which realistic mistake would it catch?** For example a flipped condition, a missing `WHERE user_id` or a wrong status. If you cannot name one, write no test.
 3. **Would anyone notice?** If no user, API client or operator would, write no test.
 4. **Does something cheaper prove it already?** Types, linters, import-linter, the build or another test may do so. A second test is justified only if it proves something different, such as the real SQL.
@@ -18,7 +18,7 @@ Answer these questions in order. Stop at the first one that says no test.
 | Do not test                               | Test                                                                             |
 | ----------------------------------------- | -------------------------------------------------------------------------------- |
 | `fetch` sends a cookie                    | Logging out makes a copied session cookie useless on the server                  |
-| Flask can set cookie attributes           | Our login response sets `HttpOnly`, `Secure` and `SameSite`, once                |
+| FastAPI can set cookie attributes         | Our login response sets `HttpOnly`, `Secure` and `SameSite`, once                |
 | Pydantic rejects many kinds of bad emails | Our endpoint refuses one bad email                                               |
 | Pydantic reads settings                   | The app refuses to start with an unsafe setting, and does not reveal it          |
 | Postgres enforces a constraint            | Our service turns the violation into the right domain error                      |
@@ -46,7 +46,7 @@ Use the cheapest kind that can really fail for the mistake.
 | What you want to prove                                   | Kind                                                                          |
 | -------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | A rule or branch in the domain or a service              | Backend unit                                                                  |
-| An error becomes the right status and problem type       | Backend unit, through the Flask test client                                   |
+| An error becomes the right status and problem type       | Backend unit, through a client that calls the app directly                    |
 | Every route requires a login                             | Backend unit, over all registered routes with an explicit list of public ones |
 | SQL, ordering, cascades, rollback, locks and races       | Backend integration                                                           |
 | Another user cannot see or change something              | Backend integration, because the check is in the SQL                          |
