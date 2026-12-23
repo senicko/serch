@@ -62,6 +62,22 @@ test("a new login code is sent with its own login ID and opens the app", async (
   });
 });
 
+test("a refused login code is explained even if sending a new one failed before", async () => {
+  const { answers, user } = await requestLoginCode({
+    "POST /auth/session": answerInvalidCode,
+  });
+  const codeInput = await screen.findByLabelText("Login code");
+
+  answers["POST /auth/codes"] = () =>
+    answerProblem("/problems/too-many-codes", 429, "Try again in an hour.");
+  await user.click(screen.getByRole("button", { name: "Send a new code" }));
+  await screen.findByText("Try again in an hour.");
+  await user.type(codeInput, "123456");
+
+  expect(await screen.findByText("The code is wrong.")).toBeTruthy();
+  expect(screen.queryByText("Try again in an hour.")).toBeNull();
+});
+
 test.each([
   ["/problems/invalid-request", 422, "Enter a valid email address."],
   ["/problems/too-many-codes", 429, "Try again in an hour."],

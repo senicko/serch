@@ -38,10 +38,12 @@ export function LoginCodeForm({ email, loginId }: LoginCodeFormProps) {
 
   const form = useForm({
     defaultValues: { code: "" },
-    onSubmit: ({ value }) =>
+    onSubmit: ({ value }) => {
+      requestLoginCodeMutation.reset();
       logInMutation.mutate(value.code, {
         onError: () => form.reset(),
-      }),
+      });
+    },
   });
 
   const isBusy = logInMutation.isPending || requestLoginCodeMutation.isPending;
