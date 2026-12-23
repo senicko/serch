@@ -36,6 +36,25 @@ CREATE TABLE public.chats (
 
 
 --
+-- Name: documents; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.documents (
+    id uuid DEFAULT uuidv7() NOT NULL,
+    project_id uuid NOT NULL,
+    file_name text NOT NULL,
+    size_bytes bigint NOT NULL,
+    sha256 bytea NOT NULL,
+    status text DEFAULT 'queued'::text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT documents_file_name_check CHECK ((btrim(file_name) <> ''::text)),
+    CONSTRAINT documents_sha256_check CHECK ((octet_length(sha256) = 32)),
+    CONSTRAINT documents_size_bytes_check CHECK ((size_bytes > 0)),
+    CONSTRAINT documents_status_check CHECK ((status = ANY (ARRAY['queued'::text, 'processing'::text, 'searchable'::text, 'complete'::text, 'failed'::text])))
+);
+
+
+--
 -- Name: login_codes; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -47,6 +66,23 @@ CREATE TABLE public.login_codes (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     expires_at timestamp with time zone NOT NULL,
     used_at timestamp with time zone
+);
+
+
+--
+-- Name: messages; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.messages (
+    id uuid DEFAULT uuidv7() NOT NULL,
+    chat_id uuid NOT NULL,
+    role text NOT NULL,
+    content text NOT NULL,
+    citations jsonb DEFAULT '[]'::jsonb NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT messages_citations_check CHECK ((jsonb_typeof(citations) = 'array'::text)),
+    CONSTRAINT messages_content_check CHECK ((btrim(content) <> ''::text)),
+    CONSTRAINT messages_role_check CHECK ((role = ANY (ARRAY['user'::text, 'assistant'::text])))
 );
 
 
@@ -105,11 +141,27 @@ ALTER TABLE ONLY public.chats
 
 
 --
+-- Name: documents documents_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.documents
+    ADD CONSTRAINT documents_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: login_codes login_codes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.login_codes
     ADD CONSTRAINT login_codes_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: messages messages_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.messages
+    ADD CONSTRAINT messages_pkey PRIMARY KEY (id);
 
 
 --
@@ -145,10 +197,17 @@ ALTER TABLE ONLY public.users
 
 
 --
--- Name: chats_project_id_created_at_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: chats_project_id_created_at_id_idx; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX chats_project_id_created_at_idx ON public.chats USING btree (project_id, created_at DESC);
+CREATE INDEX chats_project_id_created_at_id_idx ON public.chats USING btree (project_id, created_at DESC, id DESC);
+
+
+--
+-- Name: documents_project_id_created_at_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX documents_project_id_created_at_id_idx ON public.documents USING btree (project_id, created_at DESC, id DESC);
 
 
 --
@@ -159,10 +218,17 @@ CREATE INDEX login_codes_email_created_at_idx ON public.login_codes USING btree 
 
 
 --
--- Name: projects_user_id_created_at_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: messages_chat_id_created_at_id_idx; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX projects_user_id_created_at_idx ON public.projects USING btree (user_id, created_at DESC);
+CREATE INDEX messages_chat_id_created_at_id_idx ON public.messages USING btree (chat_id, created_at, id);
+
+
+--
+-- Name: projects_user_id_created_at_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX projects_user_id_created_at_id_idx ON public.projects USING btree (user_id, created_at DESC, id DESC);
 
 
 --
@@ -188,6 +254,22 @@ ALTER TABLE ONLY public.chats
 
 
 --
+-- Name: documents documents_project_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.documents
+    ADD CONSTRAINT documents_project_id_fkey FOREIGN KEY (project_id) REFERENCES public.projects(id);
+
+
+--
+-- Name: messages messages_chat_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.messages
+    ADD CONSTRAINT messages_chat_id_fkey FOREIGN KEY (chat_id) REFERENCES public.chats(id) ON DELETE CASCADE;
+
+
+--
 -- Name: projects projects_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -206,4 +288,5 @@ ALTER TABLE ONLY public.sessions
 --
 -- PostgreSQL database dump complete
 --
+
 
