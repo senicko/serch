@@ -1,6 +1,6 @@
 # serch: architecture and learning plan
 
-Users create a project, upload papers to it, and open chats in which agents research those papers.
+Users create a project, upload documents such as research papers to it, and open chats in which agents research those documents. `AGENTS.md` defines the terms used here.
 
 Each block below has the same parts: its job, the decision, what we give up, what to read, and a check that you understand it. Read sections 1–4 first, then each block just before building it.
 
@@ -68,7 +68,7 @@ flowchart TB
 | **Modular monolith** | Clear boundaries, simple debugging | Boundaries need discipline |
 | Microservices | Independent deployment | Network failures, versioned APIs, harder local setup |
 
-The worker is separate because its work is slow, not because it is a different block. The relay moves jobs from Postgres to Redis; section 4 explains why that needs its own process. The worker is started twice, once for uploads and once for runs, because parsing papers would slow the runs down. A run belongs to the worker, never to an HTTP connection: closing the browser does not stop it.
+The worker is separate because its work is slow, not because it is a different block. The relay moves jobs from Postgres to Redis; section 4 explains why that needs its own process. The worker is started twice, once for ingestion and once for runs, because parsing documents would slow the runs down. A run belongs to the worker, never to an HTTP connection: closing the browser does not stop it.
 
 Read: [Monolith First](https://martinfowler.com/bliki/MonolithFirst.html)
 
@@ -127,7 +127,7 @@ Import Linter checks this in CI. The blocks still to come (`projects`, `runs`, `
 
 The HTTP API is not a block. It is the `transport/http` layer, and it calls services only.
 
-At runtime, `worker.py` takes a job. For a question, it calls the loop in `agents`, which claims the run through `runs`, streams the graph and publishes its events. For an upload, it calls `ingestion`. `bootstrap.py` decides which concrete implementations they receive. `agents` reaches Redis only through the `EventLog` port, so it can be tested without Redis or Flask.
+At runtime, `worker.py` takes a job. For a question, it calls the loop in `agents`, which claims the run through `runs`, streams the graph and publishes its events. For a document, it calls `ingestion`. `bootstrap.py` decides which concrete implementations they receive. `agents` reaches Redis only through the `EventLog` port, so it can be tested without Redis or Flask.
 
 The layer rules are in `pyproject.toml`; see [Import Linter](https://import-linter.readthedocs.io/en/stable/). Rules between blocks are added as the blocks appear. With the first agent, forbid `langgraph`, `langchain`, `deepagents`, `dramatiq` and `lancedb` in `domain` and `application`, and `ag_ui` in `domain`. `agents` may not import `infrastructure` or `transport`.
 
@@ -135,11 +135,11 @@ The layer rules are in `pyproject.toml`; see [Import Linter](https://import-lint
 
 | Store | Holds | If lost |
 |---|---|---|
-| Disk (`data/files/`) | Original uploads | Cannot be recovered |
+| Disk (`data/files/`) | Original files of the documents | Cannot be recovered |
 | Postgres, `public` schema | Users, projects, chats, messages, runs, subject graph | Cannot be fully recovered |
 | Postgres, `langgraph` schema | Agent checkpoints | Unfinished runs cannot continue; answers are safe |
 | LanceDB | Chunks and vectors | Rebuild from the files |
-| Redis | Job queue, live event streams | Unfinished runs and uploads are queued again from Postgres; live details are lost |
+| Redis | Job queue, live event streams | Unfinished runs and documents are queued again from Postgres; live details are lost |
 
 ```mermaid
 erDiagram
@@ -156,7 +156,7 @@ erDiagram
 
 Four rules:
 
-1. **Documents belong to projects, never to chats.** Every chat in a project sees the same corpus.
+1. **Documents belong to projects, never to chats.** Every chat in a project sees the same documents.
 2. **`project_id` comes from the server.** The LLM can choose what to search for, never which project to search.
 3. **Every fact points to its evidence.** A fact without a source chunk is not stored.
 4. **Postgres decides what is true about a run.** Redis carries its events, and checkpoints hold its working memory. Neither says whether it finished.
@@ -239,7 +239,7 @@ This single place is called the **composition root**. The web process has its ow
 |---|---|
 | The process | Settings, database pools, LanceDB connection, Redis client, checkpointer |
 | One request or job | Database connection from the pool, current user |
-| One agent run | Agent tools with `project_id` already fixed inside, the stop signal |
+| One agent run | Agent tools with `project_id` already fixed inside, the cancel signal |
 
 Call `build_worker` *inside* each worker process, so that connections are not copied between processes.
 
@@ -328,7 +328,7 @@ The last row is why the outbox promises **at least once**, never exactly once. S
 - Order is not guaranteed. No job may depend on another one having run first.
 - Watch the age of the oldest message. If it grows, the relay or Redis is broken.
 
-**The sweeper is still needed.** The outbox guarantees that a job reaches Redis, not that it is completed. A worker can die, and Redis can lose the last second of its data in a crash. The sweeper runs in the relay process. It looks for runs and uploads that are not progressing, and writes a new outbox message for them.
+**The sweeper is still needed.** The outbox guarantees that a job reaches Redis, not that it is completed. A worker can die, and Redis can lose the last second of its data in a crash. The sweeper runs in the relay process. It looks for runs and documents that are not progressing, and writes a new outbox message for them.
 
 We write this ourselves, in one table and one small loop. The alternative is Procrastinate, a queue inside Postgres that would need no relay. We keep Dramatiq, and learn the pattern that also works with any other queue.
 
@@ -336,7 +336,7 @@ We write this ourselves, in one table and one small loop. The alternative is Pro
 
 | Change | Second store | How we keep them together |
 |---|---|---|
-| Start a run or an upload | Redis queue | Outbox |
+| Start a run or ingestion | Redis queue | Outbox |
 | Delete a project or document | LanceDB, files | Outbox: a job deletes the chunks and files |
 | Upload a file | Disk | Save the file first, then the row and message. The sweeper removes files that still have no row after a day |
 | Save chunks | LanceDB | Fixed chunk IDs, so repeating the step replaces them. The status changes last |
@@ -361,12 +361,12 @@ Further reading: [Architecture Patterns with Python](https://www.cosmicpython.co
 |---|---|---|---|
 | **Unit** (`backend/tests/unit`) | Our code only; ports are mocked, chat models are LangChain's fake ones, and graphs run with LangGraph's own `InMemorySaver` | Rules, order of steps, status codes, plan validation, the LangGraph → AG-UI mapper | Every pull request |
 | **Client** (`client/tests`) | Node only | Client decisions; recorded AG-UI streams through the real `@ag-ui/client` | Every pull request |
-| **Integration** (`backend/tests/integration`) | Real Postgres, Redis, LanceDB, Mailpit and Docling | SQL, locks, constraints, parsing a real paper, reconnecting, recovery after a killed worker or relay | On your machine before merging, and after each push to `main` |
+| **Integration** (`backend/tests/integration`) | Real Postgres, Redis, LanceDB, Mailpit and Docling | SQL, locks, constraints, parsing a real document, reconnecting, recovery after a killed worker or relay | On your machine before merging, and after each push to `main` |
 | **Evaluation** | Real models through OpenRouter | Answer quality on questions with known answers | By hand, because it costs money and results vary |
 
 - Integration tests may be slow. That is why pull requests do not wait for them.
 - Integration tests never call OpenRouter. They use fixed vectors and fake chat models, so they are free and repeatable.
-- For Docling, we test *our* part: that sections, pages and positions from one small paper end up in the right chunks. We do not test how well Docling reads PDFs in general; the evaluation shows that.
+- For Docling, we test *our* part: that sections, pages and positions from one small document end up in the right chunks. We do not test how well Docling reads PDFs in general; the evaluation shows that.
 - The price of this split: a broken query or lock can reach `main` if nobody ran the integration tests before merging.
 
 ---
@@ -459,11 +459,11 @@ Still to come:
 
 ```text
 POST /projects/<id>/documents       upload → 202 + document_id
-GET  /chats/<id>/messages           also the latest run and its open questions
+GET  /chats/<id>/messages           also the latest run and its open interrupts
 POST /chats/<id>/runs               AG-UI: ask, answer or continue → 200 + SSE stream
 GET  /runs/<id>/events              ours: the same stream again, from its first event
-POST /runs/<id>/cancel              ours: 202, stop a run
-GET  /chunks/<id>                   source passage for a citation
+POST /runs/<id>/cancel              ours: 202, cancel a run
+GET  /chunks/<id>                   the chunk behind a citation
 ```
 
 `202 Accepted` means "I have taken the job, but it is not finished."
@@ -477,7 +477,7 @@ GET  /chunks/<id>                   source passage for a citation
 | `threadId` | Must equal the chat ID in the path, and the chat must belong to the user |
 | `runId` | A UUID made by the client, stored as the run ID. The same ID again joins the existing run; an ID used in another chat is refused |
 | `messages` | Uses only the last one, and only if it is a new text message from the user. History comes from Postgres |
-| `resume` | Answers to the questions of the chat's latest interrupted run |
+| `resume` | Answers to the open interrupts of the chat's latest run |
 | `forwardedProps` | Only `serch.workflow` and `serch.continueRunId`, both checked |
 | `tools`, `state`, `context` | Ignored |
 
@@ -553,14 +553,14 @@ Mistral 5 Flash is listed with both tool calling and structured output, which ag
 
 - OpenRouter gives us one key and easy comparisons. It also adds a network hop, and providers behind the same model can behave differently.
 - Set `require_parameters` so requests only go to providers that support the features we use.
-- Set `data_collection: "deny"` if uploaded papers are private.
+- Set `data_collection: "deny"` if the documents are private.
 - Changing the chat model is a settings change. Changing the embedding model means re-embedding every document, because vectors from different models are not comparable.
 
 **To verify when building:** `ChatOpenRouter` is documented for chat. OpenRouter's embeddings endpoint is documented as OpenAI-compatible, but we have not yet tested it through LangChain.
 
 **Read:** [ChatOpenRouter](https://docs.langchain.com/oss/python/integrations/chat/openrouter) · [OpenRouter embeddings](https://openrouter.ai/docs/api_reference/embeddings) · [Provider selection](https://openrouter.ai/docs/guides/routing/provider-selection) · [Structured outputs](https://openrouter.ai/docs/guides/features/structured-outputs)
 
-**Check yourself:** why can we switch chat models mid-conversation but not embedding models?
+**Check yourself:** why can we switch chat models in the middle of a chat but not embedding models?
 
 ## Block 6: Document ingestion
 
@@ -577,16 +577,16 @@ flowchart LR
 | Choice | Start with | Alternative | Why |
 |---|---|---|---|
 | PDF parser | Docling | PyMuPDF, not built | Docling understands sections, tables and formulas, and its code is MIT licensed. PyMuPDF is much lighter and faster, but AGPL or commercially licensed. |
-| Chunking | By section, then size, with Docling's `HybridChunker` | Fixed size | Papers have useful structure |
-| Extraction | One call per section | One call per paper | Smaller calls are easier to retry and trace to evidence |
+| Chunking | By section, then size, with Docling's `HybridChunker` | Fixed size | Research papers have useful structure |
+| Extraction | One call per section | One call per document | Smaller calls are easier to retry and trace to evidence |
 
 **What Docling costs**
 
-- About 1 GB installed, plus the models it downloads. Its own benchmarks show 1.2–1.5 pages per second on a fast desktop CPU, so a 20-page paper takes roughly 15 seconds there.
-- Parsing keeps the CPU busy, while agent runs mostly wait for the LLM. So ingestion gets its own Dramatiq queue and worker process. Otherwise a large upload could slow down runs, or stop them from renewing their leases.
+- About 1 GB installed, plus the models it downloads. Its own benchmarks show 1.2–1.5 pages per second on a fast desktop CPU, so a 20-page document takes roughly 15 seconds there.
+- Parsing keeps the CPU busy, while agent runs mostly wait for the LLM. So ingestion gets its own Dramatiq queue and worker process. Otherwise a large document could slow down runs, or stop them from renewing their leases.
 - It does not extract references yet, and detailed heading levels must be switched on.
 
-Store the page and position that Docling gives for each chunk, where available, so that a citation can point to the exact place in the paper.
+Store the page and position that Docling gives for each chunk, where available, so that a citation can point to the exact place in the document.
 
 Each step must be **safe to run twice**, because jobs can be retried. Chunk IDs are derived from the document, its version and the chunk position, so a retry replaces rows instead of duplicating them.
 
@@ -600,16 +600,16 @@ Each step must be **safe to run twice**, because jobs can be retried. Chunk IDs 
 
 ### Lexical graph, in LanceDB
 
-What the papers *say*: document → section → chunk.
+What the documents *say*: document → section → chunk.
 
 - One database, with one table per embedding model and a `project_id` column. We give up physical separation between projects, but get simpler maintenance.
 - Hybrid search: vectors find similar *meaning*, while full-text search finds exact terms such as `BERT-large`.
 - Set `read_consistency_interval`; otherwise the web or agent process may not notice newly ingested rows.
-- Run `optimize()` after large uploads. New rows are searchable before that, only more slowly.
+- Run `optimize()` after ingesting large documents. New rows are searchable before that, only more slowly.
 
 ### Subject graph, in Postgres
 
-What the model *thinks* the papers mean: entities, facts and evidence.
+What the model *thinks* the documents mean: entities, facts and evidence.
 
 | Option | You gain | You pay |
 |---|---|---|
@@ -630,27 +630,27 @@ Entity merges ("GPT-4" and "GPT 4") are stored as suggestions that can be undone
 | Agent | Tools | Returns |
 |---|---|---|
 | Coordinator | Delegation, planning | Final answer with citations |
-| Corpus researcher | `search_chunks`, `read_chunk` | Findings and chunk IDs |
+| Document researcher | `search_chunks`, `read_chunk` | Findings and chunk IDs |
 | Graph analyst | `find_entity`, `facts_about` | Connections and contradictions |
 | Citation checker | `read_chunk` | Supported or unsupported claims |
 
 **How the libraries relate:** LangChain supplies models, tools and a basic agent. LangGraph adds state, checkpoints and streaming. Deep Agents builds on both with planning, files and subagents. Every workflow, including Deep Agents, therefore runs on LangGraph and is resumed in the same way.
 
-**Trade-off:** subagents keep their reading out of the coordinator's context and can work in parallel. They also use more tokens, and details can be lost in their summaries. So first build *one* agent with search tools and use it as the baseline. Subagents stay only if they give better answers.
+**Trade-off:** researchers keep their reading out of the coordinator's context and can work in parallel. They also use more tokens, and details can be lost in their summaries. So first build *one* agent with search tools and use it as the baseline. Researchers stay only if they give better answers.
 
 **Risks**
 
 - A small model may delegate badly. Model roles let us try a stronger coordinator while researchers stay on Flash.
-- Papers are untrusted input and may contain instructions aimed at the model. Our agents get read-only knowledge tools and no shell.
+- Documents are untrusted input and may contain instructions aimed at the model. Our agents get read-only knowledge tools and no shell.
 - Runs need limits on steps, time and cost. LangGraph's own step limit is very high by default (10,007) and starts again after each resume, so we count in the `runs` table.
 - Deep Agents adds file tools and a general-purpose subagent by default. The files live in checkpoints, not on disk. Limit the tools for the coordinator *and* every subagent, and never use its shell or filesystem backends.
 - Deep Agents is not yet at 1.0. Pin exact versions of it and of LangGraph.
 
 **Read:** [Deep Agents overview](https://docs.langchain.com/oss/python/deepagents/overview) · [Subagents](https://docs.langchain.com/oss/python/deepagents/subagents) · [Backends](https://docs.langchain.com/oss/python/deepagents/backends) · [OWASP prompt injection](https://cheatsheetseries.owasp.org/cheatsheets/LLM_Prompt_Injection_Prevention_Cheat_Sheet.html)
 
-### Swappable research graphs
+### Swappable workflows
 
-The computation graph is what this project studies, so it is a replaceable part. A workflow is the *whole team*, from question to final answer, not one agent.
+The workflow is what this project studies, so it is a replaceable part. It is the *whole team*, from question to final answer, not one agent.
 
 **Decision: a workflow is a LangGraph graph, with no Protocol of our own around it.** Each one is a function that builds a compiled graph, and choosing one is a dictionary lookup:
 
@@ -750,12 +750,12 @@ class PlannedTask(BaseModel):
 
 ### Checkpoints: how a run survives a crash
 
-LangGraph saves the state of a graph in Postgres after each step. A series of these checkpoints is a *thread*. Running the same thread again with no new input continues it.
+LangGraph saves the state of a graph in Postgres after each step. A series of these checkpoints is a *thread* in LangGraph and a *graph thread* here. Running the same graph thread again with no new input continues it.
 
 | Situation | Input to the graph | What runs again |
 |---|---|---|
 | No checkpoint yet | Question and history as input | Everything |
-| Worker died, node failed, or run was stopped | `None` as input | Only nodes that had not finished; finished parallel branches are kept |
+| Worker died, node failed, or run was cancelled | `None` as input | Only nodes that had not finished; finished parallel branches are kept |
 | Graph asked the user something with `interrupt()` | `Command(resume=answers)` | The node that asked, from its first line |
 
 The worker does not need to know why a run was delivered. The checkpoints tell it:
@@ -774,7 +774,7 @@ def choose_graph_input(
     return None
 ```
 
-With `None`, a finished graph runs nothing and an unanswered one asks again. So delivering the same job twice is safe here too.
+With `None`, a finished graph runs nothing and an interrupted one asks again. So delivering the same job twice is safe here too.
 
 **The unit of resuming is the node.** An unfinished node starts again, including its LLM calls. So keep nodes small, with one LLM call each, or wrap each call in LangGraph's `@task`, whose finished results are kept. Whatever a node writes elsewhere must be safe to write twice.
 
@@ -794,8 +794,8 @@ With `None`, a finished graph runs nothing and an unanswered one asks again. So 
 - dbmate owns the checkpoint tables, like all others. We copy the package's SQL into a migration and never call `setup()` in the app. An integration test compares our tables with the ones `setup()` creates, so an upgrade cannot change them unnoticed.
 - List our own state types in the serializer's allowlist. An unlisted type comes back as a plain dictionary, without an error.
 - Do not put a `run_id` in the graph's config. If it matches the last checkpoint, LangGraph ignores new input.
-- Checkpoints contain passages from papers, and LangGraph's encryption covers only part of them. Protect them like the papers themselves.
-- Delete a thread seven days after its last run ended. An unanswered question expires with it.
+- Checkpoints contain text from documents, and LangGraph's encryption covers only part of them. Protect them like the documents themselves.
+- Delete a graph thread seven days after its last run ended. An open interrupt expires with it.
 
 **Changing a graph** also affects runs that are already under way. Adding a node or an optional state field is safe. After removing or renaming one, LangGraph can finish without an error *and* without an answer. So raise the workflow version for such changes, refuse to continue a run with another version, and treat a missing answer as a failure.
 
@@ -819,7 +819,7 @@ LangGraph and AG-UI solve different halves of this, and neither covers the other
 
 | Name | In AG-UI | In LangGraph | Lives for |
 |---|---|---|---|
-| Chat ID | `threadId` | – | The whole conversation |
+| Chat ID | `threadId` | – | The whole chat |
 | Run ID | `runId` | – | One stream, from start to end |
 | `graph_thread_id` | – | `thread_id` | One question, over one or more runs |
 
@@ -843,10 +843,10 @@ flowchart LR
 stateDiagram-v2
     [*] --> queued
     queued --> running
-    queued --> cancelled: stopped by the user
+    queued --> cancelled: user cancels
     running --> completed
     running --> interrupted: waits for the user
-    running --> cancelled: stopped by the user
+    running --> cancelled: user cancels
     running --> failed
     completed --> [*]
     interrupted --> [*]
@@ -860,21 +860,21 @@ stateDiagram-v2
 |---|---|---|
 | The LLM call fails briefly | LangGraph's `RetryPolicy` repeats the node | Yes |
 | The worker dies or is restarted | Another worker continues from the checkpoint | Yes |
-| The user answers a question | New run with `resume` | No |
+| The user answers an interrupt | New run with `resume` | No |
 | The user continues a cancelled or failed run | New run with `serch.continueRunId` | No |
-| The user asks something else instead | New run and new graph thread; the open question is marked `cancelled` in `resume` | No |
+| The user asks something else instead | New run and new graph thread; the open interrupt is marked `cancelled` in `resume` | No |
 
 ### Claiming a run
 
 1. The worker claims a run that is `queued`, or `running` with an expired lease. In one `UPDATE` it sets a new lease and increases `attempt`.
-2. While it works, it renews the lease every few seconds. The same query tells it whether the user pressed stop.
+2. While it works, it renews the lease every few seconds. The same query tells it whether the user cancelled the run.
 3. On shutdown it stops the graph. Then it ends its lease and writes an outbox message in one transaction, so that another worker continues at once.
 4. If it cannot renew its lease, it stops. It may save an answer only while `attempt` is still its own.
 5. The sweeper finds runs whose lease expired, or that have been `queued` for more than five minutes, and writes a new outbox message for each. It notes the time, so a run that only waits for a free worker is not queued again on every pass. After three attempts it marks the run `failed`.
 
 Dramatiq only delivers the job. Its own retries are off for runs, because our table already decides. Its recovery of dead workers is not enough: it can take many minutes and does not count attempts. Its time limit cannot interrupt a graph reliably either, so our own deadline stops the graph and Dramatiq's limit is set well above it.
 
-**Stopping** uses LangGraph's `RunControl.request_drain()`. It takes effect between nodes, so an LLM call that has started still finishes. The UI shows "Stopping…" until then.
+**Cancelling** uses LangGraph's `RunControl.request_drain()`. It takes effect between nodes, so an LLM call that has started still finishes. The UI shows "Cancelling…" until then.
 
 ### Events
 
@@ -921,7 +921,7 @@ The worker appends each event to one Redis Stream per run. Flask reads that stre
 | Browser connection | SSE through `fetch`, not `EventSource` or WebSockets | AG-UI starts a run with a POST, which `EventSource` cannot send. Our client must reconnect by itself |
 | Job queue | Dramatiq, not Celery or Procrastinate | Smaller than Celery; threads suit work that mostly waits for the LLM. Procrastinate would replace the outbox, but it is looking for maintainers. See section 4 |
 
-**Uploads do not use any of this.** They have no conversation, and AG-UI events require one. The status is a column on the document, and the client asks for it every few seconds while something is unfinished. Ingestion jobs may use Dramatiq's retries, because each step is safe to run twice.
+**Ingestion does not use any of this.** It has no chat, and AG-UI events require one. The status is a column on the document, and the client asks for it every few seconds while something is unfinished. Ingestion jobs may use Dramatiq's retries, because each step is safe to run twice.
 
 **Tested, and not tested.** In small experiments with fake models we confirmed: continuing after a killed worker, continuing a graph thread from a second run, one loop running all three kinds of graph, the four repair steps, reconnecting, and the outbox with four relays at once and one that crashed. Not tested yet: real models, a browser with cookies and CORS, and the whole path through Flask and Redis. Versions used: LangGraph 1.3.6, `langgraph-checkpoint-postgres` 3.3.0, Deep Agents 0.7.55, Dramatiq 2.2.1, `ag-ui-protocol` 1.0.0, `@ag-ui/client` 1.0.6.
 
@@ -948,7 +948,7 @@ The worker appends each event to one Redis Stream per run. Flask reads that stre
 - `RunAgent` extends `HttpAgent` in `integrations/agent/`. It sends the session cookie, turns problem details into `ApiError`, and reconnects through `GET /runs/<id>/events`.
 - TanStack Query owns stored messages and the latest run. A zustand store holds only the live run. When the run ends, the client loads the stored messages again and clears the store.
 - `runAgent()` also resolves when a run fails or is cancelled, so read the final event, not the promise.
-- `abortRun()` only closes the connection. Stopping a run needs `POST /runs/<id>/cancel`.
+- `abortRun()` only closes the connection. Cancelling a run needs `POST /runs/<id>/cancel`.
 
 **Read:** [AG-UI client](https://docs.ag-ui.com/sdk/js/client/overview)
 
@@ -958,7 +958,7 @@ The worker appends each event to one Redis Stream per run. Flask reads that stre
 
 ## 5. Follow one question through the system
 
-1. The browser creates a run ID and sends "Do these papers agree on X?" to `POST /chats/<id>/runs`.
+1. The browser creates a run ID and sends "Do these documents agree on X?" to `POST /chats/<id>/runs`.
 2. `auth` identifies the user; `projects` confirms that the chat is theirs.
 3. `runs` saves the message, a `queued` run and an outbox message in one transaction. The relay adds the job to Redis. The response stays open and forwards the run's Redis Stream.
 4. A worker claims the run and publishes `RUN_STARTED`. It builds the agent tools, fixing `project_id` inside them.
@@ -975,11 +975,11 @@ Each milestone works on its own and teaches one main idea.
 |---|---|---|---|
 | 1 | Foundation, email login, projects and chats | Project structure, dependency injection, SQL, migrations, web security | User A can create a project and a chat, and user B cannot reach them |
 | 2 | LLM gateway and a small command-line test | Models, tools, structured output | Flash returns valid JSON and an embedding call works |
-| 3 | Outbox, relay and worker; then parse, chunk, embed and search | Reliable background work, retrieval | Killing the relay or worker mid-upload loses nothing, and searching a real paper returns the right passage |
+| 3 | Outbox, relay and worker; then parse, chunk, embed and search | Reliable background work, retrieval | Killing the relay or worker during ingestion loses nothing, and searching a real document returns the right chunk |
 | 4 | Runs with one agent: leases, checkpoints, AG-UI stream | Queues, resumability, protocols | Killing the worker *and* reloading the page mid-answer still gives one complete answer |
-| 5 | Chat page with citations, stop and continue | Live client state, provenance | Clicking a citation shows its source, and a stopped run can continue |
-| 6 | `parallel`, then `planned`, then `deep` workflows; the first question to the user | Multi-agent design, Strategy, interrupts | All four workflows are compared on the same questions |
-| 7 | Subject graph | Extraction, entity resolution | A cross-paper question uses graph facts |
+| 5 | Chat page with citations, cancel and continue | Live client state, provenance | Clicking a citation shows its chunk, and a cancelled run can be continued |
+| 6 | `parallel`, then `planned`, then `deep` workflows; the first interrupt | Multi-agent design, Strategy, interrupts | All four workflows are compared on the same questions |
+| 7 | Subject graph | Extraction, entity resolution | A question across documents uses graph facts |
 
 Milestone 1 still needs the pages for projects and chats.
 
@@ -987,12 +987,12 @@ Build milestone 4 in this order, because each step can be tested without the nex
 
 Create each port in the milestone that first needs it, not all of them at the start.
 
-From milestone 3, keep about 15 questions with known answers for one set of papers. This is the evaluation from section 4. Run it after each change to chunking, models or agents. Without it, you cannot tell whether a change helped.
+From milestone 3, keep about 15 questions with known answers for one set of documents. This is the evaluation from section 4. Run it after each change to chunking, models or agents. Without it, you cannot tell whether a change helped.
 
 **In every milestone,** not at the end:
 
 - Every call to another system has a timeout.
-- Logs are structured and carry the run or document ID, but never login codes, tokens or paper text.
+- Logs are structured and carry the run or document ID, but never login codes, tokens or document text.
 - Every process stops cleanly on `SIGTERM`: it finishes or hands over its work.
 - Every failure in the tables above has an integration test that causes it.
 
@@ -1001,6 +1001,6 @@ From milestone 3, keep about 15 questions with known answers for one set of pape
 ## 7. Still open
 
 - Embeddings: `bge-m3` (cheaper) or `mistral-embed` (all Mistral)? The test questions can decide.
-- PDF parsing: how well and how fast does Docling handle your papers? Try 3–5 of them at the start of milestone 3, before building on it.
-- Questions to the user: should `planned` always show its plan for approval, or only when asked? Approval makes runs harder to compare, so comparisons need it switched off.
+- PDF parsing: how well and how fast does Docling handle your documents? Try 3–5 of them at the start of milestone 3, before building on it.
+- Interrupts: should `planned` always show its plan for approval, or only when asked? Approval makes runs harder to compare, so comparisons need it switched off.
 - Reconnecting: AG-UI is discussing a standard ([issue 2105](https://github.com/ag-ui-protocol/ag-ui/issues/2105)). If it arrives, it may replace `GET /runs/<id>/events`.

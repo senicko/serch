@@ -8,3 +8,26 @@ Rules for each side are in `backend/AGENTS.md` and `client/AGENTS.md`.
 - One term per concept. It is "login code", not "OTP" or "email code". Plain `code` is only for locals, parameters and fields whose context is already login.
 - Do not repeat what the owner says: `SessionCookie.read`, not `SessionCookie.read_session_cookie`.
 - API paths, JSON fields, problem types and database names are contracts. Do not rename them for style.
+
+# Domain terms
+
+Use these names in code, docs and UI texts. Contracts and names fixed by a library, such as AG-UI's `threadId`, stay as they are.
+
+| Term             | Means                                                      | Do not say                           |
+| ---------------- | ---------------------------------------------------------- | ------------------------------------ |
+| document         | A file in a project, with its ingestion status             | paper, upload, corpus                |
+| ingestion        | Turning a document into chunks and facts                   | indexing                             |
+| chunk            | A piece of a document that can be searched                 | passage, snippet                     |
+| citation         | A chunk that an answer refers to                           | source, reference                    |
+| evidence         | A chunk that supports a fact                               | citation, source                     |
+| finding          | A researcher's claim, with its chunks                      | fact, result                         |
+| chat             | A series of messages in a project                          | conversation, thread                 |
+| message          | What the user or assistant said in a chat                  | Others need a prefix: outbox message |
+| question, answer | The user message that starts research, and the final reply | query, response                      |
+| run              | Work on one question, seen as one stream from start to end | job, execution                       |
+| job              | Background work delivered by the queue                     | task, run                            |
+| workflow         | A research method the user can choose, such as `planned`   | research graph, pipeline             |
+| graph thread     | The checkpoints of one question, over one or more runs     | thread                               |
+| interrupt        | A run ending to ask the user something                     | open question, pause                 |
+| cancel           | The user ends a run. Continuing it creates a new run       | stop, abort                          |
+| researcher       | An agent that a workflow gives part of a question          | subagent, worker                     |
