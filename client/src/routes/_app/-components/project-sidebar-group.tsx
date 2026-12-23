@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ChevronRightIcon, PlusIcon } from "lucide-react";
+import { ChevronRightIcon, FolderOpenIcon, PlusIcon } from "lucide-react";
 
 import { DeleteDialog } from "@/components/delete-dialog";
 import { RenameDialog } from "@/components/rename-dialog";
@@ -10,6 +10,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { SidebarGroup, SidebarGroupLabel } from "@/components/ui/sidebar";
 import { Spinner } from "@/components/ui/spinner";
 import { MAX_PROJECT_NAME_LENGTH, type Project } from "@/features/projects/api";
@@ -21,17 +22,20 @@ import { useCollapsedProjectsStore } from "../-store/use-collapsed-projects-stor
 import { ProjectChats } from "./project-chats";
 import { RenameDeleteMenu } from "./rename-delete-menu";
 
-const SHOW_ON_HOVER =
+const PROJECT_ACTION_CLASS_NAME =
   "group-focus-within/project:opacity-100 group-hover/project:opacity-100 aria-expanded:opacity-100 md:opacity-0 pointer-coarse:opacity-100";
 
 interface ProjectSidebarGroupProps {
   project: Project;
+  /** Whether the page shows this project. */
+  isOpen: boolean;
   openChatId: string | undefined;
 }
 
 /** A project in the sidebar with a collapsible list of its chats. */
 export function ProjectSidebarGroup({
   project,
+  isOpen,
   openChatId,
 }: ProjectSidebarGroupProps) {
   const [isRenaming, setIsRenaming] = useState(false);
@@ -60,36 +64,23 @@ export function ProjectSidebarGroup({
   return (
     <SidebarGroup>
       <Collapsible open={!isCollapsed} onOpenChange={handleExpandedChange}>
-        <div className="group/project flex items-center">
+        <div
+          data-active={isOpen || undefined}
+          className="group/project flex items-center rounded-md pr-1 hover:bg-sidebar-accent data-active:bg-sidebar-border data-active:hover:bg-sidebar-border"
+        >
           <SidebarGroupLabel
-            className="min-w-0 shrink hover:text-sidebar-foreground data-[status=active]:bg-sidebar-border data-[status=active]:text-sidebar-foreground"
-            render={
-              <Link
-                to="/projects/$projectId"
-                params={{ projectId: project.id }}
-              />
-            }
+            className="min-w-0 flex-1 gap-2 group-hover/project:text-sidebar-foreground group-data-active/project:text-sidebar-foreground"
+            render={<CollapsibleTrigger />}
           >
             <span className="truncate" title={project.name}>
               {project.name}
             </span>
+            <ChevronRightIcon className="size-3! transition-transform in-aria-expanded:rotate-90" />
           </SidebarGroupLabel>
-          <CollapsibleTrigger
-            render={
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                className="mr-auto text-muted-foreground aria-expanded:bg-transparent"
-              />
-            }
-            aria-label={`Chats in ${project.name}`}
-          >
-            <ChevronRightIcon className="transition-transform in-aria-expanded:rotate-90" />
-          </CollapsibleTrigger>
           <Button
             variant="ghost"
             size="icon-xs"
-            className={SHOW_ON_HOVER}
+            className={PROJECT_ACTION_CLASS_NAME}
             aria-label={`New chat in ${project.name}`}
             disabled={createChatMutation.isPending}
             onClick={() => createChatMutation.mutate(project.id)}
@@ -101,13 +92,25 @@ export function ProjectSidebarGroup({
               <Button
                 variant="ghost"
                 size="icon-xs"
-                className={SHOW_ON_HOVER}
+                className={PROJECT_ACTION_CLASS_NAME}
               />
             }
             label={`Actions for the project ${project.name}`}
             onRename={() => setIsRenaming(true)}
             onDelete={() => setIsDeleting(true)}
-          />
+          >
+            <DropdownMenuItem
+              render={
+                <Link
+                  to="/projects/$projectId"
+                  params={{ projectId: project.id }}
+                />
+              }
+            >
+              <FolderOpenIcon />
+              Open project
+            </DropdownMenuItem>
+          </RenameDeleteMenu>
         </div>
         {createChatMutation.error && (
           <p role="alert" className="px-2 py-1 text-xs text-destructive">

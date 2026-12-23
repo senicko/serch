@@ -15,13 +15,16 @@ import { SidebarLoadError } from "./sidebar-load-error";
 /** Every project of the user with its chats, newest first. */
 export function ProjectGroups() {
   const { data: projects, error, refetch } = useQuery(projectsQueryOptions());
-  const { chatId: openChatId } = useParams({ strict: false });
+  const { projectId: openProjectId, chatId: openChatId } = useParams({
+    strict: false,
+  });
 
   if (projects) {
     return projects.map((project) => (
       <ProjectSidebarGroup
         key={project.id}
         project={project}
+        isOpen={project.id === openProjectId}
         openChatId={openChatId}
       />
     ));

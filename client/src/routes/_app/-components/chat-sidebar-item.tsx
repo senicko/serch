@@ -31,7 +31,7 @@ export function ChatSidebarItem({ chat, isOpen }: ChatSidebarItemProps) {
     <SidebarMenuItem>
       <SidebarMenuButton
         isActive={isOpen}
-        className="data-active:bg-sidebar-border"
+        className="data-active:bg-sidebar-border data-active:hover:bg-sidebar-border"
         render={<Link to="/chats/$chatId" params={{ chatId: chat.id }} />}
       >
         <span title={chat.title}>{chat.title}</span>

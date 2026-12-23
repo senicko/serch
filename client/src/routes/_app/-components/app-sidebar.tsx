@@ -35,7 +35,7 @@ export function AppSidebar({ user }: AppSidebarProps) {
           <SidebarMenuItem>
             <SidebarMenuButton
               isActive={isStartPageOpen}
-              className="data-active:bg-sidebar-border"
+              className="data-active:bg-sidebar-border data-active:hover:bg-sidebar-border"
               render={<Link to="/" />}
             >
               <PlusIcon />

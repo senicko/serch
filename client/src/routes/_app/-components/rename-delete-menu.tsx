@@ -1,4 +1,4 @@
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { EllipsisIcon, PencilIcon, Trash2Icon } from "lucide-react";
 
 import {
@@ -15,6 +15,8 @@ interface RenameDeleteMenuProps {
   label: string;
   onRename: () => void;
   onDelete: () => void;
+  /** Menu items shown above the others. */
+  children?: ReactNode;
 }
 
 /** A "..." button with a menu for renaming or deleting something. */
@@ -23,6 +25,7 @@ export function RenameDeleteMenu({
   label,
   onRename,
   onDelete,
+  children,
 }: RenameDeleteMenuProps) {
   return (
     <DropdownMenu>
@@ -30,6 +33,7 @@ export function RenameDeleteMenu({
         <EllipsisIcon />
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-auto">
+        {children}
         <DropdownMenuItem onClick={onRename}>
           <PencilIcon />
           Rename
