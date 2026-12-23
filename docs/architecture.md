@@ -10,8 +10,8 @@ Each block below has the same parts: its job, the decision, what we give up, wha
 | -------------------------------------------------------------------------------- | ----------------------------------------------------------- |
 | Foundation, code checks, CI                                                      | Built                                                       |
 | Email login, sessions, CORS, problem details                                     | Built, with a client                                        |
-| Projects and chats                                                               | API built, without pages                                    |
-| Documents and messages                                                           | Tables and list routes only. Nothing creates them yet       |
+| Projects and chats                                                               | Built, with a client                                        |
+| Documents and messages                                                           | Tables, list routes and pages. Nothing creates them yet     |
 | LLM gateway, ingestion, knowledge, agents, runs, outbox, `worker.py`, `relay.py` | Not started. Redis runs in Compose, but nothing uses it yet |
 
 The goal is to learn how reliable software is built. So we use the production solution from the start wherever a shortcut could lose or corrupt data. Where we do accept a limit, this document says so.
@@ -981,7 +981,7 @@ Each milestone works on its own and teaches one main idea.
 | 6   | `parallel`, then `planned`, then `deep` workflows; the first interrupt | Multi-agent design, Strategy, interrupts                               | All four workflows are compared on the same questions                                                             |
 | 7   | Subject graph                                                          | Extraction, entity resolution                                          | A question across documents uses graph facts                                                                      |
 
-Milestone 1 still needs the pages for projects and chats.
+Milestone 1 is finished.
 
 Build milestone 4 in this order, because each step can be tested without the next: the `runs` table with claiming and its sweeper query, one agent with checkpoints, the mapper with its recorded streams, then the HTTP stream.
 
