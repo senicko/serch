@@ -154,6 +154,16 @@ def test_code_needs_its_own_login_id(auth_service: AuthService, mailer: MemoryMa
     assert auth_service.log_in(uuid4(), mailer.get_last_login_code()) is None
 
 
+def test_code_cannot_be_verified_with_another_secret_key(
+    auth_service: AuthService, mailer: MemoryMailer, pool: ConnectionPool
+) -> None:
+    other_auth_service = LoginCodeAuthService(
+        lambda: PostgresAuthUnitOfWork(pool), mailer, "another-test-secret-key"
+    )
+    login_id = auth_service.request_login_code(EMAIL)
+    assert other_auth_service.log_in(login_id, mailer.get_last_login_code()) is None
+
+
 def test_parallel_requests_cannot_pass_the_hourly_limit(auth_service: AuthService) -> None:
     def request(_: int) -> UUID | None:
         try:
@@ -166,6 +176,29 @@ def test_parallel_requests_cannot_pass_the_hourly_limit(auth_service: AuthServic
 
     assert sum(result is not None for result in results) == 5
     auth_service.request_login_code("someone.else@example.com")
+
+
+def test_new_code_can_be_requested_an_hour_after_the_limit_was_reached(
+    auth_service: AuthService, pool: ConnectionPool
+) -> None:
+    for _ in range(5):
+        auth_service.request_login_code(EMAIL)
+
+    age_login_codes(pool, timedelta(minutes=59))
+
+    with pytest.raises(TooManyLoginCodesError):
+        auth_service.request_login_code(EMAIL)
+
+    age_login_codes(pool, timedelta(minutes=1))
+    auth_service.request_login_code(EMAIL)
+
+
+def test_logging_in_on_another_device_keeps_the_first_session(
+    auth_service: AuthService, mailer: MemoryMailer
+) -> None:
+    laptop = log_in_with_new_code(auth_service, mailer)
+    log_in_with_new_code(auth_service, mailer)
+    assert auth_service.find_user(laptop) is not None
 
 
 def test_logging_out_ends_only_that_session(

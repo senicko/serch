@@ -52,6 +52,13 @@ ALL_ROUTES = [
     *PROJECT_ROUTES,
     *CHAT_ROUTES,
 ]
+PUBLIC_ROUTES = {
+    ("GET", "/static/<path:filename>"),
+    ("GET", "/health"),
+    ("POST", "/auth/codes"),
+    ("POST", "/auth/session"),
+    ("DELETE", "/auth/session"),
+}
 INVALID_TEXTS = [
     ("POST", PROJECTS, "name", "  "),
     ("PATCH", PROJECT_PATH, "name", "  "),
@@ -79,6 +86,23 @@ def test_every_route_requires_a_login(
     response = client.open(path, method=method, json={"name": "A", "title": "A"})
     assert_problem(response, 401, "/problems/login-required")
     getattr(project_service, operation).assert_not_called()
+
+
+def test_every_route_requires_a_login_or_is_listed_as_public(client: FlaskClient) -> None:
+    url_map = client.application.url_map
+    adapter = url_map.bind("")
+
+    registered_routes = {
+        (method, rule.rule)
+        for rule in url_map.iter_rules()
+        for method in (rule.methods or set()) - {"HEAD", "OPTIONS"}
+    }
+    login_routes = {
+        (method, adapter.match(path, method, return_rule=True)[0].rule)
+        for method, path, _ in ALL_ROUTES
+    }
+
+    assert registered_routes == login_routes | {("GET", "/auth/session")} | PUBLIC_ROUTES
 
 
 @pytest.mark.parametrize(("method", "path", "operation"), PROJECT_ROUTES)
