@@ -1,11 +1,7 @@
-import assert from "node:assert/strict";
-import test from "node:test";
 import { QueryClient } from "@tanstack/react-query";
+import { expect, test } from "vitest";
 
-import {
-  chatKeys,
-  removeProjectChats,
-} from "../src/integrations/api/chats/queries.ts";
+import { chatKeys, removeProjectChats } from "@/integrations/api/chats/queries";
 
 test("removing the chats of a project keeps those of other projects", () => {
   const queryClient = new QueryClient();
@@ -28,7 +24,7 @@ test("removing the chats of a project keeps those of other projects", () => {
     .getAll()
     .map((query) => query.queryKey);
 
-  assert.deepEqual(remainingKeys, [
+  expect(remainingKeys).toEqual([
     chatKeys.list("other-project"),
     chatKeys.detail("kept"),
     chatKeys.messages("kept"),

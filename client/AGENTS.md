@@ -60,4 +60,6 @@ General rules are under Naming in the root `AGENTS.md`.
 
 # Tests
 
-- `tests/*.test.mjs`, run with `pnpm test`. Test decisions, named after behaviour.
+- `tests/*.test.ts` and `tests/*.test.tsx`, run once with `pnpm test`. Vitest in jsdom, with Testing Library. Helpers go in `tests/support/`.
+- Test decisions, named after behaviour, through what the user sees or what the function returns.
+- Use the real TanStack Query and Router. Stub only `fetch`, never our own modules or hooks.

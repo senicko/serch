@@ -1,13 +1,13 @@
-import assert from "node:assert/strict";
-import test from "node:test";
+import { expect, test } from "vitest";
 
 import {
   ApiError,
   getSingleFieldErrorMessage,
   isNotFoundError,
-} from "../src/integrations/api/api.ts";
+  type ProblemDetails,
+} from "@/integrations/api/api";
 
-const createError = (problem) =>
+const createError = (problem: Partial<ProblemDetails>) =>
   new ApiError({
     type: "about:blank",
     title: "Refused",
@@ -16,9 +16,9 @@ const createError = (problem) =>
   });
 
 test("only a 404 answer means that something does not exist", () => {
-  assert.ok(isNotFoundError(createError({ status: 404 })));
-  assert.ok(!isNotFoundError(createError({ status: 500 })));
-  assert.ok(!isNotFoundError(new Error("Not Found")));
+  expect(isNotFoundError(createError({ status: 404 }))).toBe(true);
+  expect(isNotFoundError(createError({ status: 500 }))).toBe(false);
+  expect(isNotFoundError(new Error("Not Found"))).toBe(false);
 });
 
 test("an invalid field is explained instead of the whole request", () => {
@@ -27,12 +27,11 @@ test("an invalid field is explained instead of the whole request", () => {
     errors: [{ detail: "Too long", pointer: "#/name" }],
   });
 
-  assert.equal(getSingleFieldErrorMessage(error), "Too long");
+  expect(getSingleFieldErrorMessage(error)).toBe("Too long");
 });
 
 test("without an invalid field the error message is shown", () => {
-  assert.equal(
-    getSingleFieldErrorMessage(createError({ detail: "Try again." })),
-    "Try again."
-  );
+  const error = createError({ detail: "Try again." });
+
+  expect(getSingleFieldErrorMessage(error)).toBe("Try again.");
 });
