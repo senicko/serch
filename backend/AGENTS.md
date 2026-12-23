@@ -15,8 +15,9 @@ General rules are under Naming in the root `AGENTS.md`.
 # Layers
 
 - `transport` → `application` → `domain`. `infrastructure` implements the Protocols in `application/*/ports.py`.
-- `agents` sits beside `transport` and `infrastructure`, and imports only `application` and `domain`. It uses LangGraph directly: no Protocol around graphs, checkpointers or chat models. No other layer except `bootstrap` imports LangGraph.
+- `agents` sits beside `transport` and `infrastructure`, and imports only `application` and `domain`. It uses LangGraph directly: no Protocol around graphs, checkpointers or chat models. Outside it, only `worker.py` imports LangGraph, to connect the real classes.
 - Every workflow is a graph that takes `messages` and ends with the answer as its last message.
+- `dependencies.py` chooses the concrete classes for the web process. Routes receive them through its `*Dep` aliases, such as `AuthServiceDep`.
 - Controllers call service Protocols only. SQL only in repositories. Repositories never commit.
 - One unit of work per service, exposing only the repositories it needs.
 - No email, HTTP, LLM, Redis or LanceDB calls inside a unit of work.
@@ -28,7 +29,7 @@ General rules are under Naming in the root `AGENTS.md`.
 # Async
 
 - Everything that waits is `async def`, from the route to the driver. A blocking call would stall every other request, so use an async library, or `asyncio.to_thread` if there is none.
-- Open pools and other connections in the app's lifespan, never when a module is imported or an object is built.
+- Open pools and other connections in a dependency with `scope="lifespan"`, never when a module is imported or an object is built.
 
 # API errors
 
@@ -61,4 +62,5 @@ What to test and how is in `docs/tests.md` at the repository root. Read it first
 - No test calls a paid model. Use fixed vectors and LangChain's fake chat models.
 - One adapter per port. No in-memory or fallback adapters, for tests either.
 - Tests are `async def` where the code is. A warning fails the test, because a forgotten `await` is only a warning.
-- `tests/support`, `tests/unit/support` and `tests/integration/support`: helpers. `conftest.py`: fixtures only, in the narrowest folder that needs them.
+- `tests/support`, `tests/unit/support` and `tests/integration/support`: helpers. `conftest.py`: fixtures only, in the narrowest folder that needs them. `tests/conftest.py` also sets the test settings, because importing `serch.main` reads them.
+- Replace a dependency with `monkeypatch.setitem(app.dependency_overrides, ...)`, which undoes itself. Every test shares one `app`.

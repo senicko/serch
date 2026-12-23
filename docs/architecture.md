@@ -98,8 +98,8 @@ src/serch/
     http/            FastAPI routes, CORS, request parsing
   agents/            LangGraph graphs, their tools, and the loop that runs them (later)
   config.py          settings, read once at startup
-  bootstrap.py       builds the real classes and connects them
-  web.py             entry point: FastAPI
+  dependencies.py    chooses the real classes for the web process
+  main.py            entry point: FastAPI
   worker.py          entry point: Dramatiq (later)
   relay.py           entry point: outbox relay and sweeper (later)
 ```
@@ -108,13 +108,17 @@ Imports point only downwards:
 
 ```mermaid
 flowchart LR
-    entry["web, worker, relay"] --> bootstrap
-    bootstrap --> transport & infrastructure & agents
-    transport & infrastructure & agents --> application
+    main --> transport
+    transport --> dependencies
+    dependencies --> infrastructure
+    worker["worker, relay"] --> infrastructure & agents
+    infrastructure & agents --> application
     application --> domain
 ```
 
 Import Linter checks this in CI. The blocks still to come (`projects`, `runs`, `ingestion`, `knowledge`) each get a folder in the layers they need. `agents` is different: it is one package beside `transport` and `infrastructure`, because it uses LangGraph directly.
+
+`transport` reaches `infrastructure` only through `dependencies.py`. A second rule stops routes from importing a service implementation or `infrastructure` themselves.
 
 | Block       | May use                                      | Must not know about       |
 | ----------- | -------------------------------------------- | ------------------------- |
@@ -127,7 +131,7 @@ Import Linter checks this in CI. The blocks still to come (`projects`, `runs`, `
 
 The HTTP API is not a block. It is the `transport/http` layer, and it calls services only.
 
-At runtime, `worker.py` takes a job. For a question, it calls the loop in `agents`, which claims the run through `runs`, streams the graph and publishes its events. For a document, it calls `ingestion`. `bootstrap.py` decides which concrete implementations they receive. `agents` reaches Redis only through the `EventLog` port, so it can be tested without Redis or FastAPI.
+At runtime, `worker.py` takes a job. For a question, it calls the loop in `agents`, which claims the run through `runs`, streams the graph and publishes its events. For a document, it calls `ingestion`. It also decides which concrete implementations they receive. `agents` reaches Redis only through the `EventLog` port, so it can be tested without Redis or FastAPI.
 
 The layer rules are in `pyproject.toml`; see [Import Linter](https://import-linter.readthedocs.io/en/stable/). Rules between blocks are added as the blocks appear. With the first agent, forbid `langgraph`, `langchain`, `deepagents`, `dramatiq` and `lancedb` in `domain` and `application`, and `ag_ui` in `domain`. `agents` may not import `infrastructure` or `transport`.
 
@@ -213,8 +217,23 @@ Read: [Hexagonal Architecture](https://alistair.cockburn.us/hexagonal-architectu
 
 An object receives what it needs instead of creating it. This is how the right adapter reaches the code.
 
+Each process has one place that chooses the concrete classes, called its **composition root**. In the web process it is `dependencies.py`, and FastAPI does the wiring:
+
 ```python
-# bootstrap.py: the only place that chooses concrete classes
+# dependencies.py
+async def get_project_service(pool: PoolDep) -> ProjectService:
+    return OwnerOnlyProjectService(lambda: PostgresProjectUnitOfWork(pool))
+
+
+ProjectServiceDep = Annotated[ProjectService, Depends(get_project_service)]
+```
+
+A route asks for `ProjectServiceDep` and sees only the Protocol. `PoolDep` has `scope="lifespan"`, so FastAPI opens one pool when the app starts and closes it when the app stops. Tests replace any of these functions through `app.dependency_overrides`.
+
+The worker has no FastAPI, so it connects its classes in a plain function:
+
+```python
+# worker.py
 async def build_worker(settings: Settings) -> WorkerProcess:
     embedder = OpenRouterEmbedder(settings.openrouter_api_key, settings.model_embedding)
     index = LanceChunkIndex(await lancedb.connect_async(settings.lancedb_path), embedder)
@@ -225,13 +244,13 @@ async def build_worker(settings: Settings) -> WorkerProcess:
     return WorkerProcess(model, index, checkpointer, event_log)
 ```
 
-This single place is called the **composition root**. The web process has its own `build_web`, because it does not need agents or a parser.
+The services take plain constructor arguments and do not know about FastAPI, so both processes can use them.
 
-| Option                          | You gain                         | You pay                                     |
-| ------------------------------- | -------------------------------- | ------------------------------------------- |
-| Global objects                  | Least typing                     | Hidden dependencies, awkward tests          |
-| **Plain constructor arguments** | Visible, checked by ty, no magic | Some wiring code                            |
-| DI container library            | Less wiring in very large apps   | Another framework to learn; harder to trace |
+| Option                          | You gain                         | You pay                                                        |
+| ------------------------------- | -------------------------------- | -------------------------------------------------------------- |
+| Global objects                  | Least typing                     | Hidden dependencies, awkward tests                             |
+| **Plain constructor arguments** | Visible, checked by ty, no magic | Some wiring code, which FastAPI does for us in the web process |
+| DI container library            | Less wiring in very large apps   | Another framework to learn; harder to trace                    |
 
 **Lifetimes matter as much as wiring:**
 
@@ -241,7 +260,7 @@ This single place is called the **composition root**. The web process has its ow
 | One request or job | Database connection from the pool, current user                          |
 | One agent run      | Agent tools with `project_id` already fixed inside, the cancel signal    |
 
-Call `build_worker` _inside_ each worker process, so that connections are not copied between processes. Call it on the event loop that runs the jobs, because async connections belong to one loop. Dramatiq's `AsyncIO` middleware starts that loop when the worker starts. The web process opens its pool in FastAPI's lifespan for the same reason.
+Call `build_worker` _inside_ each worker process, so that connections are not copied between processes. Call it on the event loop that runs the jobs, because async connections belong to one loop. Dramatiq's `AsyncIO` middleware starts that loop when the worker starts. The web process opens its pool when FastAPI starts for the same reason.
 
 Read: [Dependency Injection](https://martinfowler.com/articles/injection.html) · [Composition Root](https://blog.ploeh.dk/2011/07/28/CompositionRoot/) · [DI in Python](https://www.cosmicpython.com/book/chapter_13_dependency_injection)
 
@@ -270,7 +289,7 @@ A Unit of Work covers only Postgres. Email, Redis and LanceDB cannot be rolled b
 | Pattern                                                                                                          | Where                                                    | Problem it solves                                          |
 | ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ---------------------------------------------------------- |
 | **Strategy**                                                                                                     | `WORKFLOWS`, a dictionary of functions that build graphs | Swap approaches and compare them with the same questions   |
-| **Factory**                                                                                                      | `create_app()`, `make_tools(project_id)`                 | Build objects with the right settings or scope             |
+| **Factory**                                                                                                      | `make_tools(project_id)`                                 | Build objects with the right settings or scope             |
 | **Pipeline**                                                                                                     | Ingestion                                                | Small steps that can be tested and retried separately      |
 | **State machine**                                                                                                | Run and document status                                  | Prevents impossible changes, such as `completed → running` |
 | **Checkpoint**                                                                                                   | LangGraph, after each step                               | A crashed run continues instead of starting again          |
@@ -510,7 +529,7 @@ Short database queries do not get faster. The reason is the answer streams, whic
 
 - A stream must not hold a database connection while it waits; the pool has only 10.
 - Cancelling a request rolls its transaction back and returns the connection.
-- Uvicorn runs the app. `--reload` is for development only.
+- `fastapi dev` runs the app with reloading, for development only. `fastapi run` is for production. Both use Uvicorn and find the app through `[tool.fastapi]` in `pyproject.toml`.
 - FastAPI's `/docs` and `/openapi.json` are switched off. They would be public, and our routes do not declare the shape of their responses yet.
 
 **Read:** [Concurrency and async](https://fastapi.tiangolo.com/async/) · [Lifespan](https://fastapi.tiangolo.com/advanced/lifespan/) · [Bigger applications](https://fastapi.tiangolo.com/tutorial/bigger-applications/) · [Async connection pools](https://www.psycopg.org/psycopg3/docs/advanced/pool.html)

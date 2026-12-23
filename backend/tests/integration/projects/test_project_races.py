@@ -2,9 +2,9 @@ import asyncio
 
 import pytest
 from psycopg_pool import AsyncConnectionPool
+from starlette.types import ASGIApp
 
 from serch.application.projects.service import OwnerOnlyProjectService
-from serch.bootstrap import WebProcess
 from serch.domain.projects.errors import ProjectNotFoundError
 from serch.infrastructure.persistence.postgres.projects import PostgresProjectUnitOfWork
 from tests.integration.support.users import create_logged_in_client
@@ -22,9 +22,9 @@ async def wait_until_blocked_by(pool: AsyncConnectionPool, backend_pid: int) -> 
 
 
 async def test_chat_cannot_be_created_in_a_project_that_is_being_deleted(
-    web: WebProcess, pool: AsyncConnectionPool
+    app: ASGIApp, pool: AsyncConnectionPool
 ) -> None:
-    user_id, _ = await create_logged_in_client(web, "ada@example.com")
+    user_id, _ = await create_logged_in_client(app, pool, "ada@example.com")
     project_service = OwnerOnlyProjectService(lambda: PostgresProjectUnitOfWork(pool))
     project = await project_service.create_project(user_id, "Attention")
 

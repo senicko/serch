@@ -6,8 +6,8 @@ import pytest
 from httpx2 import AsyncClient
 from psycopg.rows import tuple_row
 from psycopg_pool import AsyncConnectionPool
+from starlette.types import ASGIApp
 
-from serch.bootstrap import WebProcess
 from tests.integration.support.projects import insert_document, insert_message
 from tests.integration.support.users import create_logged_in_client
 
@@ -25,13 +25,13 @@ BODY = {"name": "Changed", "title": "Changed"}
 
 
 @pytest.fixture
-async def ada(web: WebProcess) -> AsyncClient:
-    return (await create_logged_in_client(web, "ada@example.com"))[1]
+async def ada(app: ASGIApp, pool: AsyncConnectionPool) -> AsyncClient:
+    return (await create_logged_in_client(app, pool, "ada@example.com"))[1]
 
 
 @pytest.fixture
-async def bob(web: WebProcess) -> AsyncClient:
-    return (await create_logged_in_client(web, "bob@example.com"))[1]
+async def bob(app: ASGIApp, pool: AsyncConnectionPool) -> AsyncClient:
+    return (await create_logged_in_client(app, pool, "bob@example.com"))[1]
 
 
 async def get_json(client: AsyncClient, path: str) -> dict[str, Any]:

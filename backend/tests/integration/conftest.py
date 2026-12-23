@@ -1,29 +1,24 @@
-import os
 import subprocess
 from collections.abc import AsyncIterator
 from pathlib import Path
 from urllib.parse import urlsplit
 
 import pytest
+from asgi_lifespan import LifespanManager
 from httpx2 import AsyncClient
 from psycopg_pool import AsyncConnectionPool
-from pydantic import SecretStr
+from starlette.types import ASGIApp
 
-from serch.bootstrap import WebProcess
-from serch.config import Settings
-from tests.integration.support.web import run_web
+from serch.dependencies import get_settings
+from serch.main import app as serch_app
 from tests.support.clients import create_client
 
 ROOT = Path(__file__).parents[2]
-TEST_DATABASE_URL = os.environ.get(
-    "TEST_DATABASE_URL",
-    "postgresql://serch:serch@127.0.0.1:5432/serch_test?sslmode=disable",
-)
 
 
-def run_dbmate(*args: str) -> None:
+def run_dbmate(database_url: str, command: str) -> None:
     subprocess.run(
-        ["dbmate", "--url", TEST_DATABASE_URL, "--no-dump-schema", *args],
+        ["dbmate", "--url", database_url, "--no-dump-schema", command],
         cwd=ROOT,
         check=True,
     )
@@ -33,45 +28,37 @@ def run_dbmate(*args: str) -> None:
 def migrated_database() -> str:
     """Recreate the test database and apply every migration."""
 
-    if not urlsplit(TEST_DATABASE_URL).path.endswith("_test"):
+    database_url = get_settings().database_url
+    if not urlsplit(database_url).path.endswith("_test"):
         pytest.exit("Refusing to drop a database whose name does not end in _test")
 
-    run_dbmate("drop")
-    run_dbmate("up")
+    run_dbmate(database_url, "drop")
+    run_dbmate(database_url, "up")
 
-    return TEST_DATABASE_URL
-
-
-@pytest.fixture
-def settings(migrated_database: str) -> Settings:
-    return Settings(
-        database_url=migrated_database,
-        secret_key=SecretStr("test-only-secret-key-0123456789abcdef"),
-        smtp_host="127.0.0.1",
-        smtp_port=1025,
-        mail_from="serch@example.com",
-        app_origin="https://app.serch.example.com:8443",
-    )
+    return database_url
 
 
 @pytest.fixture
-async def web(settings: Settings) -> AsyncIterator[WebProcess]:
-    """Web process backed by the test database. All users and codes are deleted after the test."""
+async def pool(migrated_database: str) -> AsyncIterator[AsyncConnectionPool]:
+    """Pool for the test database. All users and codes are deleted after the test."""
 
     sql = "TRUNCATE users, login_codes CASCADE"
 
-    async with run_web(settings) as web:
-        yield web
+    async with AsyncConnectionPool(migrated_database, min_size=1, max_size=10, open=False) as pool:
+        yield pool
 
-        async with web.pool.connection() as conn:
+        async with pool.connection() as conn:
             await conn.execute(sql)
 
 
 @pytest.fixture
-def pool(web: WebProcess) -> AsyncConnectionPool:
-    return web.pool
+async def app(pool: AsyncConnectionPool) -> AsyncIterator[ASGIApp]:
+    """The running app. It opens its own pool, and `pool` cleans up what it stores."""
+
+    async with LifespanManager(serch_app) as manager:
+        yield manager.app
 
 
 @pytest.fixture
-def client(web: WebProcess) -> AsyncClient:
-    return create_client(web.app)
+def client(app: ASGIApp) -> AsyncClient:
+    return create_client(app)

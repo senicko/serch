@@ -5,16 +5,19 @@ requires-python = ">=3.14"
 dependencies = [
     "aiosmtplib>=5.1.3",
     "fastapi>=0.168.4",
+    "fastapi-cli>=0.0.35",
     "psycopg[binary,pool]>=3.3.10",
     "pydantic-settings>=2.16.4",
     "pydantic[email]>=2.14.4",
     "redis>=8.2.1",
-    "uvicorn>=0.58.0",
 ]
 
 [build-system]
 requires = ["uv_build>=0.13.14,<0.14"]
 build-backend = "uv_build"
+
+[tool.fastapi]
+entrypoint = "serch.main:app"
 
 [tool.ruff]
 line-length = 100
@@ -54,6 +57,7 @@ filterwarnings = ["error"]
 [dependency-groups]
 dev = [
     "anyio>=4.16.0",
+    "asgi-lifespan>=2.1.0",
     "httpx2>=2.18.2",
     "import-linter>=2.18",
     "pytest>=9.2.0",
@@ -69,9 +73,10 @@ include_external_packages = true
 name = "Layers import only downwards"
 type = "layers"
 layers = [
-    "serch.web",
-    "serch.bootstrap",
-    "serch.transport | serch.infrastructure | serch.config",
+    "serch.main",
+    "serch.transport",
+    "serch.dependencies",
+    "serch.infrastructure | serch.config",
     "serch.application",
     "serch.domain",
 ]
@@ -86,4 +91,5 @@ forbidden_modules = ["aiosmtplib", "fastapi", "psycopg", "psycopg_pool", "redis"
 name = "Controllers use service Protocols, not implementations"
 type = "forbidden"
 source_modules = ["serch.transport"]
-forbidden_modules = ["serch.application.*.service"]
+forbidden_modules = ["serch.application.*.service", "serch.infrastructure"]
+allow_indirect_imports = true

@@ -1,4 +1,4 @@
-from unittest.mock import AsyncMock
+from unittest.mock import Mock
 
 import pytest
 from fastapi import FastAPI
@@ -43,11 +43,13 @@ async def test_preflight_allows_changes_with_json_from_the_app(
 
 
 async def test_app_may_read_unexpected_errors(
-    app: FastAPI, app_origin: str, check_health: AsyncMock
+    app: FastAPI, app_origin: str, auth_service: Mock
 ) -> None:
-    check_health.side_effect = ConnectionError
+    auth_service.request_login_code.side_effect = ConnectionError
     client = create_client(app, raise_app_exceptions=False)
-    response = await client.get("/health", headers={"Origin": app_origin})
+    response = await client.post(
+        "/auth/codes", json={"email": "ada@example.com"}, headers={"Origin": app_origin}
+    )
     assert response.status_code == 500
     assert response.headers["Access-Control-Allow-Origin"] == app_origin
 
@@ -60,7 +62,7 @@ async def test_other_origins_are_refused(client: AsyncClient, origin: str) -> No
     preflight_headers = headers | {"Access-Control-Request-Method": "DELETE"}
 
     for response in (
-        await client.get("/health", headers=headers),
+        await client.get("/auth/session", headers=headers),
         await client.options("/auth/session", headers=preflight_headers),
     ):
         assert "Access-Control-Allow-Origin" not in response.headers

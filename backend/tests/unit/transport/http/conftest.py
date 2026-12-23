@@ -1,4 +1,4 @@
-from unittest.mock import AsyncMock, Mock, create_autospec
+from unittest.mock import Mock, create_autospec
 
 import pytest
 from fastapi import FastAPI
@@ -6,7 +6,8 @@ from httpx2 import AsyncClient
 
 from serch.application.auth.ports import AuthService
 from serch.application.projects.ports import ProjectService
-from serch.transport.http.app import create_app
+from serch.dependencies import get_auth_service, get_project_service
+from serch.main import app as serch_app
 from tests.support.clients import create_client
 
 
@@ -30,15 +31,15 @@ def project_service() -> Mock:
 
 
 @pytest.fixture
-def check_health() -> AsyncMock:
-    return AsyncMock()
+def app(auth_service: Mock, project_service: Mock, monkeypatch: pytest.MonkeyPatch) -> FastAPI:
+    """The app with mocked services. It is not started, so it has no database pool."""
 
+    monkeypatch.setitem(serch_app.dependency_overrides, get_auth_service, lambda: auth_service)
+    monkeypatch.setitem(
+        serch_app.dependency_overrides, get_project_service, lambda: project_service
+    )
 
-@pytest.fixture
-def app(
-    auth_service: Mock, project_service: Mock, app_origin: str, check_health: AsyncMock
-) -> FastAPI:
-    return create_app(auth_service, project_service, app_origin, check_health)
+    return serch_app
 
 
 @pytest.fixture

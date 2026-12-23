@@ -1,7 +1,9 @@
 from dataclasses import dataclass
+from typing import Annotated
 
-from fastapi import Request, Response
+from fastapi import Depends, Request, Response
 
+from serch.dependencies import SettingsDep
 from serch.domain.auth.models import NewSession
 
 
@@ -41,3 +43,12 @@ class SessionCookie:
         """Remove the token from the browser."""
 
         response.delete_cookie(self.name, httponly=True, secure=self.secure, samesite="lax")
+
+
+async def get_session_cookie(settings: SettingsDep) -> SessionCookie:
+    """Return the session cookie, which is secure unless the client uses plain HTTP."""
+
+    return SessionCookie(secure=settings.app_origin.startswith("https://"))
+
+
+SessionCookieDep = Annotated[SessionCookie, Depends(get_session_cookie)]

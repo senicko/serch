@@ -1,4 +1,21 @@
+import os
+
 import pytest
+
+TEST_SETTINGS = {
+    "DATABASE_URL": os.environ.get(
+        "TEST_DATABASE_URL",
+        "postgresql://serch:serch@127.0.0.1:5432/serch_test?sslmode=disable",
+    ),
+    "SECRET_KEY": "test-only-secret-key-0123456789abcdef",
+    "SMTP_HOST": "127.0.0.1",
+    "SMTP_PORT": "1025",
+    "MAIL_FROM": "serch@example.com",
+    "APP_ORIGIN": "https://app.serch.example.com:8443",
+}
+"""Every setting, so that no test depends on the developer's `.env`."""
+
+os.environ.update(TEST_SETTINGS)
 
 
 @pytest.fixture

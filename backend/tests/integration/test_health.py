@@ -1,7 +1,9 @@
+import pytest
+from asgi_lifespan import LifespanManager
 from httpx2 import AsyncClient
 
-from serch.config import Settings
-from tests.integration.support.web import run_web
+from serch.dependencies import get_settings
+from serch.main import app
 from tests.support.clients import create_client
 
 
@@ -10,10 +12,13 @@ async def test_health_is_ok_with_a_working_database(client: AsyncClient) -> None
     assert (response.status_code, response.json()) == (200, {"status": "ok"})
 
 
-async def test_health_fails_when_the_database_cannot_be_reached(settings: Settings) -> None:
+async def test_health_fails_when_the_database_cannot_be_reached(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     unreachable_url = "postgresql://serch:serch@127.0.0.1:1/serch_test"
-    unreachable_settings = settings.model_copy(update={"database_url": unreachable_url})
+    settings = get_settings().model_copy(update={"database_url": unreachable_url})
+    monkeypatch.setitem(app.dependency_overrides, get_settings, lambda: settings)
 
-    async with run_web(unreachable_settings) as web:
-        client = create_client(web.app, raise_app_exceptions=False)
+    async with LifespanManager(app) as manager:
+        client = create_client(manager.app, raise_app_exceptions=False)
         assert (await client.get("/health")).status_code == 500

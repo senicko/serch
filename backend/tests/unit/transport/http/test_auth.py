@@ -3,12 +3,12 @@ from unittest.mock import Mock
 from uuid import uuid4
 
 import pytest
+from fastapi import FastAPI
 from httpx2 import AsyncClient
 
+from serch.dependencies import get_settings
 from serch.domain.auth.errors import TooManyLoginCodesError
 from serch.domain.auth.models import NewSession, User
-from serch.transport.http.app import create_app
-from tests.support.clients import create_client
 from tests.unit.support.problems import assert_problem
 
 USER = User(uuid4(), "ada@example.com")
@@ -53,11 +53,10 @@ async def test_login_sets_a_protected_cookie(client: AsyncClient, auth_service: 
 
 
 async def test_cookie_works_without_https_on_localhost(
-    auth_service: Mock, project_service: Mock, check_health: Mock
+    app: FastAPI, client: AsyncClient, auth_service: Mock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    client = create_client(
-        create_app(auth_service, project_service, "http://localhost:5173", check_health)
-    )
+    settings = get_settings().model_copy(update={"app_origin": "http://localhost:5173"})
+    monkeypatch.setitem(app.dependency_overrides, get_settings, lambda: settings)
     auth_service.log_in.return_value = NewSession("token", USER, timedelta(hours=1))
     cookie = (await client.post("/auth/session", json=LOGIN)).headers["Set-Cookie"].split("; ")
     assert "session=token" in cookie

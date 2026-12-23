@@ -1,10 +1,10 @@
-from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
+from starlette.types import ASGIApp
 
 
-def create_client(app: FastAPI, raise_app_exceptions: bool = True) -> AsyncClient:
+def create_client(app: ASGIApp, raise_app_exceptions: bool = True) -> AsyncClient:
     """
-    Create a client that calls the app directly and keeps its cookies. It does not run the lifespan.
+    Create a client that calls the app directly and keeps its cookies. It does not start the app.
 
     An unexpected error in the app fails the test. Without `raise_app_exceptions`, it arrives as the
     response that a real client gets.

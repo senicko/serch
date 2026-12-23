@@ -1,4 +1,4 @@
-from unittest.mock import AsyncMock
+from unittest.mock import Mock
 
 import pytest
 from fastapi import FastAPI
@@ -30,12 +30,10 @@ async def test_unknown_address_is_not_found(client: AsyncClient, path: str) -> N
     assert response.json()["title"] == "Not Found"
 
 
-async def test_unexpected_errors_do_not_reveal_the_cause(
-    app: FastAPI, check_health: AsyncMock
-) -> None:
-    check_health.side_effect = ConnectionError("password=secret")
+async def test_unexpected_errors_do_not_reveal_the_cause(app: FastAPI, auth_service: Mock) -> None:
+    auth_service.request_login_code.side_effect = ConnectionError("password=secret")
     client = create_client(app, raise_app_exceptions=False)
-    response = await client.get("/health")
+    response = await client.post("/auth/codes", json={"email": "ada@example.com"})
     assert_problem(response, 500, "about:blank")
     assert "secret" not in response.text
 
