@@ -5,6 +5,7 @@
 | `components/ui/`   | shadcn primitives                                      |
 | `components/`      | Generic building blocks                                |
 | `features/<name>/` | API calls and queries, plus `store/` for shared state  |
+| `hooks/`           | Hooks that shadcn primitives need                      |
 | `integrations/`    | External services: an interface and its implementation |
 | `lib/`             | Feature-agnostic utilities                             |
 | `routes/`          | TanStack Router file routes                            |

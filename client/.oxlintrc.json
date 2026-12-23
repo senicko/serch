@@ -61,7 +61,14 @@
       "rules": {
         "eqeqeq": "off",
         "jsx-a11y/label-has-associated-control": "off",
+        "no-shadow": "off",
         "react/no-array-index-key": "off"
+      }
+    },
+    {
+      "files": ["src/hooks/use-mobile.ts"],
+      "rules": {
+        "react/set-state-in-effect": "off"
       }
     }
   ]
