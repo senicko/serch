@@ -1,13 +1,9 @@
-import { useState } from "react";
-
 import { TextFieldForm, type TextMutation } from "@/components/text-field-form";
-import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 
 interface RenameDialogProps {
@@ -16,28 +12,27 @@ interface RenameDialogProps {
   currentName: string;
   maxLength: number;
   mutation: TextMutation;
+  isOpen: boolean;
+  onOpenChange: (isOpen: boolean) => void;
 }
 
-/** A button that opens a dialog for changing a name. */
+/** Asks for a new name and saves it. */
 export function RenameDialog({
   title,
   label,
   currentName,
   maxLength,
   mutation,
+  isOpen,
+  onOpenChange,
 }: RenameDialogProps) {
-  const [isOpen, setIsOpen] = useState(false);
-
   const handleOpenChange = (isNowOpen: boolean) => {
     mutation.reset();
-    setIsOpen(isNowOpen);
+    onOpenChange(isNowOpen);
   };
 
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
-      <DialogTrigger render={<Button variant="outline" />}>
-        Rename
-      </DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
@@ -49,7 +44,7 @@ export function RenameDialog({
           maxLength={maxLength}
           defaultValue={currentName}
           mutation={mutation}
-          onSaved={() => setIsOpen(false)}
+          onSaved={() => onOpenChange(false)}
         />
       </DialogContent>
     </Dialog>

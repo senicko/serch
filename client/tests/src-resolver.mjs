@@ -23,3 +23,17 @@ export async function resolve(specifier, context, nextResolve) {
 
   return nextResolve(aliased, context);
 }
+
+/** Gives the app sources an empty import.meta.env, which only Vite provides. */
+export async function load(url, context, nextLoad) {
+  const loaded = await nextLoad(url, context);
+
+  if (!url.startsWith(SRC.href)) {
+    return loaded;
+  }
+
+  return {
+    ...loaded,
+    source: String(loaded.source).replaceAll("import.meta.env", "({})"),
+  };
+}

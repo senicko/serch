@@ -9,9 +9,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 
@@ -19,21 +17,27 @@ interface DeleteDialogProps {
   title: string;
   description: string;
   mutation: UseMutationResult<unknown, Error, void>;
+  isOpen: boolean;
+  onOpenChange: (isOpen: boolean) => void;
 }
 
-/** A button that deletes something once the user has confirmed it. */
+/** Deletes something once the user has confirmed it. */
 export function DeleteDialog({
   title,
   description,
   mutation,
+  isOpen,
+  onOpenChange,
 }: DeleteDialogProps) {
   const { mutate, reset, error, isPending } = mutation;
 
+  const handleOpenChange = (isNowOpen: boolean) => {
+    reset();
+    onOpenChange(isNowOpen);
+  };
+
   return (
-    <AlertDialog onOpenChange={reset}>
-      <AlertDialogTrigger render={<Button variant="destructive" />}>
-        Delete
-      </AlertDialogTrigger>
+    <AlertDialog open={isOpen} onOpenChange={handleOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>

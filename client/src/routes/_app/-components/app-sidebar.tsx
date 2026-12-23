@@ -1,0 +1,65 @@
+import { Link, useLocation } from "@tanstack/react-router";
+import { FolderPlusIcon, PlusIcon } from "lucide-react";
+
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+} from "@/components/ui/sidebar";
+import type { User } from "@/features/auth/api";
+
+import { useCloseSidebarOnNavigation } from "../-hooks/use-close-sidebar-on-navigation";
+import { AppSidebarFooter } from "./app-sidebar-footer";
+import { CreateProjectDialog } from "./create-project-dialog";
+import { ProjectGroups } from "./project-groups";
+
+interface AppSidebarProps {
+  user: User;
+}
+
+/** The navigation of the app: actions, projects with their chats, and the user. */
+export function AppSidebar({ user }: AppSidebarProps) {
+  const isStartPageOpen = useLocation({
+    select: ({ pathname }) => pathname === "/",
+  });
+
+  useCloseSidebarOnNavigation();
+
+  return (
+    <Sidebar>
+      <SidebarHeader>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              isActive={isStartPageOpen}
+              className="data-active:bg-sidebar-border"
+              render={<Link to="/" />}
+            >
+              <PlusIcon />
+              <span>New chat</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <CreateProjectDialog
+              trigger={
+                <SidebarMenuButton>
+                  <FolderPlusIcon />
+                  <span>New project</span>
+                </SidebarMenuButton>
+              }
+            />
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarHeader>
+      <SidebarContent>
+        <nav aria-label="Projects and chats">
+          <ProjectGroups />
+        </nav>
+      </SidebarContent>
+      <AppSidebarFooter user={user} />
+    </Sidebar>
+  );
+}

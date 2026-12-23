@@ -6,9 +6,10 @@ import {
   redirect,
 } from "@tanstack/react-router";
 
+import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { currentUserQueryOptions } from "@/features/auth/queries";
 
-import { AppHeader } from "./-components/app-header";
+import { AppSidebar } from "./-components/app-sidebar";
 
 export const Route = createFileRoute("/_app")({
   beforeLoad: async ({ context: { queryClient } }) => {
@@ -32,9 +33,14 @@ function AppLayout() {
   }
 
   return (
-    <div className="flex min-h-svh flex-col">
-      <AppHeader user={user} />
-      <Outlet />
-    </div>
+    <SidebarProvider>
+      <AppSidebar user={user} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 flex h-12 shrink-0 items-center bg-background px-3">
+          <SidebarTrigger />
+        </header>
+        <Outlet />
+      </div>
+    </SidebarProvider>
   );
 }

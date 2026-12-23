@@ -19,12 +19,13 @@ export function useCreateProjectMutation() {
         projectQueryOptions(project.id).queryKey,
         project
       );
-      queryClient.invalidateQueries(projectsQueryOptions());
 
       await navigate({
         to: "/projects/$projectId",
         params: { projectId: project.id },
       });
+
+      queryClient.invalidateQueries(projectsQueryOptions());
     },
   });
 }

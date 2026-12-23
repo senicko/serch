@@ -4,16 +4,22 @@ import { useNavigate } from "@tanstack/react-router";
 import { createChat } from "@/features/chats/api";
 import { chatQueryOptions, chatsQueryOptions } from "@/features/chats/queries";
 
-/** Creates a chat in a project and opens it. */
-export function useCreateChatMutation(projectId: string) {
+import { useCollapsedProjectsStore } from "../-store/use-collapsed-projects-store";
+
+/** Creates a chat in the given project, opens it and shows it in the sidebar. */
+export function useCreateChatMutation() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const expandProject = useCollapsedProjectsStore(
+    (state) => state.expandProject
+  );
 
   return useMutation({
-    mutationFn: () => createChat(projectId),
+    mutationFn: createChat,
     onSuccess: async (chat) => {
       queryClient.setQueryData(chatQueryOptions(chat.id).queryKey, chat);
-      queryClient.invalidateQueries(chatsQueryOptions(projectId));
+      queryClient.invalidateQueries(chatsQueryOptions(chat.project_id));
+      expandProject(chat.project_id);
 
       await navigate({ to: "/chats/$chatId", params: { chatId: chat.id } });
     },

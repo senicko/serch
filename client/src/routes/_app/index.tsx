@@ -1,34 +1,36 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 
-import { TextFieldForm } from "@/components/text-field-form";
-import { MAX_PROJECT_NAME_LENGTH } from "@/features/projects/api";
+import { EmptyList } from "@/components/empty-list";
+import { Button } from "@/components/ui/button";
 import { projectsQueryOptions } from "@/features/projects/queries";
 
+import { CreateProjectDialog } from "./-components/create-project-dialog";
 import { Page } from "./-components/page";
-import { ProjectList } from "./-components/project-list";
-import { useCreateProjectMutation } from "./-hooks/use-create-project-mutation";
+import { ProjectPicker } from "./-components/project-picker";
 
 export const Route = createFileRoute("/_app/")({
   loader: ({ context: { queryClient } }) =>
     queryClient.query(projectsQueryOptions()),
-  component: ProjectsPage,
+  component: NewChatPage,
 });
 
-function ProjectsPage() {
+function NewChatPage() {
   const { data: projects } = useSuspenseQuery(projectsQueryOptions());
-  const createProjectMutation = useCreateProjectMutation();
 
   return (
-    <Page title="Projects">
-      <TextFieldForm
-        name="project-name"
-        label="New project"
-        submitLabel="Create project"
-        maxLength={MAX_PROJECT_NAME_LENGTH}
-        mutation={createProjectMutation}
-      />
-      <ProjectList projects={projects} />
+    <Page title="New chat">
+      {projects.length === 0 ? (
+        <EmptyList
+          title="No projects yet"
+          description="A chat belongs to a project. Create one to get started."
+          actions={
+            <CreateProjectDialog trigger={<Button>New project</Button>} />
+          }
+        />
+      ) : (
+        <ProjectPicker projects={projects} />
+      )}
     </Page>
   );
 }
