@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ChevronRightIcon, FolderOpenIcon, PlusIcon } from "lucide-react";
+import { ChevronRightIcon, PlusIcon } from "lucide-react";
 
 import { DeleteDialog } from "@/components/delete-dialog";
 import { RenameDialog } from "@/components/rename-dialog";
@@ -110,7 +110,6 @@ export function ProjectSidebarGroup({
                 />
               }
             >
-              <FolderOpenIcon />
               Open project
             </DropdownMenuItem>
           </RenameDeleteMenu>

@@ -1,5 +1,5 @@
 import type { ReactElement, ReactNode } from "react";
-import { EllipsisIcon, PencilIcon, Trash2Icon } from "lucide-react";
+import { EllipsisIcon } from "lucide-react";
 
 import {
   DropdownMenu,
@@ -32,14 +32,10 @@ export function RenameDeleteMenu({
       <DropdownMenuTrigger render={trigger} aria-label={label}>
         <EllipsisIcon />
       </DropdownMenuTrigger>
-      <DropdownMenuContent className="w-auto">
+      <DropdownMenuContent className="w-auto p-1.5 *:data-[slot=dropdown-menu-item]:px-2.5 *:data-[slot=dropdown-menu-item]:py-1.5">
         {children}
-        <DropdownMenuItem onClick={onRename}>
-          <PencilIcon />
-          Rename
-        </DropdownMenuItem>
+        <DropdownMenuItem onClick={onRename}>Rename</DropdownMenuItem>
         <DropdownMenuItem variant="destructive" onClick={onDelete}>
-          <Trash2Icon />
           Delete
         </DropdownMenuItem>
       </DropdownMenuContent>
