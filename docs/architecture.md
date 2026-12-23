@@ -357,6 +357,8 @@ Further reading: [Architecture Patterns with Python](https://www.cosmicpython.co
 
 ### What we test, and where
 
+How to decide what is worth testing is in [the guide to writing tests](tests.md).
+
 | Kind                                          | Uses                                                                                                                        | Covers                                                                                                  | Runs                                                          |
 | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
 | **Unit** (`backend/tests/unit`)               | Our code only; ports are mocked, chat models are LangChain's fake ones, and graphs run with LangGraph's own `InMemorySaver` | Rules, order of steps, status codes, plan validation, the LangGraph → AG-UI mapper                      | Every pull request                                            |

@@ -60,6 +60,7 @@ General rules are under Naming in the root `AGENTS.md`.
 
 # Tests
 
+What to test and how is in `docs/tests.md` at the repository root. Read it first.
+
 - `tests/*.test.ts` and `tests/*.test.tsx`, run once with `pnpm test`. Vitest in jsdom, with Testing Library. Helpers go in `tests/support/`.
-- Test decisions, named after behaviour, through what the user sees or what the function returns.
 - Use the real TanStack Query and Router. Stub only `fetch`, never our own modules or hooks.

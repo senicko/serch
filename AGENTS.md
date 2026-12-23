@@ -1,5 +1,9 @@
 Rules for each side are in `backend/AGENTS.md` and `client/AGENTS.md`.
 
+# Tests
+
+Read `docs/tests.md` before you add, change, remove or review a test. It says what is worth testing, which tests are noise and how to prove that a test works.
+
 # Naming
 
 - A name makes sense at the call site, without opening the file it comes from.

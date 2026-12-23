@@ -49,10 +49,10 @@ General rules are under Comments in the root `AGENTS.md`.
 
 # Tests
 
+What to test and how is in `docs/tests.md` at the repository root. Read it first.
+
 - `tests/unit`: no database, network, Docker or Docling. Runs on every pull request. Mock Protocols with `create_autospec(..., instance=True)`. Mirror the source: `src/serch/application/auth/service.py` → `tests/unit/application/auth/test_service.py`.
 - `tests/integration`: real services and libraries; may be slow. Required for SQL, locks and constraints. Not run on pull requests, so run `uv run pytest` before committing backend changes.
 - No test calls a paid model. Use fixed vectors and LangChain's fake chat models.
 - One adapter per port. No in-memory or fallback adapters, for tests either.
 - `tests/integration/support`: helpers. `conftest.py`: fixtures only, in the narrowest folder that needs them.
-- Name tests after behaviour, not functions.
-- No tests for configuration, schema definitions, libraries or code without decisions. Test a constraint through the service that relies on it.
