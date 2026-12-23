@@ -5,6 +5,7 @@ from flask import Flask, Response, request
 from serch.transport.http.problems import Problem
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+"""Methods that only read data, and so are accepted from any origin."""
 
 
 def restrict_to_origin(app: Flask, app_origin: str) -> None:
