@@ -1,7 +1,6 @@
 [project]
 name = "serch"
 version = "0.1.0"
-description = "Research a collection of papers with swappable agent workflows"
 requires-python = ">=3.14"
 dependencies = [
     "flask>=3.1.3",
@@ -20,22 +19,22 @@ line-length = 100
 
 [tool.ruff.lint]
 select = [
-    "E",    # style errors
-    "F",    # unused and undefined names
-    "I",    # import order
-    "B",    # likely bugs
-    "UP",   # outdated syntax
-    "S",    # security, including SQL built from strings
-    "ANN",  # missing type annotations
-    "SIM",  # needless complexity
-    "RUF",  # Ruff's own checks
+    "E",   # style errors
+    "F",   # unused and undefined names
+    "I",   # import order
+    "B",   # likely bugs
+    "UP",  # outdated syntax
+    "S",   # security, including SQL built from strings
+    "ANN", # missing type annotations
+    "SIM", # needless complexity
+    "RUF", # Ruff's own checks
 ]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = [
-    "S101",  # pytest uses assert
-    "S603",  # tests run dbmate with fixed arguments
-    "S607",  # dbmate is found on PATH
+    "S101", # pytest uses assert
+    "S603", # tests run dbmate with fixed arguments
+    "S607", # dbmate is found on PATH
 ]
 
 [tool.ty.terminal]
@@ -47,12 +46,7 @@ pythonpath = ["."]
 addopts = ["--import-mode=importlib", "--strict-markers", "--strict-config"]
 
 [dependency-groups]
-dev = [
-    "import-linter>=2.18",
-    "pytest>=9.2.0",
-    "ruff>=0.17.8",
-    "ty>=1.5.0",
-]
+dev = ["import-linter>=2.18", "pytest>=9.2.0", "ruff>=0.17.8", "ty>=1.5.0"]
 
 [tool.importlinter]
 root_package = "serch"
