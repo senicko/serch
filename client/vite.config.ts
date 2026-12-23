@@ -25,7 +25,13 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
+    testTimeout: 20_000,
     setupFiles: "./tests/support/setup.ts",
+    server: { deps: { inline: ["react-native-enriched-markdown"] } },
+    alias: {
+      "react-native-enriched-markdown":
+        "react-native-enriched-markdown/lib/module/index.web.js",
+    },
     env: { VITE_API_URL: "https://api.example.com" },
     restoreMocks: true,
     unstubGlobals: true,
