@@ -4,6 +4,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from urllib.parse import urlsplit
 
+import psycopg
 import pytest
 from flask.testing import FlaskClient
 from psycopg_pool import ConnectionPool
@@ -15,13 +16,17 @@ from serch.config import Settings
 ROOT = Path(__file__).parents[2]
 TEST_DATABASE_URL = os.environ.get(
     "TEST_DATABASE_URL",
-    "postgresql://serch:serch@127.0.0.1:5432/serch_test?sslmode=disable",
+    "postgresql://serch_app:serch@127.0.0.1:5432/serch_test?sslmode=disable",
+)
+TEST_MIGRATION_DATABASE_URL = os.environ.get(
+    "TEST_MIGRATION_DATABASE_URL",
+    "postgresql://serch_owner:serch@127.0.0.1:5432/serch_test?sslmode=disable",
 )
 
 
 def run_dbmate(*args: str) -> None:
     subprocess.run(
-        ["dbmate", "--url", TEST_DATABASE_URL, "--no-dump-schema", *args],
+        ["dbmate", "--url", TEST_MIGRATION_DATABASE_URL, "--no-dump-schema", *args],
         cwd=ROOT,
         check=True,
     )
@@ -29,9 +34,9 @@ def run_dbmate(*args: str) -> None:
 
 @pytest.fixture(scope="session")
 def migrated_database() -> str:
-    """Recreate the test database and apply every migration."""
+    """Recreate the test database as its owner and return the URL for the app's role."""
 
-    if not urlsplit(TEST_DATABASE_URL).path.endswith("_test"):
+    if not urlsplit(TEST_MIGRATION_DATABASE_URL).path.endswith("_test"):
         pytest.exit("Refusing to drop a database whose name does not end in _test")
 
     run_dbmate("drop")
@@ -61,7 +66,7 @@ def web(settings: Settings) -> Iterator[WebProcess]:
 
     sql = "TRUNCATE users, login_codes CASCADE"
 
-    with web.pool.connection() as conn:
+    with psycopg.connect(TEST_MIGRATION_DATABASE_URL) as conn:
         conn.execute(sql)
 
     web.pool.close()

@@ -286,7 +286,62 @@ ALTER TABLE ONLY public.sessions
 
 
 --
--- PostgreSQL database dump complete
+-- Name: TABLE chats; Type: ACL; Schema: public; Owner: -
 --
 
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.chats TO serch_app;
+
+
+--
+-- Name: TABLE documents; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.documents TO serch_app;
+
+
+--
+-- Name: TABLE login_codes; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.login_codes TO serch_app;
+
+
+--
+-- Name: TABLE messages; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.messages TO serch_app;
+
+
+--
+-- Name: TABLE projects; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.projects TO serch_app;
+
+
+--
+-- Name: TABLE sessions; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.sessions TO serch_app;
+
+
+--
+-- Name: TABLE users; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.users TO serch_app;
+
+
+--
+-- Name: DEFAULT PRIVILEGES FOR TABLES; Type: DEFAULT ACL; Schema: -; Owner: -
+--
+
+ALTER DEFAULT PRIVILEGES FOR ROLE serch_owner GRANT SELECT,INSERT,DELETE,UPDATE ON TABLES TO serch_app;
+
+
+--
+-- PostgreSQL database dump complete
+--
 

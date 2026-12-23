@@ -511,6 +511,7 @@ Problem details work only until the stream starts. After that the status is alre
 - Postgres rather than SQLite, because the web and worker processes both write.
 - Raw SQL through psycopg 3, not an ORM. We learn Postgres itself, see every query, and keep graph queries natural. In return, ty cannot catch a misspelled column, so every query gets a test against a real Postgres database.
 - Migrations are plain SQL files run by dbmate. `db/schema.sql` always shows the full current structure.
+- Two database roles, locally and in production. `serch_owner` runs migrations and owns the tables. The web and worker processes connect as `serch_app`, which can only read and write rows, so a bug in the app cannot drop a table. The roles must exist before the first migration, which is why `db/local-roles.sql` creates them locally; the grants are in a migration.
 - Values are always passed as query parameters, never pasted into the SQL text.
 - Store chat messages in our own table _and_ agent state in LangGraph checkpoints. This duplicates some text. In return, the UI does not depend on LangGraph's internal format, and checkpoints can be deleted.
 - `messages` holds what the user asked and the final answers with their citations. A new run reads its history from here, never from an earlier run's checkpoints.
@@ -996,7 +997,7 @@ From milestone 3, keep about 15 questions with known answers for one set of docu
 - Every process stops cleanly on `SIGTERM`: it finishes or hands over its work.
 - Every failure in the tables above has an integration test that causes it.
 
-**Before the first deployment:** HTTPS and cookies across subdomains, a limit per IP address, a production web server and mail server, tested backups of Postgres and the uploaded files, and alerts for old outbox messages and failed runs.
+**Before the first deployment:** the two database roles with their own passwords, HTTPS and cookies across subdomains, a limit per IP address, a production web server and mail server, tested backups of Postgres and the uploaded files, and alerts for old outbox messages and failed runs.
 
 ## 7. Still open
 
