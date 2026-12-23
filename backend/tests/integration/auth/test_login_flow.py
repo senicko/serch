@@ -38,14 +38,10 @@ def test_log_in_and_out(client: FlaskClient, email: str) -> None:
     assert response.json is not None
     assert response.json["user"]["email"] == email
 
+    copied_cookie = client.get_cookie("__Host-session")
+    assert copied_cookie is not None
     assert client.delete("/auth/session").status_code == 204
     assert client.get("/auth/session").status_code == 401
 
-
-def test_logging_out_disables_a_copied_cookie(client: FlaskClient, email: str) -> None:
-    log_in_by_email(client, email)
-    cookie = client.get_cookie("__Host-session")
-    assert cookie is not None
-    client.delete("/auth/session")
-    client.set_cookie("__Host-session", cookie.value)
+    client.set_cookie("__Host-session", copied_cookie.value)
     assert client.get("/auth/session").status_code == 401

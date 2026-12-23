@@ -8,11 +8,7 @@ import pytest
 from psycopg_pool import ConnectionPool
 
 from serch.application.auth.ports import AuthService
-from serch.application.auth.service import (
-    MAX_ATTEMPTS_PER_LOGIN_CODE,
-    MAX_LOGIN_CODES_PER_HOUR,
-    LoginCodeAuthService,
-)
+from serch.application.auth.service import LoginCodeAuthService
 from serch.domain.auth.errors import TooManyLoginCodesError
 from serch.infrastructure.persistence.postgres.auth import (
     PostgresAuthRepo,
@@ -60,6 +56,15 @@ def log_in_with_new_code(
     return session.token
 
 
+def age_login_codes(pool: ConnectionPool, age: timedelta) -> None:
+    """Move the stored times of all login codes into the past."""
+
+    sql = "UPDATE login_codes SET created_at = created_at - %s, expires_at = expires_at - %s"
+
+    with pool.connection() as conn:
+        conn.execute(sql, (age, age))
+
+
 def test_first_login_creates_a_user_and_later_logins_reuse_it(
     auth_service: AuthService, mailer: MemoryMailer
 ) -> None:
@@ -100,16 +105,17 @@ def test_parallel_logins_cannot_share_a_code(
     assert sum(result is not None for result in results) == 1
 
 
-def test_code_stops_working_after_too_many_wrong_guesses(
-    auth_service: AuthService, mailer: MemoryMailer
+@pytest.mark.parametrize(("wrong_guesses", "is_code_usable"), [(4, True), (5, False)])
+def test_code_stops_working_after_five_wrong_guesses(
+    auth_service: AuthService, mailer: MemoryMailer, wrong_guesses: int, is_code_usable: bool
 ) -> None:
     login_id = auth_service.request_login_code(EMAIL)
     code = mailer.get_last_login_code()
 
-    for _ in range(MAX_ATTEMPTS_PER_LOGIN_CODE):
+    for _ in range(wrong_guesses):
         assert auth_service.log_in(login_id, make_wrong_code(code)) is None
 
-    assert auth_service.log_in(login_id, code) is None
+    assert (auth_service.log_in(login_id, code) is not None) == is_code_usable
 
 
 def test_failed_login_leaves_the_code_usable(
@@ -129,17 +135,18 @@ def test_failed_login_leaves_the_code_usable(
     assert auth_service.log_in(login_id, mailer.get_last_login_code()) is not None
 
 
-def test_expired_code_is_rejected(
-    auth_service: AuthService, mailer: MemoryMailer, pool: ConnectionPool
+@pytest.mark.parametrize(("minutes", "is_code_usable"), [(9, True), (10, False)])
+def test_code_expires_after_ten_minutes(
+    auth_service: AuthService,
+    mailer: MemoryMailer,
+    pool: ConnectionPool,
+    minutes: int,
+    is_code_usable: bool,
 ) -> None:
     login_id = auth_service.request_login_code(EMAIL)
-
-    sql = "UPDATE login_codes SET expires_at = now()"
-
-    with pool.connection() as conn:
-        conn.execute(sql)
-
-    assert auth_service.log_in(login_id, mailer.get_last_login_code()) is None
+    age_login_codes(pool, timedelta(minutes=minutes))
+    session = auth_service.log_in(login_id, mailer.get_last_login_code())
+    assert (session is not None) == is_code_usable
 
 
 def test_code_needs_its_own_login_id(auth_service: AuthService, mailer: MemoryMailer) -> None:
@@ -155,9 +162,9 @@ def test_parallel_requests_cannot_pass_the_hourly_limit(auth_service: AuthServic
             return None
 
     with ThreadPoolExecutor(8) as threads:
-        results = list(threads.map(request, range(MAX_LOGIN_CODES_PER_HOUR + 3)))
+        results = list(threads.map(request, range(8)))
 
-    assert sum(result is not None for result in results) == MAX_LOGIN_CODES_PER_HOUR
+    assert sum(result is not None for result in results) == 5
     auth_service.request_login_code("someone.else@example.com")
 
 
@@ -171,17 +178,22 @@ def test_logging_out_ends_only_that_session(
     assert auth_service.find_user(phone) is not None
 
 
-def test_expired_session_is_rejected(
-    auth_service: AuthService, mailer: MemoryMailer, pool: ConnectionPool
+@pytest.mark.parametrize(("days", "is_logged_in"), [(29, True), (30, False)])
+def test_session_expires_after_thirty_days(
+    auth_service: AuthService,
+    mailer: MemoryMailer,
+    pool: ConnectionPool,
+    days: int,
+    is_logged_in: bool,
 ) -> None:
     token = log_in_with_new_code(auth_service, mailer)
 
-    sql = "UPDATE sessions SET expires_at = now() - %s"
+    sql = "UPDATE sessions SET expires_at = expires_at - %s"
 
     with pool.connection() as conn:
-        conn.execute(sql, (timedelta(seconds=1),))
+        conn.execute(sql, (timedelta(days=days),))
 
-    assert auth_service.find_user(token) is None
+    assert (auth_service.find_user(token) is not None) == is_logged_in
 
 
 def test_codes_and_tokens_are_not_stored_in_plain_text(

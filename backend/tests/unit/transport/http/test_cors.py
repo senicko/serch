@@ -18,10 +18,13 @@ def test_app_may_read_responses_and_send_cookies(client: FlaskClient, app_origin
     assert "Origin" in response.headers["Vary"]
 
 
-def test_preflight_allows_json_from_the_app(client: FlaskClient, app_origin: str) -> None:
+def test_preflight_allows_changes_with_json_from_the_app(
+    client: FlaskClient, app_origin: str
+) -> None:
     response = client.options("/auth/session", headers={"Origin": app_origin})
     assert response.status_code == 200
-    assert "DELETE" in response.headers["Access-Control-Allow-Methods"]
+    allowed_methods = set(response.headers["Access-Control-Allow-Methods"].split(", "))
+    assert {"POST", "PATCH", "DELETE"} <= allowed_methods
     assert response.headers["Access-Control-Allow-Headers"] == "Content-Type"
 
 
