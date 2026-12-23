@@ -1,36 +1,34 @@
+import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 
-import { Markdown } from "@/components/markdown";
+import { TextFieldForm } from "@/components/text-field-form";
+import { MAX_PROJECT_NAME_LENGTH } from "@/features/projects/api";
+import { projectsQueryOptions } from "@/features/projects/queries";
+
+import { Page } from "./-components/page";
+import { ProjectList } from "./-components/project-list";
+import { useCreateProjectMutation } from "./-hooks/use-create-project-mutation";
 
 export const Route = createFileRoute("/_app/")({
-  component: HomePage,
+  loader: ({ context: { queryClient } }) =>
+    queryClient.query(projectsQueryOptions()),
+  component: ProjectsPage,
 });
 
-const WELCOME = `
-# Welcome to serch
+function ProjectsPage() {
+  const { data: projects } = useSuspenseQuery(projectsQueryOptions());
+  const createProjectMutation = useCreateProjectMutation();
 
-You are logged in. **Projects and chats** will appear here once they are built.
-
-Answers will be rendered from Markdown, like this page:
-
-- lists, tables and [links](https://commonmark.org)
-- inline math such as $s = q \\cdot d$
-
-| Step | What happens |
-| --- | --- |
-| Upload | Papers are split into chunks |
-| Ask | Agents search them and cite sources |
-
-\`\`\`python
-def score(query: list[float], chunk: list[float]) -> float:
-    return sum(q * c for q, c in zip(query, chunk, strict=True))
-\`\`\`
-`;
-
-function HomePage() {
   return (
-    <main className="mx-auto w-full max-w-2xl px-6 py-8">
-      <Markdown markdown={WELCOME} />
-    </main>
+    <Page title="Projects">
+      <TextFieldForm
+        name="project-name"
+        label="New project"
+        submitLabel="Create project"
+        maxLength={MAX_PROJECT_NAME_LENGTH}
+        mutation={createProjectMutation}
+      />
+      <ProjectList projects={projects} />
+    </Page>
   );
 }

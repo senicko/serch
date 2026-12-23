@@ -35,6 +35,20 @@ export class ApiError extends Error {
   }
 }
 
+const NOT_FOUND = 404;
+
+/** Whether the API answered that the requested thing does not exist. */
+export function isNotFoundError(error: unknown): boolean {
+  return error instanceof ApiError && error.status === NOT_FOUND;
+}
+
+/** What to tell the user about the only value of a form: why it is invalid, or what went wrong. */
+export function getSingleFieldErrorMessage(error: Error): string {
+  const fieldError = error instanceof ApiError ? error.errors.at(0) : undefined;
+
+  return fieldError?.detail ?? error.message;
+}
+
 export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 export interface Api {

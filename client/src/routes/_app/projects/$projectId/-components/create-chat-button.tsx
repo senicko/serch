@@ -1,0 +1,23 @@
+import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field";
+import { Spinner } from "@/components/ui/spinner";
+
+import { useCreateChatMutation } from "../-hooks/use-create-chat-mutation";
+
+interface CreateChatButtonProps {
+  projectId: string;
+}
+
+export function CreateChatButton({ projectId }: CreateChatButtonProps) {
+  const { mutate, error, isPending } = useCreateChatMutation(projectId);
+
+  return (
+    <div className="flex items-center gap-2">
+      {error && <FieldError>{error.message}</FieldError>}
+      <Button disabled={isPending} onClick={() => mutate()}>
+        {isPending && <Spinner />}
+        New chat
+      </Button>
+    </div>
+  );
+}
