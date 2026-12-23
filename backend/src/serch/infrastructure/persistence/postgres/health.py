@@ -9,5 +9,7 @@ def check_database(pool: ConnectionPool) -> None:
         PoolTimeout: No connection is available within two seconds.
     """
 
+    sql = "SELECT 1"
+
     with pool.connection(timeout=2) as connection:
-        connection.execute("SELECT 1")
+        connection.execute(sql)

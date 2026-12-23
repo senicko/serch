@@ -1,5 +1,5 @@
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, LiteralString
 from uuid import uuid4
 
 import pytest
@@ -61,13 +61,15 @@ def create_chat(client: FlaskClient, project_id: str, **body: str) -> dict[str, 
 def read_all_rows(pool: ConnectionPool) -> list[list[tuple[Any, ...]]]:
     """Return the content of every table that holds project data."""
 
+    statements: list[LiteralString] = [
+        "SELECT * FROM projects ORDER BY id",
+        "SELECT * FROM documents ORDER BY id",
+        "SELECT * FROM chats ORDER BY id",
+        "SELECT * FROM messages ORDER BY id",
+    ]
+
     with pool.connection() as conn, conn.cursor(row_factory=tuple_row) as cursor:
-        return [
-            cursor.execute("SELECT * FROM projects ORDER BY id").fetchall(),
-            cursor.execute("SELECT * FROM documents ORDER BY id").fetchall(),
-            cursor.execute("SELECT * FROM chats ORDER BY id").fetchall(),
-            cursor.execute("SELECT * FROM messages ORDER BY id").fetchall(),
-        ]
+        return [cursor.execute(sql).fetchall() for sql in statements]
 
 
 def test_project_can_be_created_renamed_and_deleted(ada: FlaskClient) -> None:
@@ -126,13 +128,14 @@ def test_projects_and_chats_are_listed_newest_first(ada: FlaskClient, pool: Conn
     projects = [create_project(ada, name) for name in ("A", "B", "C")]
     chats = [create_chat(ada, projects[0]["id"], title=title) for title in ("A", "B", "C")]
 
+    project_sql = "UPDATE projects SET created_at = %s WHERE id = %s"
+    chat_sql = "UPDATE chats SET created_at = %s WHERE id = %s"
+
     with pool.connection() as conn:
         for age, project, chat in zip((1, 0, 0), projects, chats, strict=True):
             created_at = NOW - timedelta(days=age)
-            conn.execute(
-                "UPDATE projects SET created_at = %s WHERE id = %s", (created_at, project["id"])
-            )
-            conn.execute("UPDATE chats SET created_at = %s WHERE id = %s", (created_at, chat["id"]))
+            conn.execute(project_sql, (created_at, project["id"]))
+            conn.execute(chat_sql, (created_at, chat["id"]))
 
     listed_projects = get_json(ada, "/projects")["projects"]
     listed_chats = get_json(ada, f"/projects/{projects[0]['id']}/chats")["chats"]

@@ -59,8 +59,10 @@ def web(settings: Settings) -> Iterator[WebProcess]:
     web = build_web(settings)
     yield web
 
+    sql = "TRUNCATE users, login_codes CASCADE"
+
     with web.pool.connection() as conn:
-        conn.execute("TRUNCATE users, login_codes CASCADE")
+        conn.execute(sql)
 
     web.pool.close()
 

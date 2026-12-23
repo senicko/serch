@@ -15,51 +15,47 @@ class PostgresProjectRepo:
         self._connection = connection
 
     def add_project(self, user_id: UUID, name: str) -> Project:
+        sql = """
+        INSERT INTO projects (user_id, name) VALUES (%s, %s)
+        RETURNING id, name, created_at
+        """
+
         with self._connection.cursor(row_factory=class_row(Project)) as cursor:
-            cursor.execute(
-                """
-                INSERT INTO projects (user_id, name) VALUES (%s, %s)
-                RETURNING id, name, created_at
-                """,
-                (user_id, name),
-            )
+            cursor.execute(sql, (user_id, name))
 
             return require_row(cursor.fetchone())
 
     def list_projects(self, user_id: UUID) -> list[Project]:
+        sql = """
+        SELECT id, name, created_at FROM projects
+        WHERE user_id = %s
+        ORDER BY created_at DESC, id DESC
+        """
+
         with self._connection.cursor(row_factory=class_row(Project)) as cursor:
-            return cursor.execute(
-                """
-                SELECT id, name, created_at FROM projects
-                WHERE user_id = %s
-                ORDER BY created_at DESC, id DESC
-                """,
-                (user_id,),
-            ).fetchall()
+            return cursor.execute(sql, (user_id,)).fetchall()
 
     def find_project(self, user_id: UUID, project_id: UUID) -> Project | None:
+        sql = "SELECT id, name, created_at FROM projects WHERE id = %s AND user_id = %s"
+
         with self._connection.cursor(row_factory=class_row(Project)) as cursor:
-            return cursor.execute(
-                "SELECT id, name, created_at FROM projects WHERE id = %s AND user_id = %s",
-                (project_id, user_id),
-            ).fetchone()
+            return cursor.execute(sql, (project_id, user_id)).fetchone()
 
     def rename_project(self, user_id: UUID, project_id: UUID, name: str) -> Project | None:
+        sql = """
+        UPDATE projects SET name = %s
+        WHERE id = %s AND user_id = %s
+        RETURNING id, name, created_at
+        """
+
         with self._connection.cursor(row_factory=class_row(Project)) as cursor:
-            return cursor.execute(
-                """
-                UPDATE projects SET name = %s
-                WHERE id = %s AND user_id = %s
-                RETURNING id, name, created_at
-                """,
-                (name, project_id, user_id),
-            ).fetchone()
+            return cursor.execute(sql, (name, project_id, user_id)).fetchone()
 
     def delete_project(self, user_id: UUID, project_id: UUID) -> bool:
+        sql = "DELETE FROM projects WHERE id = %s AND user_id = %s"
+
         try:
-            cursor = self._connection.execute(
-                "DELETE FROM projects WHERE id = %s AND user_id = %s", (project_id, user_id)
-            )
+            cursor = self._connection.execute(sql, (project_id, user_id))
         except ForeignKeyViolation as error:
             if error.diag.constraint_name != "documents_project_id_fkey":
                 raise
@@ -69,22 +65,21 @@ class PostgresProjectRepo:
         return cursor.rowcount == 1
 
     def list_documents(self, user_id: UUID, project_id: UUID) -> list[Document]:
+        sql = """
+        SELECT
+            documents.id,
+            documents.project_id,
+            documents.file_name,
+            documents.size_bytes,
+            documents.status,
+            documents.created_at
+        FROM documents JOIN projects ON projects.id = documents.project_id
+        WHERE documents.project_id = %s AND projects.user_id = %s
+        ORDER BY documents.created_at DESC, documents.id DESC
+        """
+
         with self._connection.cursor(row_factory=class_row(Document)) as cursor:
-            return cursor.execute(
-                """
-                SELECT
-                    documents.id,
-                    documents.project_id,
-                    documents.file_name,
-                    documents.size_bytes,
-                    documents.status,
-                    documents.created_at
-                FROM documents JOIN projects ON projects.id = documents.project_id
-                WHERE documents.project_id = %s AND projects.user_id = %s
-                ORDER BY documents.created_at DESC, documents.id DESC
-                """,
-                (project_id, user_id),
-            ).fetchall()
+            return cursor.execute(sql, (project_id, user_id)).fetchall()
 
 
 class PostgresChatRepo:
@@ -94,83 +89,76 @@ class PostgresChatRepo:
     def add_chat(self, user_id: UUID, project_id: UUID, title: str | None) -> Chat | None:
         with self._connection.cursor(row_factory=class_row(Chat)) as cursor:
             if title is None:
-                return cursor.execute(
-                    """
-                    INSERT INTO chats (project_id)
-                    SELECT id FROM projects WHERE id = %s AND user_id = %s FOR KEY SHARE
-                    RETURNING id, project_id, title, created_at
-                    """,
-                    (project_id, user_id),
-                ).fetchone()
-
-            return cursor.execute(
-                """
-                INSERT INTO chats (project_id, title)
-                SELECT id, %s FROM projects WHERE id = %s AND user_id = %s FOR KEY SHARE
+                sql = """
+                INSERT INTO chats (project_id)
+                SELECT id FROM projects WHERE id = %s AND user_id = %s FOR KEY SHARE
                 RETURNING id, project_id, title, created_at
-                """,
-                (title, project_id, user_id),
-            ).fetchone()
+                """
+
+                return cursor.execute(sql, (project_id, user_id)).fetchone()
+
+            sql = """
+            INSERT INTO chats (project_id, title)
+            SELECT id, %s FROM projects WHERE id = %s AND user_id = %s FOR KEY SHARE
+            RETURNING id, project_id, title, created_at
+            """
+
+            return cursor.execute(sql, (title, project_id, user_id)).fetchone()
 
     def list_chats(self, user_id: UUID, project_id: UUID) -> list[Chat]:
+        sql = """
+        SELECT chats.id, chats.project_id, chats.title, chats.created_at
+        FROM chats JOIN projects ON projects.id = chats.project_id
+        WHERE chats.project_id = %s AND projects.user_id = %s
+        ORDER BY chats.created_at DESC, chats.id DESC
+        """
+
         with self._connection.cursor(row_factory=class_row(Chat)) as cursor:
-            return cursor.execute(
-                """
-                SELECT chats.id, chats.project_id, chats.title, chats.created_at
-                FROM chats JOIN projects ON projects.id = chats.project_id
-                WHERE chats.project_id = %s AND projects.user_id = %s
-                ORDER BY chats.created_at DESC, chats.id DESC
-                """,
-                (project_id, user_id),
-            ).fetchall()
+            return cursor.execute(sql, (project_id, user_id)).fetchall()
 
     def find_chat(self, user_id: UUID, chat_id: UUID) -> Chat | None:
+        sql = """
+        SELECT chats.id, chats.project_id, chats.title, chats.created_at
+        FROM chats JOIN projects ON projects.id = chats.project_id
+        WHERE chats.id = %s AND projects.user_id = %s
+        """
+
         with self._connection.cursor(row_factory=class_row(Chat)) as cursor:
-            return cursor.execute(
-                """
-                SELECT chats.id, chats.project_id, chats.title, chats.created_at
-                FROM chats JOIN projects ON projects.id = chats.project_id
-                WHERE chats.id = %s AND projects.user_id = %s
-                """,
-                (chat_id, user_id),
-            ).fetchone()
+            return cursor.execute(sql, (chat_id, user_id)).fetchone()
 
     def rename_chat(self, user_id: UUID, chat_id: UUID, title: str) -> Chat | None:
+        sql = """
+        UPDATE chats SET title = %s
+        FROM projects
+        WHERE projects.id = chats.project_id AND chats.id = %s AND projects.user_id = %s
+        RETURNING chats.id, chats.project_id, chats.title, chats.created_at
+        """
+
         with self._connection.cursor(row_factory=class_row(Chat)) as cursor:
-            return cursor.execute(
-                """
-                UPDATE chats SET title = %s
-                FROM projects
-                WHERE projects.id = chats.project_id AND chats.id = %s AND projects.user_id = %s
-                RETURNING chats.id, chats.project_id, chats.title, chats.created_at
-                """,
-                (title, chat_id, user_id),
-            ).fetchone()
+            return cursor.execute(sql, (title, chat_id, user_id)).fetchone()
 
     def delete_chat(self, user_id: UUID, chat_id: UUID) -> bool:
-        cursor = self._connection.execute(
-            """
-            DELETE FROM chats USING projects
-            WHERE projects.id = chats.project_id AND chats.id = %s AND projects.user_id = %s
-            """,
-            (chat_id, user_id),
-        )
+        sql = """
+        DELETE FROM chats USING projects
+        WHERE projects.id = chats.project_id AND chats.id = %s AND projects.user_id = %s
+        """
+
+        cursor = self._connection.execute(sql, (chat_id, user_id))
 
         return cursor.rowcount == 1
 
     def list_messages(self, user_id: UUID, chat_id: UUID) -> list[Message]:
+        sql = """
+        SELECT messages.id, messages.role, messages.content, messages.citations
+        FROM messages
+        JOIN chats ON chats.id = messages.chat_id
+        JOIN projects ON projects.id = chats.project_id
+        WHERE messages.chat_id = %s AND projects.user_id = %s
+        ORDER BY messages.created_at, messages.id
+        """
+
         with self._connection.cursor(row_factory=class_row(Message)) as cursor:
-            return cursor.execute(
-                """
-                SELECT messages.id, messages.role, messages.content, messages.citations
-                FROM messages
-                JOIN chats ON chats.id = messages.chat_id
-                JOIN projects ON projects.id = chats.project_id
-                WHERE messages.chat_id = %s AND projects.user_id = %s
-                ORDER BY messages.created_at, messages.id
-                """,
-                (chat_id, user_id),
-            ).fetchall()
+            return cursor.execute(sql, (chat_id, user_id)).fetchall()
 
 
 class PostgresProjectUnitOfWork(UnitOfWork):

@@ -5,12 +5,15 @@ from serch.infrastructure.persistence.postgres.unit_of_work import UnitOfWork
 
 
 def add_user(uow: UnitOfWork) -> None:
-    uow.connection.execute("INSERT INTO users (email) VALUES ('ada@example.com')")
+    sql = "INSERT INTO users (email) VALUES ('ada@example.com')"
+    uow.connection.execute(sql)
 
 
 def count_users(pool: ConnectionPool) -> int:
+    sql = "SELECT id FROM users"
+
     with pool.connection() as conn:
-        return len(conn.execute("SELECT id FROM users").fetchall())
+        return len(conn.execute(sql).fetchall())
 
 
 def test_committed_work_is_saved(pool: ConnectionPool) -> None:

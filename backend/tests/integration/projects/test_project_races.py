@@ -16,12 +16,11 @@ def wait_until_blocked_by(pool: ConnectionPool, backend_pid: int) -> None:
 
     deadline = time.monotonic() + 5
 
+    sql = "SELECT 1 FROM pg_stat_activity WHERE %s = ANY (pg_blocking_pids(pid))"
+
     while time.monotonic() < deadline:
         with pool.connection() as conn:
-            row = conn.execute(
-                "SELECT 1 FROM pg_stat_activity WHERE %s = ANY (pg_blocking_pids(pid))",
-                (backend_pid,),
-            ).fetchone()
+            row = conn.execute(sql, (backend_pid,)).fetchone()
 
         if row is not None:
             return

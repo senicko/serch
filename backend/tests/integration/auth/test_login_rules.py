@@ -77,8 +77,10 @@ def test_requesting_a_code_does_not_create_a_user(
 ) -> None:
     auth_service.request_login_code(EMAIL)
 
+    sql = "SELECT count(*) FROM users"
+
     with pool.connection() as conn:
-        assert conn.execute("SELECT count(*) FROM users").fetchone() == (0,)
+        assert conn.execute(sql).fetchone() == (0,)
 
 
 def test_code_works_only_once(auth_service: AuthService, mailer: MemoryMailer) -> None:
@@ -134,8 +136,10 @@ def test_expired_code_is_rejected(
 ) -> None:
     login_id = auth_service.request_login_code(EMAIL)
 
+    sql = "UPDATE login_codes SET expires_at = now()"
+
     with pool.connection() as conn:
-        conn.execute("UPDATE login_codes SET expires_at = now()")
+        conn.execute(sql)
 
     assert auth_service.log_in(login_id, mailer.get_last_login_code()) is None
 
@@ -174,8 +178,10 @@ def test_expired_session_is_rejected(
 ) -> None:
     token = log_in_with_new_code(auth_service, mailer)
 
+    sql = "UPDATE sessions SET expires_at = now() - %s"
+
     with pool.connection() as conn:
-        conn.execute("UPDATE sessions SET expires_at = now() - %s", (timedelta(seconds=1),))
+        conn.execute(sql, (timedelta(seconds=1),))
 
     assert auth_service.find_user(token) is None
 
@@ -185,9 +191,12 @@ def test_codes_and_tokens_are_not_stored_in_plain_text(
 ) -> None:
     token = log_in_with_new_code(auth_service, mailer)
 
+    login_code_sql = "SELECT code_hash FROM login_codes"
+    session_sql = "SELECT token_hash FROM sessions"
+
     with pool.connection() as conn:
-        code_row = conn.execute("SELECT code_hash FROM login_codes").fetchone()
-        token_row = conn.execute("SELECT token_hash FROM sessions").fetchone()
+        code_row = conn.execute(login_code_sql).fetchone()
+        token_row = conn.execute(session_sql).fetchone()
 
     assert code_row is not None
     assert token_row is not None
