@@ -1,6 +1,8 @@
+from collections.abc import Awaitable, Callable
 from http import HTTPStatus
 
-from flask import Flask, Response, request
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 
 from serch.transport.http.problems import Problem
 
@@ -8,13 +10,10 @@ SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 """Methods that only read data, and so are accepted from any origin."""
 
 
-def restrict_to_origin(app: Flask, app_origin: str) -> None:
-    """
-    Restrict browser access to a single origin.
-    """
+def create_origin_check(app_origin: str) -> Callable[[Request], Awaitable[None]]:
+    """Create the dependency that refuses changes requested by another website."""
 
-    @app.before_request
-    def block_other_origins() -> None:
+    async def block_other_origins(request: Request) -> None:
         origin = request.headers.get("Origin", app_origin)
 
         if request.method not in SAFE_METHODS and origin != app_origin:
@@ -25,17 +24,16 @@ def restrict_to_origin(app: Flask, app_origin: str) -> None:
                 "Changes are accepted only from allowed origins.",
             )
 
-    @app.after_request
-    def add_cors_headers(response: Response) -> Response:
-        response.vary.add("Origin")
+    return block_other_origins
 
-        if request.headers.get("Origin") == app_origin:
-            response.headers["Access-Control-Allow-Origin"] = app_origin
-            response.headers["Access-Control-Allow-Credentials"] = "true"
 
-            if request.method == "OPTIONS":
-                response.headers["Access-Control-Allow-Methods"] = "GET, POST, PATCH, DELETE"
-                response.headers["Access-Control-Allow-Headers"] = "Content-Type"
-                response.headers["Access-Control-Max-Age"] = "600"
+def allow_origin_to_read(app: FastAPI, app_origin: str) -> None:
+    """Let a single origin read responses and send the session cookie."""
 
-        return response
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[app_origin],
+        allow_methods=["GET", "POST", "PATCH", "DELETE"],
+        allow_headers=["Content-Type"],
+        allow_credentials=True,
+    )

@@ -1,10 +1,12 @@
-import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from http import HTTPStatus
 from typing import NotRequired, TypedDict
 
-from flask import Flask, Response
-from werkzeug.exceptions import HTTPException
+from fastapi import FastAPI, Request, Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException
+from starlette.middleware.errors import ServerErrorMiddleware
 
 CONTENT_TYPE = "application/problem+json"
 
@@ -60,34 +62,71 @@ class Problem(Exception):
             self.details["errors"] = errors
 
 
-def register_problem_handlers(app: Flask) -> None:
-    """Return every error, including unexpected ones, as problem details."""
+def format_json_pointer(location: Sequence[int | str]) -> str:
+    """Return the RFC 6901 JSON Pointer of a field as a URI fragment."""
+    parts = (str(part).replace("~", "~0").replace("/", "~1") for part in location)
+    return "#" + "".join(f"/{part}" for part in parts)
 
-    @app.errorhandler(Problem)
-    def handle_problem(problem: Problem) -> Response:
-        return Response(
-            json.dumps(problem.details),
-            status=problem.details["status"],
-            content_type=CONTENT_TYPE,
+
+def create_problem_response(
+    details: ProblemDetails, headers: Mapping[str, str] | None = None
+) -> Response:
+    return JSONResponse(details, details["status"], headers, media_type=CONTENT_TYPE)
+
+
+def create_http_problem_response(
+    status: HTTPStatus, detail: str | None = None, headers: Mapping[str, str] | None = None
+) -> Response:
+    """Return an error that has no problem type of its own, only its HTTP status."""
+
+    details = ProblemDetails(type="about:blank", title=status.phrase, status=status)
+    if detail:
+        details["detail"] = detail
+
+    return create_problem_response(details, headers)
+
+
+def register_problem_handlers(app: FastAPI) -> None:
+    """
+    Return every error, including unexpected ones, as problem details.
+
+    Middleware added later also applies to these responses. So add CORS afterwards, or browsers
+    cannot read unexpected errors.
+    """
+
+    @app.exception_handler(Problem)
+    async def handle_problem(_: Request, problem: Problem) -> Response:
+        return create_problem_response(problem.details)
+
+    @app.exception_handler(RequestValidationError)
+    async def handle_invalid_request(_: Request, error: RequestValidationError) -> Response:
+        errors = error.errors()
+
+        if any(item["type"] == "json_invalid" for item in errors):
+            return create_http_problem_response(
+                HTTPStatus.BAD_REQUEST, "The request body is not valid JSON."
+            )
+
+        problem = Problem(
+            HTTPStatus.UNPROCESSABLE_ENTITY,
+            "invalid-request",
+            "The request body is not valid",
+            "Correct the listed fields and try again.",
+            [
+                FieldError(detail=item["msg"], pointer=format_json_pointer(item["loc"][1:]))
+                for item in errors
+            ],
         )
 
-    @app.errorhandler(HTTPException)
-    def handle_http_exception(error: HTTPException) -> Response:
-        status = HTTPStatus(error.code or HTTPStatus.INTERNAL_SERVER_ERROR)
-        details = ProblemDetails(
-            type="about:blank",
-            title=status.phrase,
-            status=status,
-        )
+        return create_problem_response(problem.details)
 
-        if error.description:
-            details["detail"] = error.description
+    @app.exception_handler(HTTPException)
+    async def handle_http_exception(_: Request, error: HTTPException) -> Response:
+        status = HTTPStatus(error.status_code)
+        detail = error.detail if error.detail != status.phrase else None
+        return create_http_problem_response(status, detail, error.headers)
 
-        headers = [(k, v) for k, v in error.get_headers() if k.lower() != "content-type"]
+    async def handle_unexpected_error(_: Request, __: Exception) -> Response:
+        return create_http_problem_response(HTTPStatus.INTERNAL_SERVER_ERROR)
 
-        return Response(
-            json.dumps(details),
-            status=status,
-            headers=headers,
-            content_type=CONTENT_TYPE,
-        )
+    app.add_middleware(ServerErrorMiddleware, handler=handle_unexpected_error)

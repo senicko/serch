@@ -1,8 +1,7 @@
-from werkzeug.test import TestResponse
+from httpx2 import Response
 
 
-def assert_problem(response: TestResponse, status: int, problem_type: str) -> None:
-    assert response.content_type == "application/problem+json"
-    assert response.json is not None
-    assert response.status_code == response.json["status"] == status
-    assert response.json["type"] == problem_type
+def assert_problem(response: Response, status: int, problem_type: str) -> None:
+    assert response.headers["Content-Type"] == "application/problem+json"
+    assert response.status_code == response.json()["status"] == status
+    assert response.json()["type"] == problem_type

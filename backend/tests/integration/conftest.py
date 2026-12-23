@@ -1,16 +1,18 @@
 import os
 import subprocess
-from collections.abc import Iterator
+from collections.abc import AsyncIterator
 from pathlib import Path
 from urllib.parse import urlsplit
 
 import pytest
-from flask.testing import FlaskClient
-from psycopg_pool import ConnectionPool
+from httpx2 import AsyncClient
+from psycopg_pool import AsyncConnectionPool
 from pydantic import SecretStr
 
-from serch.bootstrap import WebProcess, build_web
+from serch.bootstrap import WebProcess
 from serch.config import Settings
+from tests.integration.support.web import run_web
+from tests.support.clients import create_client
 
 ROOT = Path(__file__).parents[2]
 TEST_DATABASE_URL = os.environ.get(
@@ -53,25 +55,23 @@ def settings(migrated_database: str) -> Settings:
 
 
 @pytest.fixture
-def web(settings: Settings) -> Iterator[WebProcess]:
+async def web(settings: Settings) -> AsyncIterator[WebProcess]:
     """Web process backed by the test database. All users and codes are deleted after the test."""
-
-    web = build_web(settings)
-    yield web
 
     sql = "TRUNCATE users, login_codes CASCADE"
 
-    with web.pool.connection() as conn:
-        conn.execute(sql)
+    async with run_web(settings) as web:
+        yield web
 
-    web.pool.close()
+        async with web.pool.connection() as conn:
+            await conn.execute(sql)
 
 
 @pytest.fixture
-def pool(web: WebProcess) -> ConnectionPool:
+def pool(web: WebProcess) -> AsyncConnectionPool:
     return web.pool
 
 
 @pytest.fixture
-def client(web: WebProcess) -> FlaskClient:
-    return web.app.test_client()
+def client(web: WebProcess) -> AsyncClient:
+    return create_client(web.app)

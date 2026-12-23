@@ -16,9 +16,6 @@ dist/
 .coverage.*
 htmlcov/
 
-# Flask
-instance/
-
 # Node
 node_modules/
 .tanstack/

@@ -25,6 +25,11 @@ General rules are under Naming in the root `AGENTS.md`.
 - Document a method on its Protocol, not on the implementation.
 - `uv run lint-imports` must pass.
 
+# Async
+
+- Everything that waits is `async def`, from the route to the driver. A blocking call would stall every other request, so use an async library, or `asyncio.to_thread` if there is none.
+- Open pools and other connections in the app's lifespan, never when a module is imported or an object is built.
+
 # API errors
 
 - RFC 9457 problem details. Controllers raise `Problem`, never `abort`.
@@ -55,4 +60,5 @@ What to test and how is in `docs/tests.md` at the repository root. Read it first
 - `tests/integration`: real services and libraries; may be slow. Required for SQL, locks and constraints. Not run on pull requests, so run `uv run pytest` before committing backend changes.
 - No test calls a paid model. Use fixed vectors and LangChain's fake chat models.
 - One adapter per port. No in-memory or fallback adapters, for tests either.
-- `tests/integration/support`: helpers. `conftest.py`: fixtures only, in the narrowest folder that needs them.
+- Tests are `async def` where the code is. A warning fails the test, because a forgotten `await` is only a warning.
+- `tests/support`, `tests/unit/support` and `tests/integration/support`: helpers. `conftest.py`: fixtures only, in the narrowest folder that needs them.

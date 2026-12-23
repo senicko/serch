@@ -3,75 +3,78 @@ from unittest.mock import Mock
 from uuid import uuid4
 
 import pytest
-from flask.testing import FlaskClient
+from httpx2 import AsyncClient
 
 from serch.domain.auth.errors import TooManyLoginCodesError
 from serch.domain.auth.models import NewSession, User
 from serch.transport.http.app import create_app
+from tests.support.clients import create_client
 from tests.unit.support.problems import assert_problem
 
 USER = User(uuid4(), "ada@example.com")
 LOGIN = {"login_id": str(uuid4()), "code": "123456"}
 
 
-def test_too_many_codes_is_reported(client: FlaskClient, auth_service: Mock) -> None:
+async def test_too_many_codes_is_reported(client: AsyncClient, auth_service: Mock) -> None:
     auth_service.request_login_code.side_effect = TooManyLoginCodesError
-    response = client.post("/auth/codes", json={"email": USER.email})
+    response = await client.post("/auth/codes", json={"email": USER.email})
     assert_problem(response, 429, "/problems/too-many-codes")
 
 
-def test_invalid_email_is_rejected(client: FlaskClient, auth_service: Mock) -> None:
-    response = client.post("/auth/codes", json={"email": "not-an-address"})
+async def test_invalid_email_is_rejected(client: AsyncClient, auth_service: Mock) -> None:
+    response = await client.post("/auth/codes", json={"email": "not-an-address"})
     assert response.status_code == 422
     auth_service.request_login_code.assert_not_called()
 
 
 @pytest.mark.parametrize("code", ["12345", "1234567", "abcdef"])
-def test_malformed_code_is_not_counted_as_an_attempt(
-    client: FlaskClient, auth_service: Mock, code: str
+async def test_malformed_code_is_not_counted_as_an_attempt(
+    client: AsyncClient, auth_service: Mock, code: str
 ) -> None:
-    assert client.post("/auth/session", json=LOGIN | {"code": code}).status_code == 422
+    assert (await client.post("/auth/session", json=LOGIN | {"code": code})).status_code == 422
     auth_service.log_in.assert_not_called()
 
 
-def test_wrong_code_is_unauthorized(client: FlaskClient, auth_service: Mock) -> None:
+async def test_wrong_code_is_unauthorized(client: AsyncClient, auth_service: Mock) -> None:
     auth_service.log_in.return_value = None
-    response = client.post("/auth/session", json=LOGIN)
+    response = await client.post("/auth/session", json=LOGIN)
     assert_problem(response, 401, "/problems/invalid-code")
     assert "Set-Cookie" not in response.headers
 
 
-def test_login_sets_a_protected_cookie(client: FlaskClient, auth_service: Mock) -> None:
+async def test_login_sets_a_protected_cookie(client: AsyncClient, auth_service: Mock) -> None:
     auth_service.log_in.return_value = NewSession("token", USER, timedelta(hours=1))
-    response = client.post("/auth/session", json=LOGIN)
+    response = await client.post("/auth/session", json=LOGIN)
     assert response.status_code == 201
     cookie = set(response.headers["Set-Cookie"].split("; "))
     assert {"__Host-session=token", "Max-Age=3600", "Path=/"} <= cookie
-    assert {"HttpOnly", "Secure", "SameSite=Lax"} <= cookie
+    assert {"HttpOnly", "Secure", "SameSite=lax"} <= cookie
     assert not any(part.startswith("Domain") for part in cookie)
 
 
-def test_cookie_works_without_https_on_localhost(
+async def test_cookie_works_without_https_on_localhost(
     auth_service: Mock, project_service: Mock, check_health: Mock
 ) -> None:
-    client = create_app(
-        auth_service, project_service, "http://localhost:5173", check_health
-    ).test_client()
+    client = create_client(
+        create_app(auth_service, project_service, "http://localhost:5173", check_health)
+    )
     auth_service.log_in.return_value = NewSession("token", USER, timedelta(hours=1))
-    cookie = client.post("/auth/session", json=LOGIN).headers["Set-Cookie"].split("; ")
+    cookie = (await client.post("/auth/session", json=LOGIN)).headers["Set-Cookie"].split("; ")
     assert "session=token" in cookie
     assert "HttpOnly" in cookie
     assert "Secure" not in cookie
 
 
-def test_session_requires_a_login(client: FlaskClient) -> None:
-    assert_problem(client.get("/auth/session"), 401, "/problems/login-required")
+async def test_session_requires_a_login(client: AsyncClient) -> None:
+    assert_problem(await client.get("/auth/session"), 401, "/problems/login-required")
 
 
-def test_logout_ends_the_session_and_removes_the_cookie(
-    client: FlaskClient, auth_service: Mock
+async def test_logout_ends_the_session_and_removes_the_cookie(
+    client: AsyncClient, auth_service: Mock
 ) -> None:
-    client.set_cookie("__Host-session", "token")
-    assert client.delete("/auth/session").status_code == 204
+    auth_service.log_in.return_value = NewSession("token", USER, timedelta(hours=1))
+    await client.post("/auth/session", json=LOGIN)
+    assert client.cookies["__Host-session"] == "token"
+    assert (await client.delete("/auth/session")).status_code == 204
     auth_service.log_out.assert_called_once_with("token")
-    assert client.get_cookie("__Host-session") is None
+    assert "__Host-session" not in client.cookies

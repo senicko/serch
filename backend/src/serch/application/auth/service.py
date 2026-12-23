@@ -23,27 +23,29 @@ class LoginCodeAuthService:
     mailer: Mailer
     secret_key: str = field(repr=False)
 
-    def request_login_code(self, email: str) -> UUID:
+    async def request_login_code(self, email: str) -> UUID:
         email = email.lower()
         code = f"{secrets.randbelow(1_000_000):06}"
 
-        with self.unit_of_work() as uow:
-            uow.auth_repo.lock_email(email)
-            uow.auth_repo.delete_login_codes_older_than(LOGIN_CODE_RETENTION)
+        async with self.unit_of_work() as uow:
+            await uow.auth_repo.lock_email(email)
+            await uow.auth_repo.delete_login_codes_older_than(LOGIN_CODE_RETENTION)
 
-            recent_login_codes = uow.auth_repo.count_login_codes_since(email, timedelta(hours=1))
+            recent_login_codes = await uow.auth_repo.count_login_codes_since(
+                email, timedelta(hours=1)
+            )
             if recent_login_codes >= MAX_LOGIN_CODES_PER_HOUR:
                 raise TooManyLoginCodesError
 
-            login_id = uow.auth_repo.add_login_code(
+            login_id = await uow.auth_repo.add_login_code(
                 email, self._hash_login_code(code), LOGIN_CODE_LIFETIME
             )
 
-            uow.commit()
+            await uow.commit()
 
         minutes = LOGIN_CODE_LIFETIME // timedelta(minutes=1)
 
-        self.mailer.send(
+        await self.mailer.send(
             to=email,
             subject="Your code",
             text=f"Your code is {code}\n\n"
@@ -53,34 +55,34 @@ class LoginCodeAuthService:
 
         return login_id
 
-    def log_in(self, login_id: UUID, code: str) -> NewSession | None:
-        with self.unit_of_work() as uow:
-            login = uow.auth_repo.claim_login_attempt(login_id, MAX_ATTEMPTS_PER_LOGIN_CODE)
+    async def log_in(self, login_id: UUID, code: str) -> NewSession | None:
+        async with self.unit_of_work() as uow:
+            login = await uow.auth_repo.claim_login_attempt(login_id, MAX_ATTEMPTS_PER_LOGIN_CODE)
             if login is None:
                 return None
 
             if not hmac.compare_digest(login.code_hash, self._hash_login_code(code)):
-                uow.commit()
+                await uow.commit()
                 return None
 
-            uow.auth_repo.mark_login_code_used(login_id)
-            user = uow.auth_repo.get_or_create_user(login.email)
-            uow.auth_repo.delete_expired_sessions(user.id)
+            await uow.auth_repo.mark_login_code_used(login_id)
+            user = await uow.auth_repo.get_or_create_user(login.email)
+            await uow.auth_repo.delete_expired_sessions(user.id)
 
             token = secrets.token_urlsafe(32)
-            uow.auth_repo.add_session(user.id, hash_session_token(token), SESSION_LIFETIME)
-            uow.commit()
+            await uow.auth_repo.add_session(user.id, hash_session_token(token), SESSION_LIFETIME)
+            await uow.commit()
 
             return NewSession(token=token, user=user, lifetime=SESSION_LIFETIME)
 
-    def find_user(self, token: str) -> User | None:
-        with self.unit_of_work() as uow:
-            return uow.auth_repo.find_session_user(hash_session_token(token))
+    async def find_user(self, token: str) -> User | None:
+        async with self.unit_of_work() as uow:
+            return await uow.auth_repo.find_session_user(hash_session_token(token))
 
-    def log_out(self, token: str) -> None:
-        with self.unit_of_work() as uow:
-            uow.auth_repo.delete_session(hash_session_token(token))
-            uow.commit()
+    async def log_out(self, token: str) -> None:
+        async with self.unit_of_work() as uow:
+            await uow.auth_repo.delete_session(hash_session_token(token))
+            await uow.commit()
 
     def _hash_login_code(self, code: str) -> bytes:
         """Return the HMAC-SHA256 of a login code, keyed with `secret_key`."""

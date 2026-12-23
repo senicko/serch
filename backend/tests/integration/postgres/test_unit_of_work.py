@@ -1,37 +1,55 @@
+import asyncio
+
 import pytest
-from psycopg_pool import ConnectionPool
+from psycopg_pool import AsyncConnectionPool
 
 from serch.infrastructure.persistence.postgres.unit_of_work import UnitOfWork
 
 
-def add_user(uow: UnitOfWork) -> None:
+async def add_user(uow: UnitOfWork) -> None:
     sql = "INSERT INTO users (email) VALUES ('ada@example.com')"
-    uow.connection.execute(sql)
+    await uow.connection.execute(sql)
 
 
-def count_users(pool: ConnectionPool) -> int:
+async def count_users(pool: AsyncConnectionPool) -> int:
     sql = "SELECT id FROM users"
 
-    with pool.connection() as conn:
-        return len(conn.execute(sql).fetchall())
+    async with pool.connection() as conn:
+        cursor = await conn.execute(sql)
+        return len(await cursor.fetchall())
 
 
-def test_uncommitted_work_is_rolled_back(pool: ConnectionPool) -> None:
-    with UnitOfWork(pool) as uow:
-        add_user(uow)
+async def test_uncommitted_work_is_rolled_back(pool: AsyncConnectionPool) -> None:
+    async with UnitOfWork(pool) as uow:
+        await add_user(uow)
 
-    assert count_users(pool) == 0
+    assert await count_users(pool) == 0
 
 
-def test_connections_return_to_the_pool(pool: ConnectionPool) -> None:
+async def test_connections_return_to_the_pool(pool: AsyncConnectionPool) -> None:
     for _ in range(pool.max_size + 1):
-        with UnitOfWork(pool):
+        async with UnitOfWork(pool):
             pass
 
 
-def test_lost_connection_does_not_hide_the_original_error(pool: ConnectionPool) -> None:
-    with pytest.raises(ValueError, match="boom"), UnitOfWork(pool) as uow:
-        uow.connection.close()
-        raise ValueError("boom")
+async def test_cancelled_work_is_rolled_back_and_returns_its_connection(
+    pool: AsyncConnectionPool,
+) -> None:
+    sql = "SELECT pg_sleep(60)"
 
-    assert count_users(pool) == 0
+    for _ in range(pool.max_size + 1):
+        with pytest.raises(TimeoutError):
+            async with asyncio.timeout(0.05), UnitOfWork(pool) as uow:
+                await add_user(uow)
+                await uow.connection.execute(sql)
+
+    assert await count_users(pool) == 0
+
+
+async def test_lost_connection_does_not_hide_the_original_error(pool: AsyncConnectionPool) -> None:
+    with pytest.raises(ValueError, match="boom"):
+        async with UnitOfWork(pool) as uow:
+            await uow.connection.close()
+            raise ValueError("boom")
+
+    assert await count_users(pool) == 0

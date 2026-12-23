@@ -1,26 +1,23 @@
-from collections.abc import Generator
-from contextlib import contextmanager
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from http import HTTPStatus
 from typing import Annotated, Any
 from uuid import UUID
 
-from flask import Blueprint
-from flask.typing import ResponseReturnValue
+from fastapi import APIRouter, Depends
 from pydantic import AfterValidator, BaseModel, StringConstraints, field_validator
 from pydantic_core import PydanticCustomError
 
-from serch.application.auth.ports import AuthService
 from serch.application.projects.ports import ProjectService
+from serch.domain.auth.models import User
 from serch.domain.projects.errors import (
     ChatNotFoundError,
     ProjectHasDocumentsError,
     ProjectNotFoundError,
 )
 from serch.domain.projects.models import Chat, Document, Message, Project
-from serch.transport.http.auth import require_current_user
+from serch.transport.http.auth import GetCurrentUser
 from serch.transport.http.problems import Problem
-from serch.transport.http.requests import parse_body
-from serch.transport.http.session_cookie import SessionCookie
 
 
 def reject_nul(text: str) -> str:
@@ -69,8 +66,8 @@ class RenameChatRequest(BaseModel):
     title: Label
 
 
-@contextmanager
-def report_project_errors() -> Generator[None]:
+@asynccontextmanager
+async def report_project_errors() -> AsyncGenerator[None]:
     """
     Turn the domain exceptions of projects and chats into problems.
 
@@ -146,97 +143,86 @@ def format_message(message: Message) -> dict[str, Any]:
     return formatted
 
 
-def create_projects_blueprint(
-    project_service: ProjectService, auth_service: AuthService, cookie: SessionCookie
-) -> Blueprint:
+def create_projects_router(
+    project_service: ProjectService, get_current_user: GetCurrentUser
+) -> APIRouter:
     """Create the `/projects` and `/chats` routes. All of them require a login."""
 
-    blueprint = Blueprint("projects", __name__)
+    router = APIRouter()
+    CurrentUser = Annotated[User, Depends(get_current_user)]
 
-    @blueprint.post("/projects")
-    def create_project() -> ResponseReturnValue:
-        user = require_current_user(auth_service, cookie)
-        body = parse_body(CreateProjectRequest)
-        project = project_service.create_project(user.id, body.name)
-        return {"project": format_project(project)}, 201
+    @router.post("/projects", status_code=HTTPStatus.CREATED)
+    async def create_project(user: CurrentUser, body: CreateProjectRequest) -> dict[str, Any]:
+        project = await project_service.create_project(user.id, body.name)
+        return {"project": format_project(project)}
 
-    @blueprint.get("/projects")
-    def list_projects() -> ResponseReturnValue:
-        user = require_current_user(auth_service, cookie)
-        projects = project_service.list_projects(user.id)
+    @router.get("/projects")
+    async def list_projects(user: CurrentUser) -> dict[str, Any]:
+        projects = await project_service.list_projects(user.id)
         return {"projects": [format_project(project) for project in projects]}
 
-    @blueprint.get("/projects/<uuid:project_id>")
+    @router.get("/projects/{project_id:uuid}")
     @report_project_errors()
-    def show_project(project_id: UUID) -> ResponseReturnValue:
-        user = require_current_user(auth_service, cookie)
-        project = project_service.get_project(user.id, project_id)
+    async def show_project(user: CurrentUser, project_id: UUID) -> dict[str, Any]:
+        project = await project_service.get_project(user.id, project_id)
         return {"project": format_project(project)}
 
-    @blueprint.patch("/projects/<uuid:project_id>")
+    @router.patch("/projects/{project_id:uuid}")
     @report_project_errors()
-    def rename_project(project_id: UUID) -> ResponseReturnValue:
-        user = require_current_user(auth_service, cookie)
-        body = parse_body(RenameProjectRequest)
-        project = project_service.rename_project(user.id, project_id, body.name)
+    async def rename_project(
+        user: CurrentUser, project_id: UUID, body: RenameProjectRequest
+    ) -> dict[str, Any]:
+        project = await project_service.rename_project(user.id, project_id, body.name)
         return {"project": format_project(project)}
 
-    @blueprint.delete("/projects/<uuid:project_id>")
+    @router.delete("/projects/{project_id:uuid}", status_code=HTTPStatus.NO_CONTENT)
     @report_project_errors()
-    def delete_project(project_id: UUID) -> ResponseReturnValue:
-        user = require_current_user(auth_service, cookie)
-        project_service.delete_project(user.id, project_id)
-        return "", 204
+    async def delete_project(user: CurrentUser, project_id: UUID) -> None:
+        await project_service.delete_project(user.id, project_id)
 
-    @blueprint.get("/projects/<uuid:project_id>/documents")
+    @router.get("/projects/{project_id:uuid}/documents")
     @report_project_errors()
-    def list_documents(project_id: UUID) -> ResponseReturnValue:
-        user = require_current_user(auth_service, cookie)
-        documents = project_service.list_documents(user.id, project_id)
+    async def list_documents(user: CurrentUser, project_id: UUID) -> dict[str, Any]:
+        documents = await project_service.list_documents(user.id, project_id)
         return {"documents": [format_document(document) for document in documents]}
 
-    @blueprint.post("/projects/<uuid:project_id>/chats")
+    @router.post("/projects/{project_id:uuid}/chats", status_code=HTTPStatus.CREATED)
     @report_project_errors()
-    def create_chat(project_id: UUID) -> ResponseReturnValue:
-        user = require_current_user(auth_service, cookie)
-        body = parse_body(CreateChatRequest)
-        chat = project_service.create_chat(user.id, project_id, body.title)
-        return {"chat": format_chat(chat)}, 201
+    async def create_chat(
+        user: CurrentUser, project_id: UUID, body: CreateChatRequest
+    ) -> dict[str, Any]:
+        chat = await project_service.create_chat(user.id, project_id, body.title)
+        return {"chat": format_chat(chat)}
 
-    @blueprint.get("/projects/<uuid:project_id>/chats")
+    @router.get("/projects/{project_id:uuid}/chats")
     @report_project_errors()
-    def list_chats(project_id: UUID) -> ResponseReturnValue:
-        user = require_current_user(auth_service, cookie)
-        chats = project_service.list_chats(user.id, project_id)
+    async def list_chats(user: CurrentUser, project_id: UUID) -> dict[str, Any]:
+        chats = await project_service.list_chats(user.id, project_id)
         return {"chats": [format_chat(chat) for chat in chats]}
 
-    @blueprint.get("/chats/<uuid:chat_id>")
+    @router.get("/chats/{chat_id:uuid}")
     @report_project_errors()
-    def show_chat(chat_id: UUID) -> ResponseReturnValue:
-        user = require_current_user(auth_service, cookie)
-        chat = project_service.get_chat(user.id, chat_id)
+    async def show_chat(user: CurrentUser, chat_id: UUID) -> dict[str, Any]:
+        chat = await project_service.get_chat(user.id, chat_id)
         return {"chat": format_chat(chat)}
 
-    @blueprint.patch("/chats/<uuid:chat_id>")
+    @router.patch("/chats/{chat_id:uuid}")
     @report_project_errors()
-    def rename_chat(chat_id: UUID) -> ResponseReturnValue:
-        user = require_current_user(auth_service, cookie)
-        body = parse_body(RenameChatRequest)
-        chat = project_service.rename_chat(user.id, chat_id, body.title)
+    async def rename_chat(
+        user: CurrentUser, chat_id: UUID, body: RenameChatRequest
+    ) -> dict[str, Any]:
+        chat = await project_service.rename_chat(user.id, chat_id, body.title)
         return {"chat": format_chat(chat)}
 
-    @blueprint.delete("/chats/<uuid:chat_id>")
+    @router.delete("/chats/{chat_id:uuid}", status_code=HTTPStatus.NO_CONTENT)
     @report_project_errors()
-    def delete_chat(chat_id: UUID) -> ResponseReturnValue:
-        user = require_current_user(auth_service, cookie)
-        project_service.delete_chat(user.id, chat_id)
-        return "", 204
+    async def delete_chat(user: CurrentUser, chat_id: UUID) -> None:
+        await project_service.delete_chat(user.id, chat_id)
 
-    @blueprint.get("/chats/<uuid:chat_id>/messages")
+    @router.get("/chats/{chat_id:uuid}/messages")
     @report_project_errors()
-    def list_messages(chat_id: UUID) -> ResponseReturnValue:
-        user = require_current_user(auth_service, cookie)
-        messages = project_service.list_messages(user.id, chat_id)
+    async def list_messages(user: CurrentUser, chat_id: UUID) -> dict[str, Any]:
+        messages = await project_service.list_messages(user.id, chat_id)
         return {"messages": [format_message(message) for message in messages]}
 
-    return blueprint
+    return router

@@ -1,33 +1,42 @@
-from unittest.mock import Mock
+from unittest.mock import AsyncMock
 
 import pytest
-from flask.testing import FlaskClient
+from fastapi import FastAPI
+from httpx2 import AsyncClient
 
-from serch.transport.http.requests import format_json_pointer
-
-
-def test_invalid_fields_are_listed_with_their_location(client: FlaskClient) -> None:
-    response = client.post("/auth/session", json={"login_id": "x", "code": "1"})
-    assert response.json is not None
-    assert response.json["type"] == "/problems/invalid-request"
-    assert [error["pointer"] for error in response.json["errors"]] == ["#/login_id", "#/code"]
-    assert all(error["detail"] for error in response.json["errors"])
+from serch.transport.http.problems import format_json_pointer
+from tests.support.clients import create_client
+from tests.unit.support.problems import assert_problem
 
 
-def test_http_errors_use_the_standard_title(client: FlaskClient) -> None:
-    response = client.get("/missing")
-    assert response.content_type == "application/problem+json"
-    assert response.json is not None
-    assert response.json["type"] == "about:blank"
-    assert response.json["title"] == "Not Found"
-    assert response.json["status"] == response.status_code == 404
+async def test_invalid_fields_are_listed_with_their_location(client: AsyncClient) -> None:
+    response = await client.post("/auth/session", json={"login_id": "x", "code": "1"})
+    assert response.json()["type"] == "/problems/invalid-request"
+    assert [error["pointer"] for error in response.json()["errors"]] == ["#/login_id", "#/code"]
+    assert all(error["detail"] for error in response.json()["errors"])
 
 
-def test_unexpected_errors_do_not_reveal_the_cause(client: FlaskClient, check_health: Mock) -> None:
+async def test_malformed_json_is_not_reported_as_an_invalid_field(client: AsyncClient) -> None:
+    headers = {"Content-Type": "application/json"}
+    response = await client.post("/auth/session", content='{"code": ', headers=headers)
+    assert_problem(response, 400, "about:blank")
+    assert "errors" not in response.json()
+
+
+@pytest.mark.parametrize("path", ["/missing", "/projects/", "/projects/not-an-id"])
+async def test_unknown_address_is_not_found(client: AsyncClient, path: str) -> None:
+    response = await client.get(path)
+    assert_problem(response, 404, "about:blank")
+    assert response.json()["title"] == "Not Found"
+
+
+async def test_unexpected_errors_do_not_reveal_the_cause(
+    app: FastAPI, check_health: AsyncMock
+) -> None:
     check_health.side_effect = ConnectionError("password=secret")
-    response = client.get("/health")
-    assert response.status_code == 500
-    assert response.content_type == "application/problem+json"
+    client = create_client(app, raise_app_exceptions=False)
+    response = await client.get("/health")
+    assert_problem(response, 500, "about:blank")
     assert "secret" not in response.text
 
 

@@ -1,5 +1,10 @@
+from unittest.mock import AsyncMock
+
 import pytest
-from flask.testing import FlaskClient
+from fastapi import FastAPI
+from httpx2 import AsyncClient
+
+from tests.support.clients import create_client
 
 OTHER_ORIGINS = [
     "https://evil.example",
@@ -10,32 +15,56 @@ OTHER_ORIGINS = [
 ]
 
 
-def test_app_may_read_responses_and_send_cookies(client: FlaskClient, app_origin: str) -> None:
-    response = client.get("/auth/session", headers={"Origin": app_origin})
+async def test_app_may_read_responses_and_send_cookies(
+    client: AsyncClient, app_origin: str
+) -> None:
+    response = await client.get("/auth/session", headers={"Origin": app_origin})
     assert response.status_code == 401
     assert response.headers["Access-Control-Allow-Origin"] == app_origin
     assert response.headers["Access-Control-Allow-Credentials"] == "true"
     assert "Origin" in response.headers["Vary"]
 
 
-def test_preflight_allows_changes_with_json_from_the_app(
-    client: FlaskClient, app_origin: str
+async def test_preflight_allows_changes_with_json_from_the_app(
+    client: AsyncClient, app_origin: str
 ) -> None:
-    response = client.options("/auth/session", headers={"Origin": app_origin})
+    headers = {
+        "Origin": app_origin,
+        "Access-Control-Request-Method": "PATCH",
+        "Access-Control-Request-Headers": "content-type",
+    }
+    response = await client.options("/auth/session", headers=headers)
     assert response.status_code == 200
+    assert response.headers["Access-Control-Allow-Origin"] == app_origin
+    assert response.headers["Access-Control-Allow-Credentials"] == "true"
     allowed_methods = set(response.headers["Access-Control-Allow-Methods"].split(", "))
     assert {"POST", "PATCH", "DELETE"} <= allowed_methods
-    assert response.headers["Access-Control-Allow-Headers"] == "Content-Type"
+    assert "Content-Type" in response.headers["Access-Control-Allow-Headers"].split(", ")
+
+
+async def test_app_may_read_unexpected_errors(
+    app: FastAPI, app_origin: str, check_health: AsyncMock
+) -> None:
+    check_health.side_effect = ConnectionError
+    client = create_client(app, raise_app_exceptions=False)
+    response = await client.get("/health", headers={"Origin": app_origin})
+    assert response.status_code == 500
+    assert response.headers["Access-Control-Allow-Origin"] == app_origin
 
 
 @pytest.mark.parametrize("origin", OTHER_ORIGINS)
-def test_other_origins_are_refused(client: FlaskClient, origin: str) -> None:
+async def test_other_origins_are_refused(client: AsyncClient, origin: str) -> None:
     headers = {"Origin": origin}
-    assert client.delete("/auth/session", headers=headers).status_code == 403
+    assert (await client.delete("/auth/session", headers=headers)).status_code == 403
 
-    for response in (client.get("/health", headers=headers), client.options("/", headers=headers)):
+    preflight_headers = headers | {"Access-Control-Request-Method": "DELETE"}
+
+    for response in (
+        await client.get("/health", headers=headers),
+        await client.options("/auth/session", headers=preflight_headers),
+    ):
         assert "Access-Control-Allow-Origin" not in response.headers
 
 
-def test_requests_from_outside_a_browser_are_allowed(client: FlaskClient) -> None:
-    assert client.delete("/auth/session").status_code == 204
+async def test_requests_from_outside_a_browser_are_allowed(client: AsyncClient) -> None:
+    assert (await client.delete("/auth/session")).status_code == 204

@@ -1,7 +1,9 @@
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 
-from flask import Flask
-from psycopg_pool import ConnectionPool
+from fastapi import FastAPI
+from psycopg_pool import AsyncConnectionPool
 
 from serch.application.auth.service import LoginCodeAuthService
 from serch.application.projects.service import OwnerOnlyProjectService
@@ -15,21 +17,29 @@ from serch.transport.http.app import create_app
 
 @dataclass(frozen=True)
 class WebProcess:
-    """The Flask app and the resources it uses."""
+    """The FastAPI app and the resources it uses."""
 
-    app: Flask
-    pool: ConnectionPool
+    app: FastAPI
+
+    pool: AsyncConnectionPool
+    """Open only while the app is running."""
 
 
 def build_web(settings: Settings) -> WebProcess:
     """
-    Build the web process and open the database pool.
+    Build the web process.
 
-    The caller must close `pool`.
+    The app opens the database pool when it starts and closes it when it stops. It also starts
+    while the database is unavailable.
     """
 
-    pool = ConnectionPool(settings.database_url, min_size=1, max_size=10, open=True)
+    pool = AsyncConnectionPool(settings.database_url, min_size=1, max_size=10, open=False)
     mailer = SmtpMailer(settings.smtp_host, settings.smtp_port, settings.mail_from)
+
+    @asynccontextmanager
+    async def keep_pool_open(_: FastAPI) -> AsyncGenerator[None]:
+        async with pool:
+            yield
 
     auth_service = LoginCodeAuthService(
         unit_of_work=lambda: PostgresAuthUnitOfWork(pool),
@@ -44,6 +54,7 @@ def build_web(settings: Settings) -> WebProcess:
         project_service=project_service,
         app_origin=settings.app_origin,
         check_health=lambda: check_database(pool),
+        lifespan=keep_pool_open,
     )
 
     return WebProcess(app=app, pool=pool)

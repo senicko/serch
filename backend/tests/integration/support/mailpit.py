@@ -1,38 +1,31 @@
-import json
-from http.client import HTTPConnection
 from typing import Any
-from urllib.parse import urlencode
+
+from httpx2 import AsyncClient, Response
 
 
-def call(method: str, path: str) -> bytes:
-    connection = HTTPConnection("127.0.0.1", 8025, timeout=5)
+async def call(method: str, path: str, params: dict[str, str] | None = None) -> Response:
+    async with AsyncClient(base_url="http://127.0.0.1:8025", timeout=5) as client:
+        response = await client.request(method, path, params=params)
 
-    try:
-        connection.request(method, path)
-        response = connection.getresponse()
-        assert response.status == 200
-
-        return response.read()
-    finally:
-        connection.close()
+    return response.raise_for_status()
 
 
-def search(method: str, recipient: str) -> bytes:
+async def search(method: str, recipient: str) -> Response:
     """Find, or delete, the messages sent to one recipient."""
 
-    return call(method, "/api/v1/search?" + urlencode({"query": f'to:"{recipient}"'}))
+    return await call(method, "/api/v1/search", {"query": f'to:"{recipient}"'})
 
 
-def inbox(recipient: str) -> list[dict[str, Any]]:
-    return json.loads(search("GET", recipient))["messages"]
+async def inbox(recipient: str) -> list[dict[str, Any]]:
+    return (await search("GET", recipient)).json()["messages"]
 
 
-def delete_mail(recipient: str) -> None:
-    search("DELETE", recipient)
+async def delete_mail(recipient: str) -> None:
+    await search("DELETE", recipient)
 
 
-def read_mail(recipient: str) -> str:
+async def read_mail(recipient: str) -> str:
     """Return the text of the newest message sent to one recipient."""
 
-    message_id = inbox(recipient)[0]["ID"]
-    return json.loads(call("GET", f"/api/v1/message/{message_id}"))["Text"]
+    message_id = (await inbox(recipient))[0]["ID"]
+    return (await call("GET", f"/api/v1/message/{message_id}")).json()["Text"]

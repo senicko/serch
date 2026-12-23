@@ -3,7 +3,9 @@ from unittest.mock import Mock
 from uuid import UUID, uuid4
 
 import pytest
-from flask.testing import FlaskClient
+from fastapi import FastAPI
+from fastapi.routing import iter_route_contexts
+from httpx2 import AsyncClient
 
 from serch.domain.auth.models import User
 from serch.domain.projects.errors import (
@@ -46,14 +48,7 @@ CHAT_ROUTES = [
     ("DELETE", CHAT_PATH, "delete_chat"),
     ("GET", MESSAGES, "list_messages"),
 ]
-ALL_ROUTES = [
-    ("POST", PROJECTS, "create_project"),
-    ("GET", PROJECTS, "list_projects"),
-    *PROJECT_ROUTES,
-    *CHAT_ROUTES,
-]
 PUBLIC_ROUTES = {
-    ("GET", "/static/<path:filename>"),
     ("GET", "/health"),
     ("POST", "/auth/codes"),
     ("POST", "/auth/session"),
@@ -71,102 +66,99 @@ INVALID_TEXTS = [
 
 
 @pytest.fixture
-def user_client(client: FlaskClient, auth_service: Mock) -> FlaskClient:
+def user_client(client: AsyncClient, auth_service: Mock) -> AsyncClient:
     """Client logged in as `USER`."""
 
     auth_service.find_user.return_value = USER
-    client.set_cookie("__Host-session", "token")
+    client.cookies.set("__Host-session", "token")
     return client
 
 
-@pytest.mark.parametrize(("method", "path", "operation"), ALL_ROUTES)
-def test_every_route_requires_a_login(
-    client: FlaskClient, project_service: Mock, method: str, path: str, operation: str
+async def test_every_route_requires_a_login_or_is_listed_as_public(
+    app: FastAPI, client: AsyncClient, project_service: Mock
 ) -> None:
-    response = client.open(path, method=method, json={"name": "A", "title": "A"})
-    assert_problem(response, 401, "/problems/login-required")
-    getattr(project_service, operation).assert_not_called()
-
-
-def test_every_route_requires_a_login_or_is_listed_as_public(client: FlaskClient) -> None:
-    url_map = client.application.url_map
-    adapter = url_map.bind("")
-
-    registered_routes = {
-        (method, rule.rule)
-        for rule in url_map.iter_rules()
-        for method in (rule.methods or set()) - {"HEAD", "OPTIONS"}
+    routes = {
+        (method, route.path_format or "")
+        for route in iter_route_contexts(app.routes)
+        for method in route.methods or ()
     }
-    login_routes = {
-        (method, adapter.match(path, method, return_rule=True)[0].rule)
-        for method, path, _ in ALL_ROUTES
-    }
+    assert routes > PUBLIC_ROUTES
 
-    assert registered_routes == login_routes | {("GET", "/auth/session")} | PUBLIC_ROUTES
+    for method, path in routes - PUBLIC_ROUTES:
+        path = path.format_map({"project_id": PROJECT.id, "chat_id": CHAT.id})
+        response = await client.request(method, path, json={"name": "A", "title": "A"})
+        assert_problem(response, 401, "/problems/login-required")
+
+    assert project_service.mock_calls == []
 
 
 @pytest.mark.parametrize(("method", "path", "operation"), PROJECT_ROUTES)
-def test_missing_project_is_reported(
-    user_client: FlaskClient, project_service: Mock, method: str, path: str, operation: str
+async def test_missing_project_is_reported(
+    user_client: AsyncClient, project_service: Mock, method: str, path: str, operation: str
 ) -> None:
     getattr(project_service, operation).side_effect = ProjectNotFoundError
-    response = user_client.open(path, method=method, json={"name": "A", "title": "A"})
+    response = await user_client.request(method, path, json={"name": "A", "title": "A"})
     assert_problem(response, 404, "/problems/project-not-found")
 
 
 @pytest.mark.parametrize(("method", "path", "operation"), CHAT_ROUTES)
-def test_missing_chat_is_reported(
-    user_client: FlaskClient, project_service: Mock, method: str, path: str, operation: str
+async def test_missing_chat_is_reported(
+    user_client: AsyncClient, project_service: Mock, method: str, path: str, operation: str
 ) -> None:
     getattr(project_service, operation).side_effect = ChatNotFoundError
-    response = user_client.open(path, method=method, json={"title": "A"})
+    response = await user_client.request(method, path, json={"title": "A"})
     assert_problem(response, 404, "/problems/chat-not-found")
 
 
 @pytest.mark.parametrize(("method", "path", "field", "value"), INVALID_TEXTS)
-def test_invalid_text_is_rejected(
-    user_client: FlaskClient,
+async def test_invalid_text_is_rejected(
+    user_client: AsyncClient,
     project_service: Mock,
     method: str,
     path: str,
     field: str,
     value: str | None,
 ) -> None:
-    response = user_client.open(path, method=method, json={field: value})
+    response = await user_client.request(method, path, json={field: value})
     assert_problem(response, 422, "/problems/invalid-request")
-    assert response.json is not None
-    assert [error["pointer"] for error in response.json["errors"]] == [f"#/{field}"]
+    assert [error["pointer"] for error in response.json()["errors"]] == [f"#/{field}"]
     assert project_service.mock_calls == []
 
 
-def test_renaming_a_chat_requires_a_title(user_client: FlaskClient, project_service: Mock) -> None:
-    response = user_client.patch(CHAT_PATH, json={})
+async def test_renaming_a_chat_requires_a_title(
+    user_client: AsyncClient, project_service: Mock
+) -> None:
+    response = await user_client.patch(CHAT_PATH, json={})
     assert_problem(response, 422, "/problems/invalid-request")
     assert project_service.mock_calls == []
 
 
-def test_creating_a_project_trims_its_name(user_client: FlaskClient, project_service: Mock) -> None:
+async def test_creating_a_project_trims_its_name(
+    user_client: AsyncClient, project_service: Mock
+) -> None:
     project_service.create_project.return_value = PROJECT
-    response = user_client.post(PROJECTS, json={"name": f" {'x' * 200}\n"})
-    assert (response.status_code, response.json) == (201, {"project": PROJECT_JSON})
+    response = await user_client.post(PROJECTS, json={"name": f" {'x' * 200}\n"})
+    assert (response.status_code, response.json()) == (201, {"project": PROJECT_JSON})
     project_service.create_project.assert_called_once_with(USER.id, "x" * 200)
 
 
-def test_project_with_documents_is_not_deleted(
-    user_client: FlaskClient, project_service: Mock
+async def test_project_with_documents_is_not_deleted(
+    user_client: AsyncClient, project_service: Mock
 ) -> None:
     project_service.delete_project.side_effect = ProjectHasDocumentsError
-    response = user_client.delete(PROJECT_PATH)
+    response = await user_client.delete(PROJECT_PATH)
     assert_problem(response, 409, "/problems/project-has-documents")
 
 
-def test_messages_use_the_ag_ui_format(user_client: FlaskClient, project_service: Mock) -> None:
+async def test_messages_use_the_ag_ui_format(
+    user_client: AsyncClient, project_service: Mock
+) -> None:
     question = Message(UUID(int=1), "user", "Why?", [])
     answer = Message(UUID(int=2), "assistant", "Because.", ["chunk-1"])
     project_service.list_messages.return_value = [question, answer]
-    response = user_client.get(MESSAGES)
+    response = await user_client.get(MESSAGES)
     assert response.status_code == 200
-    assert response.json == {
+    assert response.json() == {
         "messages": [
             {"id": str(question.id), "role": "user", "content": "Why?"},
             {
