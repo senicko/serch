@@ -11,21 +11,18 @@ SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 def restrict_to_origin(app: Flask, app_origin: str) -> None:
     """
     Restrict browser access to a single origin.
-
-    Adds CORS headers, with credentials, to responses for `app_origin`. Responds with 403 to
-    POST, PATCH, PUT and DELETE requests from any other origin. Requests without an `Origin`
-    header are allowed.
     """
 
     @app.before_request
     def block_other_origins() -> None:
         origin = request.headers.get("Origin", app_origin)
+
         if request.method not in SAFE_METHODS and origin != app_origin:
             raise Problem(
                 HTTPStatus.FORBIDDEN,
                 "origin-not-allowed",
                 "This website may not use the API",
-                "Changes are accepted only from the serch web app.",
+                "Changes are accepted only from allowed origins.",
             )
 
     @app.after_request

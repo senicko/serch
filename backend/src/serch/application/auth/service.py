@@ -45,8 +45,8 @@ class LoginCodeAuthService:
 
         self.mailer.send(
             to=email,
-            subject="Your login code",
-            text=f"Your login code is {code}\n\n"
+            subject="Your code",
+            text=f"Your code is {code}\n\n"
             f"It works once and expires in {minutes} minutes. "
             "If you did not ask for it, ignore this email.\n",
         )

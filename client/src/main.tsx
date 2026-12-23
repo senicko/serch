@@ -7,6 +7,7 @@ import "@/index.css";
 import { queryClient, router } from "@/router";
 
 const rootElement = document.getElementById("root");
+
 if (!rootElement) {
   throw new Error("index.html has no #root element.");
 }

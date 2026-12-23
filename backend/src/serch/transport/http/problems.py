@@ -69,7 +69,11 @@ def register_problem_handlers(app: Flask) -> None:
     @app.errorhandler(HTTPException)
     def handle_http_exception(error: HTTPException) -> Response:
         status = HTTPStatus(error.code or HTTPStatus.INTERNAL_SERVER_ERROR)
-        details = ProblemDetails(type="about:blank", title=status.phrase, status=status)
+        details = ProblemDetails(
+            type="about:blank",
+            title=status.phrase,
+            status=status,
+        )
 
         if error.description:
             details["detail"] = error.description

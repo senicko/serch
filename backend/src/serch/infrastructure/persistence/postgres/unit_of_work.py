@@ -6,7 +6,8 @@ from psycopg_pool import ConnectionPool
 
 
 class UnitOfWork:
-    """A database transaction, used as a context manager.
+    """
+    A database transaction, used as a context manager.
 
     Changes are saved only by `commit`. Leaving the block rolls back everything else.
     Subclasses create their repositories in `__enter__`. Instances must not be shared between
@@ -20,7 +21,6 @@ class UnitOfWork:
 
     def __enter__(self) -> Self:
         self.connection = self._pool.getconn()
-
         return self
 
     def __exit__(
@@ -37,7 +37,6 @@ class UnitOfWork:
 
     def commit(self) -> None:
         """Save all changes made since the block started or since the last commit."""
-
         self.connection.commit()
 
 

@@ -35,7 +35,5 @@ def parse_body[T: BaseModel](model: type[T]) -> T:
 
 def format_json_pointer(location: tuple[int | str, ...]) -> str:
     """Return the RFC 6901 JSON Pointer of a field as a URI fragment."""
-
     parts = (str(part).replace("~", "~0").replace("/", "~1") for part in location)
-
     return "#" + "".join(f"/{part}" for part in parts)

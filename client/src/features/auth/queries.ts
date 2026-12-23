@@ -34,7 +34,6 @@ export async function replaceCurrentUser(
   await queryClient.cancelQueries();
 
   queryClient.setQueryData(currentUserQueryOptions().queryKey, user);
-
   queryClient.removeQueries({
     predicate: (query) => query.queryKey[0] !== authKeys.user[0],
   });

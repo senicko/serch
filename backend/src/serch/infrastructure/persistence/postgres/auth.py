@@ -105,5 +105,4 @@ class PostgresAuthUnitOfWork(UnitOfWork):
     def __enter__(self) -> Self:
         super().__enter__()
         self.auth_repo = PostgresAuthRepo(self.connection)
-
         return self

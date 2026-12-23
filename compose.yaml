@@ -30,7 +30,6 @@ services:
       timeout: 3s
       retries: 15
 
-  # Catches all outgoing email. The inbox is at http://127.0.0.1:8025.
   mailpit:
     image: axllent/mailpit:v1.35.1
     ports:

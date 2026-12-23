@@ -18,7 +18,9 @@ function isClientError(error: Error) {
 
 export const queryClient = new QueryClient({
   defaultOptions: {
-    mutations: { networkMode: "always" },
+    mutations: {
+      networkMode: "always",
+    },
     queries: {
       networkMode: "always",
       staleTime: QUERY_STALE_TIME_MS,
@@ -30,7 +32,9 @@ export const queryClient = new QueryClient({
 
 export const router = createRouter({
   routeTree,
-  context: { queryClient },
+  context: {
+    queryClient,
+  },
   defaultPreload: "intent",
   defaultPreloadStaleTime: 0,
   defaultPendingMs: PENDING_MS,

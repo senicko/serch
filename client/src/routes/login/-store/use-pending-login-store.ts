@@ -15,6 +15,14 @@ interface PendingLoginState {
 export const usePendingLoginStore = create<PendingLoginState>()((set) => ({
   email: null,
   loginId: null,
-  setPendingLogin: (email, loginId) => set({ email, loginId }),
-  clearPendingLogin: () => set({ email: null, loginId: null }),
+  setPendingLogin: (email, loginId) =>
+    set({
+      email,
+      loginId,
+    }),
+  clearPendingLogin: () =>
+    set({
+      email: null,
+      loginId: null,
+    }),
 }));
