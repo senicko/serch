@@ -41,7 +41,7 @@ export function isNotFoundError(error: unknown): boolean {
   return error instanceof ApiError && error.status === NOT_FOUND;
 }
 
-/** What to tell the user about the only value of a form: why it is invalid, or what went wrong. */
+/** Returns the message to show below the only field of a form after a request has failed. */
 export function getSingleFieldErrorMessage(error: Error): string {
   const fieldError = error instanceof ApiError ? error.errors.at(0) : undefined;
 

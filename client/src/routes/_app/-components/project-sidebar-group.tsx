@@ -29,7 +29,7 @@ interface ProjectSidebarGroupProps {
   openChatId: string | undefined;
 }
 
-/** A project in the sidebar: a link to it, its actions and its chats, which can be hidden. */
+/** A project in the sidebar with a collapsible list of its chats. */
 export function ProjectSidebarGroup({
   project,
   openChatId,

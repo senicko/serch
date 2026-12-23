@@ -20,7 +20,7 @@ interface AppSidebarProps {
   user: User;
 }
 
-/** The navigation of the app: actions, projects with their chats, and the user. */
+/** The main navigation of the app, with every project and its chats. */
 export function AppSidebar({ user }: AppSidebarProps) {
   const isStartPageOpen = useLocation({
     select: ({ pathname }) => pathname === "/",

@@ -15,6 +15,7 @@ These apply to Python docstrings and JSDoc.
 
 - A comment describes the thing it is attached to. It must make sense in an editor tooltip, where the code around it is not visible.
 - The first sentence says what the thing is or does. Never open with a detail, an edge case or one field: not "`title` is None only if it was left out" on `CreateChatRequest`.
+- Write plain sentences that end with a period. Do not join or list ideas with colons, semicolons, dashes, parentheses or other symbols. Use them only where the format or the meaning needs them, such as `Raises:` entries and code.
 - Put a note about one field on that field, not on its class.
 - Leave the comment out if the name and types already say it, or if it only repeats a check in the code.
 
