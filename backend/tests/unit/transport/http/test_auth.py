@@ -4,21 +4,14 @@ from uuid import uuid4
 
 import pytest
 from flask.testing import FlaskClient
-from werkzeug.test import TestResponse
 
 from serch.domain.auth.errors import TooManyLoginCodesError
 from serch.domain.auth.models import NewSession, User
 from serch.transport.http.app import create_app
+from tests.unit.support.problems import assert_problem
 
 USER = User(uuid4(), "ada@example.com")
 LOGIN = {"login_id": str(uuid4()), "code": "123456"}
-
-
-def assert_problem(response: TestResponse, status: int, problem_type: str) -> None:
-    assert response.content_type == "application/problem+json"
-    assert response.json is not None
-    assert response.status_code == response.json["status"] == status
-    assert response.json["type"] == problem_type
 
 
 def test_requesting_a_code_returns_the_login_id(client: FlaskClient, auth_service: Mock) -> None:
@@ -70,8 +63,12 @@ def test_login_sets_a_protected_cookie(client: FlaskClient, auth_service: Mock) 
     assert not any(part.startswith("Domain") for part in cookie)
 
 
-def test_cookie_works_without_https_on_localhost(auth_service: Mock, check_health: Mock) -> None:
-    client = create_app(auth_service, "http://localhost:5173", check_health).test_client()
+def test_cookie_works_without_https_on_localhost(
+    auth_service: Mock, project_service: Mock, check_health: Mock
+) -> None:
+    client = create_app(
+        auth_service, project_service, "http://localhost:5173", check_health
+    ).test_client()
     auth_service.log_in.return_value = NewSession("token", USER, timedelta(hours=1))
     cookie = client.post("/auth/session", json=LOGIN).headers["Set-Cookie"].split("; ")
     assert "session=token" in cookie

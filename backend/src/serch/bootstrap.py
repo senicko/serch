@@ -4,10 +4,12 @@ from flask import Flask
 from psycopg_pool import ConnectionPool
 
 from serch.application.auth.service import LoginCodeAuthService
+from serch.application.projects.service import OwnerOnlyProjectService
 from serch.config import Settings
 from serch.infrastructure.email.smtp import SmtpMailer
 from serch.infrastructure.persistence.postgres.auth import PostgresAuthUnitOfWork
 from serch.infrastructure.persistence.postgres.health import check_database
+from serch.infrastructure.persistence.postgres.projects import PostgresProjectUnitOfWork
 from serch.transport.http.app import create_app
 
 
@@ -35,8 +37,11 @@ def build_web(settings: Settings) -> WebProcess:
         secret_key=settings.secret_key.get_secret_value(),
     )
 
+    project_service = OwnerOnlyProjectService(lambda: PostgresProjectUnitOfWork(pool))
+
     app = create_app(
         auth_service=auth_service,
+        project_service=project_service,
         app_origin=settings.app_origin,
         check_health=lambda: check_database(pool),
     )
