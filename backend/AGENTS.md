@@ -34,7 +34,7 @@ General rules are under Naming in the root `AGENTS.md`.
 
 - Blank line before and after `with`, `if`, `for` and `try` blocks.
 - Blank line before and after multi-line statements.
-- Blank line before a final `return`.
+- Blank line before a final `return` unless the return appears inside small if as an early return or in a little util function.
 - No blank line between an assignment and the `if` or `assert` that checks it.
 
 # Python comments
