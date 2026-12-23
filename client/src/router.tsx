@@ -1,8 +1,12 @@
-import { QueryClient } from "@tanstack/react-query";
+import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
 
 import { RouteError } from "@/components/route-error";
 import { RouteNotFound } from "@/components/route-not-found";
+import {
+  isLoginRequiredError,
+  replaceCurrentUser,
+} from "@/features/auth/queries";
 import { ApiError } from "@/integrations/api";
 import { routeTree } from "@/routeTree.gen";
 
@@ -16,7 +20,16 @@ function isClientError(error: Error) {
   return error instanceof ApiError && error.status >= 400 && error.status < 500;
 }
 
+/** Forgets the user once their session has ended, which leads to the login page. */
+function handleRequestError(error: Error) {
+  if (isLoginRequiredError(error)) {
+    replaceCurrentUser(queryClient, null);
+  }
+}
+
 export const queryClient = new QueryClient({
+  queryCache: new QueryCache({ onError: handleRequestError }),
+  mutationCache: new MutationCache({ onError: handleRequestError }),
   defaultOptions: {
     mutations: {
       networkMode: "always",
