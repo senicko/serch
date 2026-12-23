@@ -52,3 +52,12 @@ test("network failures and foreign error pages are reported as unavailable", asy
     status: 502,
   });
 });
+
+test("a JSON error that is not a problem is reported as unavailable", async () => {
+  answerWith(() => Response.json({ message: "Bad gateway" }, { status: 502 }));
+
+  await expect(api.request("GET", "/")).rejects.toMatchObject({
+    type: "unavailable",
+    status: 502,
+  });
+});
