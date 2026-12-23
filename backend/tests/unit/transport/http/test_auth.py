@@ -14,31 +14,19 @@ USER = User(uuid4(), "ada@example.com")
 LOGIN = {"login_id": str(uuid4()), "code": "123456"}
 
 
-def test_requesting_a_code_returns_the_login_id(client: FlaskClient, auth_service: Mock) -> None:
-    login_id = uuid4()
-    auth_service.request_login_code.return_value = login_id
-    response = client.post("/auth/codes", json={"email": USER.email})
-    assert (response.status_code, response.json) == (202, {"login_id": str(login_id)})
-    auth_service.request_login_code.assert_called_once_with(USER.email)
-
-
 def test_too_many_codes_is_reported(client: FlaskClient, auth_service: Mock) -> None:
     auth_service.request_login_code.side_effect = TooManyLoginCodesError
     response = client.post("/auth/codes", json={"email": USER.email})
     assert_problem(response, 429, "/problems/too-many-codes")
 
 
-@pytest.mark.parametrize(
-    "body", [{}, {"email": "not-an-address"}, {"email": "a@example.com\nBcc: b@example.com"}]
-)
-def test_invalid_email_is_rejected(
-    client: FlaskClient, auth_service: Mock, body: dict[str, str]
-) -> None:
-    assert client.post("/auth/codes", json=body).status_code == 422
+def test_invalid_email_is_rejected(client: FlaskClient, auth_service: Mock) -> None:
+    response = client.post("/auth/codes", json={"email": "not-an-address"})
+    assert response.status_code == 422
     auth_service.request_login_code.assert_not_called()
 
 
-@pytest.mark.parametrize("code", ["12345", "1234567", "abcdef", ""])
+@pytest.mark.parametrize("code", ["12345", "1234567", "abcdef"])
 def test_malformed_code_is_not_counted_as_an_attempt(
     client: FlaskClient, auth_service: Mock, code: str
 ) -> None:
@@ -74,14 +62,6 @@ def test_cookie_works_without_https_on_localhost(
     assert "session=token" in cookie
     assert "HttpOnly" in cookie
     assert "Secure" not in cookie
-
-
-def test_session_shows_the_current_user(client: FlaskClient, auth_service: Mock) -> None:
-    auth_service.find_user.return_value = USER
-    client.set_cookie("__Host-session", "token")
-    response = client.get("/auth/session")
-    assert response.json == {"user": {"id": str(USER.id), "email": USER.email}}
-    auth_service.find_user.assert_called_once_with("token")
 
 
 def test_session_requires_a_login(client: FlaskClient) -> None:

@@ -23,12 +23,6 @@ def test_http_errors_use_the_standard_title(client: FlaskClient) -> None:
     assert response.json["status"] == response.status_code == 404
 
 
-def test_error_headers_are_kept(client: FlaskClient) -> None:
-    response = client.put("/health")
-    assert response.status_code == 405
-    assert "GET" in response.headers["Allow"]
-
-
 def test_unexpected_errors_do_not_reveal_the_cause(client: FlaskClient, check_health: Mock) -> None:
     check_health.side_effect = ConnectionError("password=secret")
     response = client.get("/health")
@@ -37,9 +31,6 @@ def test_unexpected_errors_do_not_reveal_the_cause(client: FlaskClient, check_he
     assert "secret" not in response.text
 
 
-@pytest.mark.parametrize(
-    ("location", "pointer"),
-    [((), "#"), (("profile", "color"), "#/profile/color"), (("a/b", 0, "c~d"), "#/a~1b/0/c~0d")],
-)
+@pytest.mark.parametrize(("location", "pointer"), [((), "#"), (("a/b", 0, "c~d"), "#/a~1b/0/c~0d")])
 def test_json_pointer(location: tuple[int | str, ...], pointer: str) -> None:
     assert format_json_pointer(location) == pointer

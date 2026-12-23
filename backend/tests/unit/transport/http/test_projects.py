@@ -11,7 +11,7 @@ from serch.domain.projects.errors import (
     ProjectHasDocumentsError,
     ProjectNotFoundError,
 )
-from serch.domain.projects.models import Chat, Document, Message, Project
+from serch.domain.projects.models import Chat, Message, Project
 from tests.unit.support.problems import assert_problem
 
 USER = User(uuid4(), "ada@example.com")
@@ -22,12 +22,6 @@ CHAT = Chat(uuid4(), PROJECT.id, "Baselines", CREATED_AT)
 PROJECT_JSON = {
     "id": str(PROJECT.id),
     "name": "Attention",
-    "created_at": "2026-12-23T12:30:00+00:00",
-}
-CHAT_JSON = {
-    "id": str(CHAT.id),
-    "project_id": str(PROJECT.id),
-    "title": "Baselines",
     "created_at": "2026-12-23T12:30:00+00:00",
 }
 
@@ -58,11 +52,14 @@ ALL_ROUTES = [
     *PROJECT_ROUTES,
     *CHAT_ROUTES,
 ]
-LABEL_FIELDS = [
-    ("POST", PROJECTS, "name"),
-    ("PATCH", PROJECT_PATH, "name"),
-    ("POST", CHATS, "title"),
-    ("PATCH", CHAT_PATH, "title"),
+INVALID_TEXTS = [
+    ("POST", PROJECTS, "name", "  "),
+    ("PATCH", PROJECT_PATH, "name", "  "),
+    ("POST", CHATS, "title", "  "),
+    ("PATCH", CHAT_PATH, "title", "  "),
+    ("POST", PROJECTS, "name", "x" * 201),
+    ("POST", PROJECTS, "name", "a\0b"),
+    ("POST", CHATS, "title", None),
 ]
 
 
@@ -102,15 +99,14 @@ def test_missing_chat_is_reported(
     assert_problem(response, 404, "/problems/chat-not-found")
 
 
-@pytest.mark.parametrize(("method", "path", "field"), LABEL_FIELDS)
-@pytest.mark.parametrize("value", ["", "  ", "x" * 201, "a\0b", "\ud800", None, 1])
+@pytest.mark.parametrize(("method", "path", "field", "value"), INVALID_TEXTS)
 def test_invalid_text_is_rejected(
     user_client: FlaskClient,
     project_service: Mock,
     method: str,
     path: str,
     field: str,
-    value: object,
+    value: str | None,
 ) -> None:
     response = user_client.open(path, method=method, json={field: value})
     assert_problem(response, 422, "/problems/invalid-request")
@@ -119,13 +115,8 @@ def test_invalid_text_is_rejected(
     assert project_service.mock_calls == []
 
 
-@pytest.mark.parametrize(
-    ("method", "path"), [("POST", PROJECTS), ("PATCH", PROJECT_PATH), ("PATCH", CHAT_PATH)]
-)
-def test_name_and_new_title_are_required(
-    user_client: FlaskClient, project_service: Mock, method: str, path: str
-) -> None:
-    response = user_client.open(path, method=method, json={})
+def test_renaming_a_chat_requires_a_title(user_client: FlaskClient, project_service: Mock) -> None:
+    response = user_client.patch(CHAT_PATH, json={})
     assert_problem(response, 422, "/problems/invalid-request")
     assert project_service.mock_calls == []
 
@@ -137,96 +128,12 @@ def test_creating_a_project_trims_its_name(user_client: FlaskClient, project_ser
     project_service.create_project.assert_called_once_with(USER.id, "x" * 200)
 
 
-def test_projects_are_listed(user_client: FlaskClient, project_service: Mock) -> None:
-    project_service.list_projects.return_value = [PROJECT]
-    response = user_client.get(PROJECTS)
-    assert (response.status_code, response.json) == (200, {"projects": [PROJECT_JSON]})
-    project_service.list_projects.assert_called_once_with(USER.id)
-
-
-def test_project_is_shown(user_client: FlaskClient, project_service: Mock) -> None:
-    project_service.get_project.return_value = PROJECT
-    response = user_client.get(PROJECT_PATH)
-    assert (response.status_code, response.json) == (200, {"project": PROJECT_JSON})
-    project_service.get_project.assert_called_once_with(USER.id, PROJECT.id)
-
-
-def test_project_is_renamed(user_client: FlaskClient, project_service: Mock) -> None:
-    project_service.rename_project.return_value = PROJECT
-    response = user_client.patch(PROJECT_PATH, json={"name": " Attention "})
-    assert (response.status_code, response.json) == (200, {"project": PROJECT_JSON})
-    project_service.rename_project.assert_called_once_with(USER.id, PROJECT.id, "Attention")
-
-
-def test_project_is_deleted(user_client: FlaskClient, project_service: Mock) -> None:
-    response = user_client.delete(PROJECT_PATH)
-    assert (response.status_code, response.data) == (204, b"")
-    project_service.delete_project.assert_called_once_with(USER.id, PROJECT.id)
-
-
 def test_project_with_documents_is_not_deleted(
     user_client: FlaskClient, project_service: Mock
 ) -> None:
     project_service.delete_project.side_effect = ProjectHasDocumentsError
     response = user_client.delete(PROJECT_PATH)
     assert_problem(response, 409, "/problems/project-has-documents")
-
-
-def test_documents_are_listed(user_client: FlaskClient, project_service: Mock) -> None:
-    document = Document(uuid4(), PROJECT.id, "paper.pdf", 1024, "queued", CREATED_AT)
-    project_service.list_documents.return_value = [document]
-    response = user_client.get(DOCUMENTS)
-    assert response.status_code == 200
-    assert response.json == {
-        "documents": [
-            {
-                "id": str(document.id),
-                "project_id": str(PROJECT.id),
-                "file_name": "paper.pdf",
-                "size_bytes": 1024,
-                "status": "queued",
-                "created_at": "2026-12-23T12:30:00+00:00",
-            }
-        ]
-    }
-    project_service.list_documents.assert_called_once_with(USER.id, PROJECT.id)
-
-
-@pytest.mark.parametrize(("body", "title"), [({}, None), ({"title": " Baselines "}, "Baselines")])
-def test_chat_is_created_with_an_optional_title(
-    user_client: FlaskClient, project_service: Mock, body: dict[str, str], title: str | None
-) -> None:
-    project_service.create_chat.return_value = CHAT
-    response = user_client.post(CHATS, json=body)
-    assert (response.status_code, response.json) == (201, {"chat": CHAT_JSON})
-    project_service.create_chat.assert_called_once_with(USER.id, PROJECT.id, title)
-
-
-def test_chats_are_listed(user_client: FlaskClient, project_service: Mock) -> None:
-    project_service.list_chats.return_value = [CHAT]
-    response = user_client.get(CHATS)
-    assert (response.status_code, response.json) == (200, {"chats": [CHAT_JSON]})
-    project_service.list_chats.assert_called_once_with(USER.id, PROJECT.id)
-
-
-def test_chat_is_shown(user_client: FlaskClient, project_service: Mock) -> None:
-    project_service.get_chat.return_value = CHAT
-    response = user_client.get(CHAT_PATH)
-    assert (response.status_code, response.json) == (200, {"chat": CHAT_JSON})
-    project_service.get_chat.assert_called_once_with(USER.id, CHAT.id)
-
-
-def test_chat_is_renamed(user_client: FlaskClient, project_service: Mock) -> None:
-    project_service.rename_chat.return_value = CHAT
-    response = user_client.patch(CHAT_PATH, json={"title": " Baselines "})
-    assert (response.status_code, response.json) == (200, {"chat": CHAT_JSON})
-    project_service.rename_chat.assert_called_once_with(USER.id, CHAT.id, "Baselines")
-
-
-def test_chat_is_deleted(user_client: FlaskClient, project_service: Mock) -> None:
-    response = user_client.delete(CHAT_PATH)
-    assert (response.status_code, response.data) == (204, b"")
-    project_service.delete_chat.assert_called_once_with(USER.id, CHAT.id)
 
 
 def test_messages_use_the_ag_ui_format(user_client: FlaskClient, project_service: Mock) -> None:

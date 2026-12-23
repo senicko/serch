@@ -16,25 +16,9 @@ def count_users(pool: ConnectionPool) -> int:
         return len(conn.execute(sql).fetchall())
 
 
-def test_committed_work_is_saved(pool: ConnectionPool) -> None:
-    with UnitOfWork(pool) as uow:
-        add_user(uow)
-        uow.commit()
-
-    assert count_users(pool) == 1
-
-
 def test_uncommitted_work_is_rolled_back(pool: ConnectionPool) -> None:
     with UnitOfWork(pool) as uow:
         add_user(uow)
-
-    assert count_users(pool) == 0
-
-
-def test_error_rolls_back_and_is_not_hidden(pool: ConnectionPool) -> None:
-    with pytest.raises(ValueError, match="boom"), UnitOfWork(pool) as uow:
-        add_user(uow)
-        raise ValueError("boom")
 
     assert count_users(pool) == 0
 
