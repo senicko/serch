@@ -6,9 +6,9 @@ import {
   answerLoginRequired,
   answerProblem,
   stubApi,
-} from "./support/api";
-import { openApp } from "./support/app";
-import { USER } from "./support/workspace";
+} from "../../support/api";
+import { openApp } from "../../support/app";
+import { USER } from "../../support/workspace";
 
 /** Opens the login page and asks for a code, which belongs to the first login. */
 async function requestLoginCode(answers: Parameters<typeof stubApi>[0] = {}) {

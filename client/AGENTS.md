@@ -62,5 +62,9 @@ General rules are under Naming in the root `AGENTS.md`.
 
 What to test and how is in `docs/tests.md` at the repository root. Read it first.
 
-- `tests/*.test.ts` and `tests/*.test.tsx`, run once with `pnpm test`. Vitest in jsdom, with Testing Library. Helpers go in `tests/support/`.
+- `pnpm test` runs all tests once. Vitest in jsdom, with Testing Library.
+- Folders mirror `src/`. A test of one module has its path: `src/lib/url.ts` → `tests/lib/url.test.ts`.
+- A test of something the user does goes in its feature and is named after the action: `tests/features/projects/delete-project.test.tsx`.
+- A test of redirects or of how a page loads or fails goes in `tests/routes/`.
+- Helpers go in `tests/support/`.
 - Use the real TanStack Query and Router. Stub only `fetch`, never our own modules or hooks.

@@ -3,9 +3,9 @@ import { expect, test } from "vitest";
 
 import { queryClient } from "@/router";
 
-import { answerProblem } from "./support/api";
-import { openApp } from "./support/app";
-import { stubWorkspaceApi } from "./support/workspace";
+import { answerProblem } from "../../support/api";
+import { openApp } from "../../support/app";
+import { stubWorkspaceApi } from "../../support/workspace";
 
 type User = ReturnType<typeof openApp>["user"];
 

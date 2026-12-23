@@ -1,9 +1,9 @@
 import { screen } from "@testing-library/react";
 import { expect, test } from "vitest";
 
-import { answerProblem } from "./support/api";
-import { openApp } from "./support/app";
-import { stubWorkspaceApi } from "./support/workspace";
+import { answerProblem } from "../support/api";
+import { openApp } from "../support/app";
+import { stubWorkspaceApi } from "../support/workspace";
 
 test.each([
   ["/chats/baselines", "This chat does not exist."],

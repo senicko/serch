@@ -1,9 +1,9 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 
-import { answerJson, answerProblem } from "./support/api";
-import { openApp } from "./support/app";
-import { stubWorkspaceApi } from "./support/workspace";
+import { answerJson, answerProblem } from "../../support/api";
+import { openApp } from "../../support/app";
+import { stubWorkspaceApi } from "../../support/workspace";
 
 async function renameBaselines(
   user: ReturnType<typeof openApp>["user"],

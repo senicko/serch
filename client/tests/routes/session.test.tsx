@@ -1,9 +1,9 @@
 import { screen, waitFor } from "@testing-library/react";
 import { expect, test } from "vitest";
 
-import { answerLoginRequired, stubApi } from "./support/api";
-import { openApp } from "./support/app";
-import { stubWorkspaceApi } from "./support/workspace";
+import { answerLoginRequired, stubApi } from "../support/api";
+import { openApp } from "../support/app";
+import { stubWorkspaceApi } from "../support/workspace";
 
 test("a logged-out visitor is sent to the login page before the app page loads", async () => {
   const { requests } = stubApi({ "GET /auth/session": answerLoginRequired });

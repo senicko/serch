@@ -3,8 +3,8 @@ import { expect, test } from "vitest";
 
 import { queryClient } from "@/router";
 
-import { openApp } from "./support/app";
-import { stubWorkspaceApi } from "./support/workspace";
+import { openApp } from "../../support/app";
+import { stubWorkspaceApi } from "../../support/workspace";
 
 test.each([
   {

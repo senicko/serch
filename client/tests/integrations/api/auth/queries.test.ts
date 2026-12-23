@@ -14,7 +14,7 @@ import {
   answerLoginRequired,
   answerProblem,
   stubApi,
-} from "./support/api";
+} from "../../../support/api";
 
 const ADA = { id: "ada", email: "ada@example.com" };
 const GRACE = { id: "grace", email: "grace@example.com" };
