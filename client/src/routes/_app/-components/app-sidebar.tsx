@@ -31,11 +31,11 @@ export function AppSidebar({ user }: AppSidebarProps) {
   return (
     <Sidebar>
       <SidebarHeader>
-        <SidebarMenu>
+        <SidebarMenu className="gap-1">
           <SidebarMenuItem>
             <SidebarMenuButton
               isActive={isStartPageOpen}
-              className="data-active:bg-sidebar-border data-active:hover:bg-sidebar-border"
+              className="data-active:bg-selected data-active:hover:bg-selected"
               render={<Link to="/" />}
             >
               <PlusIcon />

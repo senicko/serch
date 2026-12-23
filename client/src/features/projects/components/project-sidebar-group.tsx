@@ -69,7 +69,7 @@ export function ProjectSidebarGroup({
       <Collapsible open={!isCollapsed} onOpenChange={handleExpandedChange}>
         <div
           data-active={isOpen || undefined}
-          className="group/project flex items-center rounded-md pr-1 hover:bg-sidebar-accent data-active:bg-sidebar-border data-active:hover:bg-sidebar-border"
+          className="group/project flex items-center rounded-md pr-1 hover:bg-sidebar-accent data-active:bg-selected data-active:hover:bg-selected"
         >
           <SidebarGroupLabel
             className="min-w-0 flex-1 gap-2 group-hover/project:text-sidebar-foreground group-data-active/project:text-sidebar-foreground"
@@ -119,7 +119,7 @@ export function ProjectSidebarGroup({
             {createChatMutation.error.message}
           </p>
         )}
-        <CollapsibleContent>
+        <CollapsibleContent className="pt-1">
           <ProjectChats projectId={project.id} openChatId={openChatId} />
         </CollapsibleContent>
       </Collapsible>

@@ -34,7 +34,7 @@ export function ProjectChats({ projectId, openChatId }: ProjectChatsProps) {
   }
 
   return (
-    <SidebarMenu>
+    <SidebarMenu className="gap-1">
       {chats.map((chat) => (
         <ChatSidebarItem
           key={chat.id}

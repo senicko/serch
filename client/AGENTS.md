@@ -44,7 +44,9 @@ General rules are under Naming in the root `AGENTS.md`.
 # UI
 
 - Add components with `pnpm dlx shadcn@latest add <name>`. Base UI flavor: `render`, not `asChild`.
-- Keep `components/ui/` and the theme in `index.css` as shadcn ships them, except for `--destructive`, which is burgundy.
+- Keep `components/ui/` and the theme in `index.css` as shadcn ships them, except for the colors below.
+- `--destructive` is burgundy.
+- Surfaces use three grays. `--gray-background` is for pages and the sidebar, `--gray-secondary` for hover and quiet fills, and `--gray-primary` for the selected item and borders. Use them through tokens such as `bg-background`, `bg-accent` and `bg-selected`. Cards, menus and dialogs are white.
 - Theme tokens only, no raw colors. Light theme only.
 - No `useMemo` or `useCallback`: the React Compiler handles it.
 - Render model output only with `components/markdown.tsx`.
