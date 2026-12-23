@@ -72,7 +72,6 @@ def user_client(client: FlaskClient, auth_service: Mock) -> FlaskClient:
 
     auth_service.find_user.return_value = USER
     client.set_cookie("__Host-session", "token")
-
     return client
 
 

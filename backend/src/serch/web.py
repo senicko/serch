@@ -11,5 +11,4 @@ def create() -> Flask:
 
     web = build_web(Settings())
     atexit.register(web.pool.close)
-
     return web.app

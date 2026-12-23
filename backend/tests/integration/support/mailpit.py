@@ -35,5 +35,4 @@ def read_mail(recipient: str) -> str:
     """Return the text of the newest message sent to one recipient."""
 
     message_id = inbox(recipient)[0]["ID"]
-
     return json.loads(call("GET", f"/api/v1/message/{message_id}"))["Text"]

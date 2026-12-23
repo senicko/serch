@@ -33,7 +33,6 @@ def create_app(
     @app.get("/health")
     def show_health() -> ResponseReturnValue:
         check_health()
-
         return {"status": "ok"}
 
     app.register_blueprint(create_auth_blueprint(auth_service, cookie))

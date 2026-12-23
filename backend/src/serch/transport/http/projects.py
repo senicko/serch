@@ -160,14 +160,12 @@ def create_projects_blueprint(
         user = require_current_user(auth_service, cookie)
         body = parse_body(CreateProjectRequest)
         project = project_service.create_project(user.id, body.name)
-
         return {"project": format_project(project)}, 201
 
     @blueprint.get("/projects")
     def list_projects() -> ResponseReturnValue:
         user = require_current_user(auth_service, cookie)
         projects = project_service.list_projects(user.id)
-
         return {"projects": [format_project(project) for project in projects]}
 
     @blueprint.get("/projects/<uuid:project_id>")
@@ -175,7 +173,6 @@ def create_projects_blueprint(
     def show_project(project_id: UUID) -> ResponseReturnValue:
         user = require_current_user(auth_service, cookie)
         project = project_service.get_project(user.id, project_id)
-
         return {"project": format_project(project)}
 
     @blueprint.patch("/projects/<uuid:project_id>")
@@ -184,7 +181,6 @@ def create_projects_blueprint(
         user = require_current_user(auth_service, cookie)
         body = parse_body(RenameProjectRequest)
         project = project_service.rename_project(user.id, project_id, body.name)
-
         return {"project": format_project(project)}
 
     @blueprint.delete("/projects/<uuid:project_id>")
@@ -199,7 +195,6 @@ def create_projects_blueprint(
     def list_documents(project_id: UUID) -> ResponseReturnValue:
         user = require_current_user(auth_service, cookie)
         documents = project_service.list_documents(user.id, project_id)
-
         return {"documents": [format_document(document) for document in documents]}
 
     @blueprint.post("/projects/<uuid:project_id>/chats")
@@ -208,7 +203,6 @@ def create_projects_blueprint(
         user = require_current_user(auth_service, cookie)
         body = parse_body(CreateChatRequest)
         chat = project_service.create_chat(user.id, project_id, body.title)
-
         return {"chat": format_chat(chat)}, 201
 
     @blueprint.get("/projects/<uuid:project_id>/chats")
@@ -216,7 +210,6 @@ def create_projects_blueprint(
     def list_chats(project_id: UUID) -> ResponseReturnValue:
         user = require_current_user(auth_service, cookie)
         chats = project_service.list_chats(user.id, project_id)
-
         return {"chats": [format_chat(chat) for chat in chats]}
 
     @blueprint.get("/chats/<uuid:chat_id>")
@@ -224,7 +217,6 @@ def create_projects_blueprint(
     def show_chat(chat_id: UUID) -> ResponseReturnValue:
         user = require_current_user(auth_service, cookie)
         chat = project_service.get_chat(user.id, chat_id)
-
         return {"chat": format_chat(chat)}
 
     @blueprint.patch("/chats/<uuid:chat_id>")
@@ -233,7 +225,6 @@ def create_projects_blueprint(
         user = require_current_user(auth_service, cookie)
         body = parse_body(RenameChatRequest)
         chat = project_service.rename_chat(user.id, chat_id, body.title)
-
         return {"chat": format_chat(chat)}
 
     @blueprint.delete("/chats/<uuid:chat_id>")
@@ -248,7 +239,6 @@ def create_projects_blueprint(
     def list_messages(chat_id: UUID) -> ResponseReturnValue:
         user = require_current_user(auth_service, cookie)
         messages = project_service.list_messages(user.id, chat_id)
-
         return {"messages": [format_message(message) for message in messages]}
 
     return blueprint

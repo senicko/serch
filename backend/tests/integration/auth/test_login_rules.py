@@ -32,7 +32,6 @@ class MemoryMailer:
     def get_last_login_code(self) -> str:
         match = re.search(r"\b\d{6}\b", self.sent[-1][1])
         assert match is not None
-
         return match.group()
 
 
@@ -58,7 +57,6 @@ def log_in_with_new_code(
     login_id = auth_service.request_login_code(email)
     session = auth_service.log_in(login_id, mailer.get_last_login_code())
     assert session is not None
-
     return session.token
 
 

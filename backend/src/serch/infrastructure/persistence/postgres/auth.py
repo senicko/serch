@@ -26,7 +26,6 @@ class PostgresAuthRepo:
 
         with self._connection.cursor(row_factory=scalar_row) as cursor:
             cursor.execute(sql, (email, age))
-
             return require_row(cursor.fetchone())
 
     def add_login_code(self, email: str, code_hash: bytes, lifetime: timedelta) -> UUID:

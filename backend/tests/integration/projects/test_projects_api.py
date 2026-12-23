@@ -38,7 +38,6 @@ def get_json(client: FlaskClient, path: str) -> dict[str, Any]:
     response = client.get(path)
     assert response.status_code == 200
     assert response.json is not None
-
     return response.json
 
 
@@ -46,7 +45,6 @@ def create_project(client: FlaskClient, name: str = "Attention") -> dict[str, st
     response = client.post("/projects", json={"name": name})
     assert response.status_code == 201
     assert response.json is not None
-
     return response.json["project"]
 
 
@@ -54,7 +52,6 @@ def create_chat(client: FlaskClient, project_id: str, **body: str) -> dict[str, 
     response = client.post(f"/projects/{project_id}/chats", json=body)
     assert response.status_code == 201
     assert response.json is not None
-
     return response.json["chat"]
 
 

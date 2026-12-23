@@ -19,7 +19,6 @@ def auth_service() -> Mock:
 
     auth_service = create_autospec(AuthService, instance=True)
     auth_service.find_user.return_value = None
-
     return auth_service
 
 

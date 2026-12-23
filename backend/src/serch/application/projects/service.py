@@ -15,7 +15,6 @@ class OwnerOnlyProjectService:
         with self.unit_of_work() as uow:
             project = uow.project_repo.add_project(user_id, name)
             uow.commit()
-
             return project
 
     def list_projects(self, user_id: UUID) -> list[Project]:
