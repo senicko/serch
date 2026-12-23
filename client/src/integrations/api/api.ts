@@ -1,6 +1,7 @@
-/** An invalid value. The pointer is a JSON Pointer into the request body. */
+/** An invalid value in a request body. */
 export interface FieldError {
   detail: string;
+  /** JSON Pointer to the value in the request body. */
   pointer: string;
 }
 
@@ -16,11 +17,9 @@ export interface ProblemDetails {
 /** Problem type used when the API could not be reached or gave an unreadable answer. */
 export const UNAVAILABLE_PROBLEM = "unavailable";
 
-/**
- * A request the API refused or could not answer.
- * The type identifies the problem. The message is meant for the user.
- */
+/** A request the API refused or could not answer. The message is meant for the user. */
 export class ApiError extends Error {
+  /** Identifies the kind of problem. */
   readonly type: string;
   readonly status: number;
   readonly errors: FieldError[];

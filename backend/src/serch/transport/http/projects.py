@@ -54,8 +54,6 @@ class RenameProjectRequest(BaseModel):
 
 
 class CreateChatRequest(BaseModel):
-    """`title` is None only if it was left out. An explicit null is invalid."""
-
     title: Label | None = None
 
     @field_validator("title", mode="before")

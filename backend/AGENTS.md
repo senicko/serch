@@ -39,9 +39,12 @@ General rules are under Naming in the root `AGENTS.md`.
 
 # Python comments
 
+General rules are under Comments in the root `AGENTS.md`.
+
 - Docstrings only, written as reference documentation: behaviour, return value, raised exceptions.
 - Start multiline docstrings on the line below the opening `"""`. Keep one-line docstrings on a single line.
 - Leave a newline after `"""` comment of function bodies.
+- Document a field with a docstring on the line below it.
 - No inline comments, narration or rationale.
 
 # Tests

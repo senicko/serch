@@ -36,9 +36,10 @@ class Document:
 
 @dataclass(frozen=True)
 class Message:
-    """A question from the user or a final answer. `citations` holds chunk IDs."""
+    """A question from the user or a final answer."""
 
     id: UUID
     role: MessageRole
     content: str
     citations: list[str]
+    """IDs of the cited chunks."""

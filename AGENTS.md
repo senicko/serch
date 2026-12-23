@@ -9,6 +9,15 @@ Rules for each side are in `backend/AGENTS.md` and `client/AGENTS.md`.
 - Do not repeat what the owner says: `SessionCookie.read`, not `SessionCookie.read_session_cookie`.
 - API paths, JSON fields, problem types and database names are contracts. Do not rename them for style.
 
+# Comments
+
+These apply to Python docstrings and JSDoc.
+
+- A comment describes the thing it is attached to. It must make sense in an editor tooltip, where the code around it is not visible.
+- The first sentence says what the thing is or does. Never open with a detail, an edge case or one field: not "`title` is None only if it was left out" on `CreateChatRequest`.
+- Put a note about one field on that field, not on its class.
+- Leave the comment out if the name and types already say it, or if it only repeats a check in the code.
+
 # Domain terms
 
 Use these names in code, docs and UI texts. Contracts and names fixed by a library, such as AG-UI's `threadId`, stay as they are.

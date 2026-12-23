@@ -7,14 +7,14 @@ from serch.domain.auth.models import NewSession
 
 @dataclass(frozen=True)
 class SessionCookie:
-    """
-    The cookie that holds the session token.
-
-    `secure` limits it to HTTPS and to the exact host that set it. Browsers based on WebKit
-    refuse secure cookies on `http://localhost`.
-    """
+    """The cookie that holds the session token."""
 
     secure: bool
+    """
+    Whether the cookie is limited to HTTPS and to the exact host that set it.
+
+    Browsers based on WebKit refuse secure cookies on `http://localhost`.
+    """
 
     @property
     def name(self) -> str:

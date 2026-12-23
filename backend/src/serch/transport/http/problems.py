@@ -10,10 +10,11 @@ CONTENT_TYPE = "application/problem+json"
 
 
 class FieldError(TypedDict):
-    """An invalid value. `pointer` is a JSON Pointer into the request body."""
+    """An invalid value in a request body."""
 
     detail: str
     pointer: str
+    """JSON Pointer to the value in the request body."""
 
 
 class ProblemDetails(TypedDict):
@@ -27,12 +28,7 @@ class ProblemDetails(TypedDict):
 
 
 class Problem(Exception):
-    """
-    Raised by a controller to end the request with a specific problem type.
-
-    `slug` identifies the problem to clients and must not change. `title` is the same for every
-    occurrence, while `detail` explains this one.
-    """
+    """Raised by a controller to end the request with a specific problem type."""
 
     def __init__(
         self,
@@ -42,6 +38,15 @@ class Problem(Exception):
         detail: str,
         errors: Sequence[FieldError] = (),
     ) -> None:
+        """
+        Build the problem details to send to the client.
+
+        Args:
+            slug: Identifies the problem type to clients. Must not change.
+            title: Names the problem type. The same for every occurrence.
+            detail: Explains this occurrence to the user.
+        """
+
         super().__init__(title)
 
         self.details = ProblemDetails(

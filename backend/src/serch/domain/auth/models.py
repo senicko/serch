@@ -19,8 +19,10 @@ class LoginCode:
 
 @dataclass(frozen=True)
 class NewSession:
-    """A created session. `token` is not stored and cannot be retrieved again."""
+    """A session that was just created, with the token that grants access to it."""
 
     token: str = field(repr=False)
+    """The plain token. Only its hash is stored, so it cannot be retrieved again."""
+
     user: User
     lifetime: timedelta
