@@ -1,0 +1,44 @@
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Literal
+from uuid import UUID
+
+type DocumentStatus = Literal["queued", "processing", "searchable", "complete", "failed"]
+type MessageRole = Literal["user", "assistant"]
+
+
+@dataclass(frozen=True)
+class Project:
+    id: UUID
+    name: str
+    created_at: datetime
+
+
+@dataclass(frozen=True)
+class Chat:
+    id: UUID
+    project_id: UUID
+    title: str
+    created_at: datetime
+
+
+@dataclass(frozen=True)
+class Document:
+    """An uploaded file and how far its ingestion has come."""
+
+    id: UUID
+    project_id: UUID
+    file_name: str
+    size_bytes: int
+    status: DocumentStatus
+    created_at: datetime
+
+
+@dataclass(frozen=True)
+class Message:
+    """A question from the user or a final answer. `citations` holds chunk IDs."""
+
+    id: UUID
+    role: MessageRole
+    content: str
+    citations: list[str]
