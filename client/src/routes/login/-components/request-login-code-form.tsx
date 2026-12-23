@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import { INVALID_REQUEST_PROBLEM } from "@/features/auth/api";
+import { INVALID_REQUEST_PROBLEM } from "@/integrations/api/auth/requests";
 import { ApiError } from "@/integrations/api";
 
 import { useRequestLoginCodeMutation } from "../-hooks/use-request-login-code-mutation";

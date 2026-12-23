@@ -1,13 +1,16 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 
-import { chatQueryOptions, removeProjectChats } from "@/features/chats/queries";
-import { deleteProject } from "@/features/projects/api";
+import {
+  chatQueryOptions,
+  removeProjectChats,
+} from "@/integrations/api/chats/queries";
+import { deleteProject } from "@/integrations/api/projects/requests";
 import {
   documentsQueryOptions,
   projectQueryOptions,
   projectsQueryOptions,
-} from "@/features/projects/queries";
+} from "@/integrations/api/projects/queries";
 
 /**
  * Deletes a project and drops everything cached for it.

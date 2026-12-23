@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 
-import { getProject, listDocuments, listProjects } from "./api";
+import { getProject, listDocuments, listProjects } from "./requests";
 
 export const projectKeys = {
   list: ["projects", "list"] as const,

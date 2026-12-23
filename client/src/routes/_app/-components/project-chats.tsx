@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { SidebarMenu, SidebarMenuSkeleton } from "@/components/ui/sidebar";
-import { chatsQueryOptions } from "@/features/chats/queries";
+import { chatsQueryOptions } from "@/integrations/api/chats/queries";
 
 import { ChatSidebarItem } from "./chat-sidebar-item";
 import { SidebarLoadError } from "./sidebar-load-error";

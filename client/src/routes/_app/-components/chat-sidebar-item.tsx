@@ -8,7 +8,10 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
-import { MAX_CHAT_TITLE_LENGTH, type Chat } from "@/features/chats/api";
+import {
+  MAX_CHAT_TITLE_LENGTH,
+  type Chat,
+} from "@/integrations/api/chats/requests";
 
 import { useDeleteChatMutation } from "../-hooks/use-delete-chat-mutation";
 import { useRenameChatMutation } from "../-hooks/use-rename-chat-mutation";

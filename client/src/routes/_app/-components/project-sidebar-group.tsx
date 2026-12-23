@@ -13,7 +13,10 @@ import {
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { SidebarGroup, SidebarGroupLabel } from "@/components/ui/sidebar";
 import { Spinner } from "@/components/ui/spinner";
-import { MAX_PROJECT_NAME_LENGTH, type Project } from "@/features/projects/api";
+import {
+  MAX_PROJECT_NAME_LENGTH,
+  type Project,
+} from "@/integrations/api/projects/requests";
 
 import { useCreateChatMutation } from "../-hooks/use-create-chat-mutation";
 import { useDeleteProjectMutation } from "../-hooks/use-delete-project-mutation";

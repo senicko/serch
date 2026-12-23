@@ -9,7 +9,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
-import type { User } from "@/features/auth/api";
+import type { User } from "@/integrations/api/auth/requests";
 
 import { useCloseSidebarOnNavigation } from "../-hooks/use-close-sidebar-on-navigation";
 import { AppSidebarFooter } from "./app-sidebar-footer";

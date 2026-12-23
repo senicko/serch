@@ -7,7 +7,7 @@ import {
 } from "@tanstack/react-router";
 
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
-import { currentUserQueryOptions } from "@/features/auth/queries";
+import { currentUserQueryOptions } from "@/integrations/api/auth/queries";
 
 import { AppSidebar } from "./-components/app-sidebar";
 

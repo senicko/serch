@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { QueryClient } from "@tanstack/react-query";
 
-import { chatKeys, removeProjectChats } from "../src/features/chats/queries.ts";
+import {
+  chatKeys,
+  removeProjectChats,
+} from "../src/integrations/api/chats/queries.ts";
 
 test("removing the chats of a project keeps those of other projects", () => {
   const queryClient = new QueryClient();

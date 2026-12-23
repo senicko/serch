@@ -6,7 +6,7 @@ import {
   CardDescription,
   CardHeader,
 } from "@/components/ui/card";
-import type { Message } from "@/features/chats/api";
+import type { Message } from "@/integrations/api/chats/requests";
 
 interface MessageListProps {
   messages: Message[];

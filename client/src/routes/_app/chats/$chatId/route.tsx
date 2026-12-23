@@ -5,7 +5,7 @@ import { RouteNotFound } from "@/components/route-not-found";
 import {
   chatQueryOptions,
   messagesQueryOptions,
-} from "@/features/chats/queries";
+} from "@/integrations/api/chats/queries";
 import { isNotFoundError } from "@/integrations/api";
 
 import { Page } from "../../-components/page";

@@ -7,7 +7,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { currentUserQueryOptions } from "@/features/auth/queries";
+import { currentUserQueryOptions } from "@/integrations/api/auth/queries";
 import { usePendingLoginStore } from "./-store/use-pending-login-store";
 
 import { LoginCodeForm } from "./-components/login-code-form";

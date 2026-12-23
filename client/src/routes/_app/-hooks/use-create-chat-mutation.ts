@@ -1,8 +1,11 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 
-import { createChat } from "@/features/chats/api";
-import { chatQueryOptions, chatsQueryOptions } from "@/features/chats/queries";
+import { createChat } from "@/integrations/api/chats/requests";
+import {
+  chatQueryOptions,
+  chatsQueryOptions,
+} from "@/integrations/api/chats/queries";
 
 import { useCollapsedProjectsStore } from "../-store/use-collapsed-projects-store";
 

@@ -6,7 +6,7 @@ import { RouteNotFound } from "@/components/route-not-found";
 import {
   isLoginRequiredError,
   replaceCurrentUser,
-} from "@/features/auth/queries";
+} from "@/integrations/api/auth/queries";
 import { ApiError } from "@/integrations/api";
 import { routeTree } from "@/routeTree.gen";
 

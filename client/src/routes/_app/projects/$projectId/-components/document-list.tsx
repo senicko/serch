@@ -6,7 +6,7 @@ import {
   ItemGroup,
   ItemTitle,
 } from "@/components/ui/item";
-import type { ProjectDocument } from "@/features/projects/api";
+import type { ProjectDocument } from "@/integrations/api/projects/requests";
 
 interface DocumentListProps {
   documents: ProjectDocument[];

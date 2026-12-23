@@ -7,7 +7,7 @@ import {
   SidebarMenuItem,
   SidebarMenuSkeleton,
 } from "@/components/ui/sidebar";
-import { projectsQueryOptions } from "@/features/projects/queries";
+import { projectsQueryOptions } from "@/integrations/api/projects/queries";
 
 import { ProjectSidebarGroup } from "./project-sidebar-group";
 import { SidebarLoadError } from "./sidebar-load-error";

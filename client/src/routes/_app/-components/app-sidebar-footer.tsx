@@ -3,7 +3,7 @@ import { LogOutIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SidebarFooter } from "@/components/ui/sidebar";
 import { Spinner } from "@/components/ui/spinner";
-import type { User } from "@/features/auth/api";
+import type { User } from "@/integrations/api/auth/requests";
 
 import { useLogOutMutation } from "../-hooks/use-log-out-mutation";
 

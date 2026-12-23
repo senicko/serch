@@ -5,7 +5,7 @@ import { RouteNotFound } from "@/components/route-not-found";
 import {
   documentsQueryOptions,
   projectQueryOptions,
-} from "@/features/projects/queries";
+} from "@/integrations/api/projects/queries";
 import { isNotFoundError } from "@/integrations/api";
 
 import { Page } from "../../-components/page";

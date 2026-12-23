@@ -1,12 +1,12 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 
-import { deleteChat, type Chat } from "@/features/chats/api";
+import { deleteChat, type Chat } from "@/integrations/api/chats/requests";
 import {
   chatQueryOptions,
   chatsQueryOptions,
   messagesQueryOptions,
-} from "@/features/chats/queries";
+} from "@/integrations/api/chats/queries";
 
 /** Deletes a chat and drops everything cached for it. Opens its project if the chat was open. */
 export function useDeleteChatMutation(chat: Chat) {

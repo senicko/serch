@@ -8,7 +8,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { MAX_PROJECT_NAME_LENGTH } from "@/features/projects/api";
+import { MAX_PROJECT_NAME_LENGTH } from "@/integrations/api/projects/requests";
 
 import { useCreateProjectMutation } from "../-hooks/use-create-project-mutation";
 

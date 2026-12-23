@@ -1,18 +1,20 @@
 # Structure
 
-| Path               | Holds                                                  |
-| ------------------ | ------------------------------------------------------ |
-| `components/ui/`   | shadcn primitives                                      |
-| `components/`      | Generic building blocks                                |
-| `features/<name>/` | API calls and queries, plus `store/` for shared state  |
-| `hooks/`           | Hooks that shadcn primitives need                      |
-| `integrations/`    | External services: an interface and its implementation |
-| `lib/`             | Feature-agnostic utilities                             |
-| `routes/`          | TanStack Router file routes                            |
+| Path               | Holds                                               |
+| ------------------ | --------------------------------------------------- |
+| `components/ui/`   | shadcn primitives                                   |
+| `components/`      | Generic building blocks                             |
+| `features/<name>/` | UI and app behavior shared by routes, plus `store/` |
+| `hooks/`           | Hooks that shadcn primitives need                   |
+| `integrations/`    | Access to external systems, one folder per system   |
+| `lib/`             | Feature-agnostic utilities                          |
+| `routes/`          | TanStack Router file routes                         |
 
 - Code used by one route stays next to it in `-components/`, `-hooks/`, `-store/` and `-utils/`. Move it up once it is shared.
 - Routes are folders with a `route.tsx`. Pathless layouts start with `_`.
 - Do not edit `src/routeTree.gen.ts`.
+- `integrations/api/` is our own API. The client is at its root, and each resource has a folder with `requests.ts` and `queries.ts`.
+- Features and routes reach external systems only through `integrations/`.
 
 # Naming
 
@@ -31,7 +33,7 @@ General rules are under Naming in the root `AGENTS.md`.
 
 # State
 
-- Server state: TanStack Query. Keys and `queryOptions` live with the feature.
+- Server state: TanStack Query. Keys and `queryOptions` live in the `queries.ts` of the integration.
 - Client state: zustand, one store per file, with named actions.
 - Decide on API errors by `ApiError.type`, never by text.
 

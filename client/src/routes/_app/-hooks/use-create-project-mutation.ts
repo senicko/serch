@@ -1,11 +1,11 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 
-import { createProject } from "@/features/projects/api";
+import { createProject } from "@/integrations/api/projects/requests";
 import {
   projectQueryOptions,
   projectsQueryOptions,
-} from "@/features/projects/queries";
+} from "@/integrations/api/projects/queries";
 
 /** Creates a project and opens it. */
 export function useCreateProjectMutation() {

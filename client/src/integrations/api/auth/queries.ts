@@ -2,7 +2,7 @@ import { queryOptions, type QueryClient } from "@tanstack/react-query";
 
 import { ApiError } from "@/integrations/api";
 
-import { getCurrentUser, LOGIN_REQUIRED_PROBLEM, type User } from "./api";
+import { getCurrentUser, LOGIN_REQUIRED_PROBLEM, type User } from "./requests";
 
 export const authKeys = {
   user: ["auth", "user"] as const,

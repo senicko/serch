@@ -1,6 +1,6 @@
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 
-import { getChat, listChats, listMessages, type Chat } from "./api";
+import { getChat, listChats, listMessages, type Chat } from "./requests";
 
 export const chatKeys = {
   details: ["chats", "detail"] as const,
