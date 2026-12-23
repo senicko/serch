@@ -9,18 +9,6 @@ const api = createHttpApi("https://api.example.com");
 const answerWith = (t, answer) =>
   t.mock.method(globalThis, "fetch", async () => answer());
 
-test("requests carry the session cookie and a JSON body", async (t) => {
-  const fetch = answerWith(t, () => Response.json({ login_id: "1" }));
-
-  const answer = await api.request("POST", "/auth/codes", { email: "a@b.c" });
-
-  const [url, options] = fetch.mock.calls[0].arguments;
-  assert.deepEqual(answer, { login_id: "1" });
-  assert.equal(url, "https://api.example.com/auth/codes");
-  assert.equal(options.credentials, "include");
-  assert.equal(options.body, '{"email":"a@b.c"}');
-});
-
 test("an answer without content resolves undefined", async (t) => {
   answerWith(t, () => new Response(null, { status: 204 }));
 

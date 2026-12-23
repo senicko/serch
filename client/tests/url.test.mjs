@@ -5,6 +5,7 @@ import { isDataUrl, isWebUrl } from "../src/lib/url.ts";
 
 test("only http and https addresses are web addresses", () => {
   assert.ok(isWebUrl("https://example.com"));
+  assert.ok(isWebUrl("http://example.com"));
   assert.ok(!isWebUrl("javascript:alert(1)"));
   assert.ok(!isWebUrl("/projects"));
 });
