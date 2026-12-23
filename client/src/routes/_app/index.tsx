@@ -3,11 +3,11 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { EmptyList } from "@/components/empty-list";
 import { Button } from "@/components/ui/button";
+import { CreateProjectDialog } from "@/features/projects/components/create-project-dialog";
+import { ProjectPicker } from "@/features/projects/components/project-picker";
 import { projectsQueryOptions } from "@/integrations/api/projects/queries";
 
-import { CreateProjectDialog } from "./-components/create-project-dialog";
 import { Page } from "./-components/page";
-import { ProjectPicker } from "./-components/project-picker";
 
 export const Route = createFileRoute("/_app/")({
   loader: ({ context: { queryClient } }) =>

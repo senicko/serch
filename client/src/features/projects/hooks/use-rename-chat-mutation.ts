@@ -1,10 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { renameChat } from "@/integrations/api/chats/requests";
 import {
   chatQueryOptions,
   chatsQueryOptions,
 } from "@/integrations/api/chats/queries";
+import { renameChat } from "@/integrations/api/chats/requests";
 
 export function useRenameChatMutation(chatId: string) {
   const queryClient = useQueryClient();

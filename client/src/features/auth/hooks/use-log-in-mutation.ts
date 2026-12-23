@@ -1,9 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 
-import { logIn } from "@/integrations/api/auth/requests";
 import { replaceCurrentUser } from "@/integrations/api/auth/queries";
-import { usePendingLoginStore } from "../-store/use-pending-login-store";
+import { logIn } from "@/integrations/api/auth/requests";
+
+import { usePendingLoginStore } from "../store/use-pending-login-store";
 
 /** Exchanges a code for a session and opens the app. */
 export function useLogInMutation(loginId: string) {

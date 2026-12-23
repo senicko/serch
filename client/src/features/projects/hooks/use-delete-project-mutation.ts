@@ -5,12 +5,12 @@ import {
   chatQueryOptions,
   removeProjectChats,
 } from "@/integrations/api/chats/queries";
-import { deleteProject } from "@/integrations/api/projects/requests";
 import {
   documentsQueryOptions,
   projectQueryOptions,
   projectsQueryOptions,
 } from "@/integrations/api/projects/queries";
+import { deleteProject } from "@/integrations/api/projects/requests";
 
 /**
  * Deletes a project and drops everything cached for it.

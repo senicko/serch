@@ -2,7 +2,7 @@ import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 
-import { useCreateChatMutation } from "../../../-hooks/use-create-chat-mutation";
+import { useCreateChatMutation } from "../hooks/use-create-chat-mutation";
 
 interface CreateChatButtonProps {
   projectId: string;

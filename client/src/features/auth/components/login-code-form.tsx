@@ -16,10 +16,10 @@ import {
   InputOTPSlot,
 } from "@/components/ui/input-otp";
 import { Spinner } from "@/components/ui/spinner";
-import { usePendingLoginStore } from "../-store/use-pending-login-store";
 
-import { useLogInMutation } from "../-hooks/use-log-in-mutation";
-import { useRequestLoginCodeMutation } from "../-hooks/use-request-login-code-mutation";
+import { usePendingLoginStore } from "../store/use-pending-login-store";
+import { useLogInMutation } from "../hooks/use-log-in-mutation";
+import { useRequestLoginCodeMutation } from "../hooks/use-request-login-code-mutation";
 
 const LOGIN_CODE_LENGTH = 6;
 
@@ -59,7 +59,6 @@ export function LoginCodeForm({ email, loginId }: LoginCodeFormProps) {
 
   const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
-
     form.handleSubmit();
   };
 

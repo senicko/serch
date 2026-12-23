@@ -7,11 +7,10 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { LoginCodeForm } from "@/features/auth/components/login-code-form";
+import { RequestLoginCodeForm } from "@/features/auth/components/request-login-code-form";
+import { usePendingLoginStore } from "@/features/auth/store/use-pending-login-store";
 import { currentUserQueryOptions } from "@/integrations/api/auth/queries";
-import { usePendingLoginStore } from "./-store/use-pending-login-store";
-
-import { LoginCodeForm } from "./-components/login-code-form";
-import { RequestLoginCodeForm } from "./-components/request-login-code-form";
 
 export const Route = createFileRoute("/login")({
   beforeLoad: async ({ context: { queryClient } }) => {

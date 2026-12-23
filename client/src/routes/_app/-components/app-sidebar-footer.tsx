@@ -3,9 +3,8 @@ import { LogOutIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SidebarFooter } from "@/components/ui/sidebar";
 import { Spinner } from "@/components/ui/spinner";
+import { useLogOutMutation } from "@/features/auth/hooks/use-log-out-mutation";
 import type { User } from "@/integrations/api/auth/requests";
-
-import { useLogOutMutation } from "../-hooks/use-log-out-mutation";
 
 interface AppSidebarFooterProps {
   user: User;

@@ -1,13 +1,13 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 
-import { createChat } from "@/integrations/api/chats/requests";
 import {
   chatQueryOptions,
   chatsQueryOptions,
 } from "@/integrations/api/chats/queries";
+import { createChat } from "@/integrations/api/chats/requests";
 
-import { useCollapsedProjectsStore } from "../-store/use-collapsed-projects-store";
+import { useCollapsedProjectsStore } from "../store/use-collapsed-projects-store";
 
 /** Creates a chat in the given project, opens it and shows it in the sidebar. */
 export function useCreateChatMutation() {

@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/dialog";
 import { MAX_PROJECT_NAME_LENGTH } from "@/integrations/api/projects/requests";
 
-import { useCreateProjectMutation } from "../-hooks/use-create-project-mutation";
+import { useCreateProjectMutation } from "../hooks/use-create-project-mutation";
 
 interface CreateProjectDialogProps {
   /** The button that opens the dialog. */

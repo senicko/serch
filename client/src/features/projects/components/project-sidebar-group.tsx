@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { ChevronRightIcon, PlusIcon } from "lucide-react";
 
 import { DeleteDialog } from "@/components/delete-dialog";
+import { RenameDeleteMenu } from "@/components/rename-delete-menu";
 import { RenameDialog } from "@/components/rename-dialog";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,12 +19,11 @@ import {
   type Project,
 } from "@/integrations/api/projects/requests";
 
-import { useCreateChatMutation } from "../-hooks/use-create-chat-mutation";
-import { useDeleteProjectMutation } from "../-hooks/use-delete-project-mutation";
-import { useRenameProjectMutation } from "../-hooks/use-rename-project-mutation";
-import { useCollapsedProjectsStore } from "../-store/use-collapsed-projects-store";
+import { useCreateChatMutation } from "../hooks/use-create-chat-mutation";
+import { useDeleteProjectMutation } from "../hooks/use-delete-project-mutation";
+import { useRenameProjectMutation } from "../hooks/use-rename-project-mutation";
+import { useCollapsedProjectsStore } from "../store/use-collapsed-projects-store";
 import { ProjectChats } from "./project-chats";
-import { RenameDeleteMenu } from "./rename-delete-menu";
 
 const PROJECT_ACTION_CLASS_NAME =
   "group-focus-within/project:opacity-100 group-hover/project:opacity-100 aria-expanded:opacity-100 md:opacity-0 pointer-coarse:opacity-100";

@@ -10,10 +10,10 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import { INVALID_REQUEST_PROBLEM } from "@/integrations/api/auth/requests";
 import { ApiError } from "@/integrations/api";
+import { INVALID_REQUEST_PROBLEM } from "@/integrations/api/auth/requests";
 
-import { useRequestLoginCodeMutation } from "../-hooks/use-request-login-code-mutation";
+import { useRequestLoginCodeMutation } from "../hooks/use-request-login-code-mutation";
 
 function getLoginCodeErrorMessage(error: Error) {
   return error instanceof ApiError && error.type === INVALID_REQUEST_PROBLEM

@@ -1,10 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { renameProject } from "@/integrations/api/projects/requests";
 import {
   projectQueryOptions,
   projectsQueryOptions,
 } from "@/integrations/api/projects/queries";
+import { renameProject } from "@/integrations/api/projects/requests";
 
 export function useRenameProjectMutation(projectId: string) {
   const queryClient = useQueryClient();

@@ -3,7 +3,7 @@ import { FieldError } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import type { Project } from "@/integrations/api/projects/requests";
 
-import { useCreateChatMutation } from "../-hooks/use-create-chat-mutation";
+import { useCreateChatMutation } from "../hooks/use-create-chat-mutation";
 
 interface ProjectPickerProps {
   projects: Project[];

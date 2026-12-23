@@ -2,16 +2,16 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 
 import { RouteNotFound } from "@/components/route-not-found";
+import { CreateChatButton } from "@/features/projects/components/create-chat-button";
+import { DocumentList } from "@/features/projects/components/document-list";
+import { isNotFoundError } from "@/integrations/api";
 import {
   documentsQueryOptions,
   projectQueryOptions,
 } from "@/integrations/api/projects/queries";
-import { isNotFoundError } from "@/integrations/api";
 
 import { Page } from "../../-components/page";
 import { PageSection } from "../../-components/page-section";
-import { CreateChatButton } from "./-components/create-chat-button";
-import { DocumentList } from "./-components/document-list";
 
 export const Route = createFileRoute("/_app/projects/$projectId")({
   loader: async ({ context: { queryClient }, params: { projectId } }) => {

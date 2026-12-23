@@ -9,12 +9,12 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
+import { CreateProjectDialog } from "@/features/projects/components/create-project-dialog";
+import { ProjectGroups } from "@/features/projects/components/project-groups";
 import type { User } from "@/integrations/api/auth/requests";
 
 import { useCloseSidebarOnNavigation } from "../-hooks/use-close-sidebar-on-navigation";
 import { AppSidebarFooter } from "./app-sidebar-footer";
-import { CreateProjectDialog } from "./create-project-dialog";
-import { ProjectGroups } from "./project-groups";
 
 interface AppSidebarProps {
   user: User;

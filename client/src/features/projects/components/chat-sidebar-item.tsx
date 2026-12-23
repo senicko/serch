@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 
 import { DeleteDialog } from "@/components/delete-dialog";
+import { RenameDeleteMenu } from "@/components/rename-delete-menu";
 import { RenameDialog } from "@/components/rename-dialog";
 import {
   SidebarMenuAction,
@@ -13,9 +14,8 @@ import {
   type Chat,
 } from "@/integrations/api/chats/requests";
 
-import { useDeleteChatMutation } from "../-hooks/use-delete-chat-mutation";
-import { useRenameChatMutation } from "../-hooks/use-rename-chat-mutation";
-import { RenameDeleteMenu } from "./rename-delete-menu";
+import { useDeleteChatMutation } from "../hooks/use-delete-chat-mutation";
+import { useRenameChatMutation } from "../hooks/use-rename-chat-mutation";
 
 interface ChatSidebarItemProps {
   chat: Chat;

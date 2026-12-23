@@ -1,16 +1,20 @@
 # Structure
 
-| Path               | Holds                                               |
-| ------------------ | --------------------------------------------------- |
-| `components/ui/`   | shadcn primitives                                   |
-| `components/`      | Generic building blocks                             |
-| `features/<name>/` | UI and app behavior shared by routes, plus `store/` |
-| `hooks/`           | Hooks that shadcn primitives need                   |
-| `integrations/`    | Access to external systems, one folder per system   |
-| `lib/`             | Feature-agnostic utilities                          |
-| `routes/`          | TanStack Router file routes                         |
+| Path               | Holds                                             |
+| ------------------ | ------------------------------------------------- |
+| `components/ui/`   | shadcn primitives                                 |
+| `components/`      | Generic building blocks                           |
+| `features/<name>/` | A self-contained slice of the app, such as `auth` |
+| `hooks/`           | Hooks that shadcn primitives need                 |
+| `integrations/`    | Access to external systems, one folder per system |
+| `lib/`             | Feature-agnostic utilities                        |
+| `routes/`          | Pages and layouts as TanStack Router file routes  |
 
-- Code used by one route stays next to it in `-components/`, `-hooks/`, `-store/` and `-utils/`. Move it up once it is shared.
+- A feature exposes what routes need to use it from `components/`, `hooks/` and `store/`. Code about its subject lives there even if only one route uses it.
+- A feature never imports from `routes/` or from another feature. Its hooks may navigate to a route.
+- `features/auth/` covers logging in and out. `features/projects/` covers managing projects, their documents and their chats as items to create, list, rename and delete.
+- What happens inside an open chat, such as the prompt and the rendering of answers, belongs in `features/chat/`. Create it with the first such behavior and move the message list there. Until then the list stays next to the chat route.
+- Routes load data and compose features. Only the layout of a page stays next to its route, in `-components/` and `-hooks/`.
 - Routes are folders with a `route.tsx`. Pathless layouts start with `_`.
 - Do not edit `src/routeTree.gen.ts`.
 - `integrations/api/` is our own API. The client is at its root, and each resource has a folder with `requests.ts` and `queries.ts`.
