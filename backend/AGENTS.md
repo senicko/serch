@@ -33,6 +33,14 @@ General rules are under Naming in the root `AGENTS.md`.
 - Routes and dependencies are `async def` even if they await nothing. FastAPI runs a plain `def` in a thread on every request.
 - Open pools and other connections in a dependency with `scope="lifespan"`, never when a module is imported or an object is built.
 
+# Postgres
+
+These rules win over the `supabase-postgres-best-practices` skill where the two differ.
+
+- IDs that the database generates are `uuid DEFAULT uuidv7()`, not `bigint` identity. The function is built into Postgres 18, so do not add the `pg_uuidv7` extension.
+- Every query for a user's data checks the owner through `projects.user_id`.
+- Migrations add constraints with a plain `ALTER TABLE`, without a `DO` block that checks whether they exist. dbmate runs each migration once.
+
 # API errors
 
 - RFC 9457 problem details. Controllers raise `Problem`, never `abort`.
