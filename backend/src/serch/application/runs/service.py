@@ -8,7 +8,7 @@ from serch.application.runs.ports import RunUnitOfWork
 from serch.domain.projects.errors import ChatNotFoundError
 from serch.domain.projects.models import Message
 from serch.domain.runs.errors import RunIdTakenError, RunLostError, RunNotFoundError
-from serch.domain.runs.models import Run, RunErrorCode, RunEvent, Workflow
+from serch.domain.runs.models import Run, RunErrorCode, RunEvent, RunWithMessages, Workflow
 
 RUN_LEASE = timedelta(seconds=30)
 
@@ -56,6 +56,36 @@ class RunService:
             await uow.commit()
 
             return run
+
+    async def get_run(self, user_id: UUID, run_id: UUID) -> Run:
+        """
+        Return a run.
+
+        Raises:
+            RunNotFoundError: The user has no such run.
+        """
+
+        async with self.unit_of_work() as uow:
+            run = await uow.run_repo.find_run(user_id, run_id)
+            if run is None:
+                raise RunNotFoundError
+
+            return run
+
+    async def list_runs(self, user_id: UUID, chat_id: UUID) -> list[RunWithMessages]:
+        """
+        Return the runs of a chat with their messages, oldest first.
+
+        Raises:
+            ChatNotFoundError: The user has no such chat.
+        """
+
+        async with self.unit_of_work() as uow:
+            runs = await uow.run_repo.list_runs(user_id, chat_id)
+            if runs is None:
+                raise ChatNotFoundError
+
+            return runs
 
     async def cancel_run(self, user_id: UUID, run_id: UUID) -> None:
         """

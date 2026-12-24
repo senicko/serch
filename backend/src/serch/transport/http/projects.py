@@ -13,7 +13,7 @@ from serch.domain.projects.errors import (
     ProjectHasDocumentsError,
     ProjectNotFoundError,
 )
-from serch.domain.projects.models import Chat, Document, Message, Project
+from serch.domain.projects.models import Chat, Document, Project
 from serch.transport.http.auth import CurrentUserDep
 from serch.transport.http.problems import Problem
 
@@ -128,21 +128,6 @@ def format_document(document: Document) -> dict[str, Any]:
     }
 
 
-def format_message(message: Message) -> dict[str, Any]:
-    """Return an AG-UI message. `metadata` is left out if there are no citations."""
-
-    formatted: dict[str, Any] = {
-        "id": str(message.id),
-        "role": message.role,
-        "content": message.content,
-    }
-
-    if message.citations:
-        formatted["metadata"] = {"serch.citations": message.citations}
-
-    return formatted
-
-
 @router.post("/projects", status_code=HTTPStatus.CREATED)
 async def create_project(
     user: CurrentUserDep, project_service: ProjectServiceDep, body: CreateProjectRequest
@@ -231,11 +216,3 @@ async def delete_chat(
     user: CurrentUserDep, project_service: ProjectServiceDep, chat_id: UUID
 ) -> None:
     await project_service.delete_chat(user.id, chat_id)
-
-
-@router.get("/chats/{chat_id:uuid}/messages")
-async def list_messages(
-    user: CurrentUserDep, project_service: ProjectServiceDep, chat_id: UUID
-) -> dict[str, Any]:
-    messages = await project_service.list_messages(user.id, chat_id)
-    return {"messages": [format_message(message) for message in messages]}

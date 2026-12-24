@@ -4,7 +4,7 @@ from uuid import UUID
 
 from serch.application.projects.ports import ProjectUnitOfWork
 from serch.domain.projects.errors import ChatNotFoundError, ProjectNotFoundError
-from serch.domain.projects.models import Chat, Document, Message, Project
+from serch.domain.projects.models import Chat, Document, Project
 
 
 @dataclass(frozen=True)
@@ -154,18 +154,6 @@ class ProjectService:
                 raise ChatNotFoundError
 
             await uow.commit()
-
-    async def list_messages(self, user_id: UUID, chat_id: UUID) -> list[Message]:
-        """
-        Return the messages of a chat, oldest first.
-
-        Raises:
-            ChatNotFoundError: The user has no such chat.
-        """
-
-        async with self.unit_of_work() as uow:
-            await require_chat(uow, user_id, chat_id)
-            return await uow.chat_repo.list_messages(user_id, chat_id)
 
 
 async def require_project(uow: ProjectUnitOfWork, user_id: UUID, project_id: UUID) -> Project:

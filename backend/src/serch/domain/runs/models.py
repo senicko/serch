@@ -1,6 +1,9 @@
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
+
+from serch.domain.projects.models import Message
 
 type RunStatus = Literal["queued", "running", "completed", "interrupted", "cancelled", "failed"]
 type RunErrorCode = Literal[
@@ -34,3 +37,27 @@ class Run:
     status: RunStatus
     attempt: int
     """How many workers have claimed the run. Only the latest one may change it."""
+
+
+@dataclass(frozen=True)
+class RunEnd:
+    """How a run ended."""
+
+    status: Literal["completed", "cancelled", "failed"]
+    error_code: RunErrorCode | None
+    """Set only if the run failed."""
+
+    events: list[RunEvent] | None
+    """All events of the run, or None if it ended without a worker that could save them."""
+
+
+@dataclass(frozen=True)
+class RunWithMessages:
+    """A run as the chat page shows it."""
+
+    id: UUID
+    status: RunStatus
+    error_code: RunErrorCode | None
+    created_at: datetime
+    messages: list[Message]
+    """The question, then the answer if the run has completed."""

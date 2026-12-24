@@ -10,7 +10,7 @@ from ag_ui.core import (
     RunStartedEvent,
 )
 
-from serch.domain.runs.models import Run, RunErrorCode, RunEvent
+from serch.domain.runs.models import Run, RunEnd, RunErrorCode, RunEvent
 
 ERROR_MESSAGES: dict[RunErrorCode, str] = {
     "run-failed": "Something went wrong while answering. Ask the question again.",
@@ -42,6 +42,15 @@ def build_error_event(error_code: RunErrorCode) -> RunErrorEvent:
     """Return the last event of a run that failed."""
 
     return RunErrorEvent(message=ERROR_MESSAGES[error_code], code=error_code)
+
+
+def build_last_event(run: Run, end: RunEnd) -> RunFinishedEvent | RunErrorEvent:
+    """Return the last event of a run that ended in the given way."""
+
+    if end.status == "failed":
+        return build_error_event(end.error_code or "run-failed")
+
+    return build_finished_event(run, end.status)
 
 
 def dump_event(event: BaseEvent) -> RunEvent:
