@@ -940,7 +940,7 @@ Citations are metadata because AG-UI attaches metadata to the message itself. A 
 
 The official client enforces the order: everything opened must be closed before `RUN_FINISHED`, nothing may follow it, and an optional field is left out rather than `null`. The Python package does not check this. So we keep a few recorded streams in the repository. A backend unit test checks that the mapper still produces them, and a client test sends them through the real client.
 
-**Decision: we write the LangGraph → AG-UI mapper ourselves**, using the types and encoder from `ag-ui-protocol`. The official `ag-ui-langgraph` merged the text of two parallel researchers into one message when we tried it, and parallel research is what this project studies. It also saves messages forged by the browser into the checkpoint. The cost is a mapper to maintain. It reads `graph.astream(version="v2", subgraphs=True)`, where `ns` tells the researchers apart.
+**Decision: we write the LangGraph → AG-UI mapper ourselves**, using the types and encoder from `ag-ui-protocol`. The official `ag-ui-langgraph` (0.2.0) does not only translate events, it also runs the graph. It has no option for when checkpoints are saved, for continuing after a crash or for cancelling between nodes. It uses one ID for the chat and the graph thread, and it ends the run before we can save the answer. It can keep parallel researchers apart, but recognizes their exact start and end only for the `task` tool of Deep Agents. The cost is a mapper to maintain. It reads `graph.astream(version="v2", subgraphs=True)`, where `ns` tells the researchers apart.
 
 ### From worker to browser
 
