@@ -13,11 +13,11 @@
 - A feature exposes what routes need to use it from `components/`, `hooks/` and `store/`. Code about its subject lives there even if only one route uses it.
 - A feature never imports from `routes/` or from another feature. Its hooks may navigate to a route.
 - `features/auth/` covers logging in and out. `features/projects/` covers managing projects, their documents and their chats as items to create, list, rename and delete.
-- What happens inside an open chat, such as the prompt and the rendering of answers, belongs in `features/chat/`. Create it with the first such behavior and move the message list there. Until then the list stays next to the chat route.
+- `features/chat/` covers what happens inside an open chat: the prompt, the live run and the rendering of answers.
 - Routes load data and compose features. Only the layout of a page stays next to its route, in `-components/` and `-hooks/`.
 - Routes are folders with a `route.tsx`. Pathless layouts start with `_`.
 - Do not edit `src/routeTree.gen.ts`.
-- `integrations/api/` is our own API. The client is at its root, and each resource has a folder with `requests.ts` and `queries.ts`.
+- `integrations/agent/` is the AG-UI connection to a run. `integrations/api/` is our own API. The client is at its root, and each resource has a folder with `requests.ts` and `queries.ts`.
 - Features and routes reach external systems only through `integrations/`.
 
 # Naming

@@ -18,6 +18,8 @@ General rules are under Naming in the root `AGENTS.md`.
 - `agents` sits beside `transport` and `infrastructure`, and imports only `application` and `domain`. It uses LangGraph directly: no Protocol around graphs, checkpointers or chat models. Outside it, only `worker.py` imports LangGraph, to connect the real classes.
 - Create chat models only with `create_chat_model`. `ChatOpenRouter` alone takes a cut-off answer as complete and retries for up to an hour.
 - Every workflow is a graph that takes `messages` and ends with the answer as its last message.
+- Agent tools live in `agents/tools/`, one module per subject, and are listed in `AGENT_TOOLS`. The model reads their name, docstring and types. Raise `ToolException` only with a message meant for the model.
+- Only `agents/ag_ui/` turns LangGraph output into AG-UI events. If its output changes on purpose, record the streams again as `tests/unit/agents/test_recorded_streams.py` says.
 - `dependencies.py` chooses the concrete classes for the web process. Routes receive them through its `*Dep` aliases, such as `AuthServiceDep`.
 - Controllers call services only, and never import them. Services have no Protocol, because each has one implementation. SQL only in repositories. Repositories never commit.
 - One unit of work per service, exposing only the repositories it needs.
@@ -70,6 +72,7 @@ What to test and how is in `docs/tests.md` at the repository root. Read it first
 - `tests/unit`: no database, network, Docker or Docling. Runs on every pull request. Mock services and Protocols with `create_autospec(..., instance=True)`. Mirror the source: `src/serch/application/auth/service.py` → `tests/unit/application/auth/test_service.py`.
 - `tests/integration`: real services and libraries; may be slow. Required for SQL, locks and constraints. Not run on pull requests, so run `uv run pytest` before committing backend changes.
 - No test calls a paid model. Use fixed vectors and LangChain's fake chat models.
+- Redis tests empty their database. It is number 1, or the one in `TEST_REDIS_URL`. Two test runs at once need different values of `TEST_REDIS_URL` and `TEST_DATABASE_URL`.
 - One adapter per port. No in-memory or fallback adapters, for tests either.
 - Tests are `async def` where the code is. A warning fails the test, because a forgotten `await` is only a warning.
 - `tests/support`, `tests/unit/support` and `tests/integration/support`: helpers. `conftest.py`: fixtures only, in the narrowest folder that needs them. `tests/conftest.py` also sets the test settings, because importing `serch.main` reads them.
