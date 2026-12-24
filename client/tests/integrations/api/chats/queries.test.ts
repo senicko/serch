@@ -2,6 +2,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { expect, test } from "vitest";
 
 import { chatKeys, removeProjectChats } from "@/integrations/api/chats/queries";
+import { runKeys } from "@/integrations/api/runs/queries";
 
 test("removing the chats of a project keeps those of other projects", () => {
   const queryClient = new QueryClient();
@@ -14,7 +15,7 @@ test("removing the chats of a project keeps those of other projects", () => {
 
     queryClient.setQueryData(chatKeys.list(projectId), [chat]);
     queryClient.setQueryData(chatKeys.detail(chatId), chat);
-    queryClient.setQueryData(chatKeys.messages(chatId), []);
+    queryClient.setQueryData(runKeys.list(chatId), []);
   }
 
   removeProjectChats(queryClient, "deleted-project");
@@ -27,6 +28,6 @@ test("removing the chats of a project keeps those of other projects", () => {
   expect(remainingKeys).toEqual([
     chatKeys.list("other-project"),
     chatKeys.detail("kept"),
-    chatKeys.messages("kept"),
+    runKeys.list("kept"),
   ]);
 });

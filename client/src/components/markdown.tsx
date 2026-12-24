@@ -83,6 +83,23 @@ function resolveEmbeddedImageSource({ url }: MarkdownImageOccurrence) {
   return isDataUrl(url) ? undefined : { uri: "" };
 }
 
+/** Matches code first, so that a formula is only found outside of it. */
+const CODE_OR_FORMULA =
+  /(?<code>(`{3,}|~{3,})[\s\S]*?(?:\2|$)|(`+)[\s\S]+?\3)|(?<!\\)(?:\\\[(?<block>[\s\S]+?)\\\]|\\\((?<inline>.+?)\\\))/g;
+
+/** Rewrites formulas in `\( \)` and `\[ \]` to the dollar signs that the parser knows. */
+function convertFormulas(markdown: string): string {
+  return markdown.replace(CODE_OR_FORMULA, (match, ...args) => {
+    const { block, inline } = args.at(-1) as Record<string, string | undefined>;
+
+    if (block !== undefined) {
+      return `$$${block}$$`;
+    }
+
+    return inline === undefined ? match : `$${inline.trim()}$`;
+  });
+}
+
 interface MarkdownProps {
   markdown: string;
   /** Receives links that are not web addresses. Web links open in a new tab. */
@@ -104,7 +121,7 @@ export function Markdown({ markdown, onAppLink }: MarkdownProps) {
     // Restores the list markers that the Tailwind preflight removes.
     <div className="[&_ol]:list-decimal [&_ul]:list-disc [&_ul_ul]:list-[circle]">
       <EnrichedMarkdownText
-        markdown={markdown}
+        markdown={convertFormulas(markdown)}
         markdownStyle={markdownStyle}
         renderers={renderers}
         resolveImageSource={resolveEmbeddedImageSource}

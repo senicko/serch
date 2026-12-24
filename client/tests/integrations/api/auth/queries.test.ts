@@ -6,7 +6,7 @@ import {
   currentUserQueryOptions,
   replaceCurrentUser,
 } from "@/integrations/api/auth/queries";
-import { chatKeys } from "@/integrations/api/chats/queries";
+import { runKeys } from "@/integrations/api/runs/queries";
 import { projectKeys } from "@/integrations/api/projects/queries";
 
 import {
@@ -24,7 +24,7 @@ test("replacing the user drops everything cached for the previous one", async ()
 
   queryClient.setQueryData(authKeys.user, ADA);
   queryClient.setQueryData(projectKeys.list, []);
-  queryClient.setQueryData(chatKeys.messages("chat"), []);
+  queryClient.setQueryData(runKeys.list("chat"), []);
 
   await replaceCurrentUser(queryClient, GRACE);
 

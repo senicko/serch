@@ -8,12 +8,16 @@ interface ApiRequest {
   /** Method and path, such as `GET /projects`. */
   route: string;
   body: unknown;
+  /** Aborted once the client closes the connection. */
+  signal: AbortSignal | null | undefined;
 }
 
 export const answerJson = (content: object, status = 200) =>
   Response.json(content, { status });
 
 export const answerNoContent = () => new Response(null, { status: 204 });
+
+export const answerAccepted = () => new Response(null, { status: 202 });
 
 export const answerProblem = (
   type: string,
@@ -33,7 +37,7 @@ export function stubApi(answers: Record<string, Answer>) {
     const route = `${options.method} ${new URL(url).pathname}`;
     const body = options.body ? JSON.parse(String(options.body)) : undefined;
 
-    requests.push({ route, body });
+    requests.push({ route, body, signal: options.signal });
 
     return answers[route]
       ? answers[route]()

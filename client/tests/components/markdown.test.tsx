@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 
@@ -21,4 +21,21 @@ test("only a link to a web address opens", async () => {
     "_blank",
     "noopener,noreferrer"
   );
+});
+
+test("LaTeX delimiters become formulas, except in code", async () => {
+  const { container } = render(
+    <Markdown
+      markdown={String.raw`Inline \(a^2\) and
+
+\[b^2\]
+
+Code ${"`"}\(c^2\)${"`"}`}
+    />
+  );
+
+  await waitFor(() =>
+    expect(container.querySelectorAll("math")).toHaveLength(2)
+  );
+  expect(screen.getByText(String.raw`\(c^2\)`)).toBeTruthy();
 });
