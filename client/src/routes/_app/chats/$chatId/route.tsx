@@ -2,21 +2,17 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 
 import { RouteNotFound } from "@/components/route-not-found";
-import {
-  chatQueryOptions,
-  messagesQueryOptions,
-} from "@/integrations/api/chats/queries";
+import { Chat } from "@/features/chat/components/chat";
 import { isNotFoundError } from "@/integrations/api";
-
-import { Page } from "../../-components/page";
-import { MessageList } from "./-components/message-list";
+import { chatQueryOptions } from "@/integrations/api/chats/queries";
+import { runsQueryOptions } from "@/integrations/api/runs/queries";
 
 export const Route = createFileRoute("/_app/chats/$chatId")({
   loader: async ({ context: { queryClient }, params: { chatId } }) => {
     try {
       await Promise.all([
         queryClient.query(chatQueryOptions(chatId)),
-        queryClient.query(messagesQueryOptions(chatId)),
+        queryClient.query(runsQueryOptions(chatId)),
       ]);
     } catch (error) {
       throw isNotFoundError(error) ? notFound() : error;
@@ -31,11 +27,15 @@ export const Route = createFileRoute("/_app/chats/$chatId")({
 function ChatPage() {
   const { chatId } = Route.useParams();
   const { data: chat } = useSuspenseQuery(chatQueryOptions(chatId));
-  const { data: messages } = useSuspenseQuery(messagesQueryOptions(chatId));
+  const { data: runs } = useSuspenseQuery(runsQueryOptions(chatId));
 
   return (
-    <Page title={chat.title}>
-      <MessageList messages={messages} />
-    </Page>
+    // The chat scrolls inside the space that the header of the app leaves.
+    <main className="flex h-[calc(100svh-(--spacing(12)))] flex-col gap-4">
+      <h1 className="mx-auto w-full max-w-2xl truncate px-6 text-xl font-medium">
+        {chat.title}
+      </h1>
+      <Chat key={chatId} chatId={chatId} runs={runs} />
+    </main>
   );
 }

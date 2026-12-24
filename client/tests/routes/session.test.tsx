@@ -30,7 +30,7 @@ test("a session that ended leads to the login page", async () => {
   const chatLink = await screen.findByRole("link", { name: "Baselines" });
 
   answers["GET /chats/baselines"] = answerLoginRequired;
-  answers["GET /chats/baselines/messages"] = answerLoginRequired;
+  answers["GET /chats/baselines/runs"] = answerLoginRequired;
   await user.click(chatLink);
 
   expect(await screen.findByLabelText("Email")).toBeTruthy();

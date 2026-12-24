@@ -60,7 +60,7 @@ export function stubWorkspaceApi() {
     const path = `/chats/${chat.id}`;
 
     api.answers[`GET ${path}`] = () => answerJson({ chat });
-    api.answers[`GET ${path}/messages`] = () => answerJson({ messages: [] });
+    api.answers[`GET ${path}/runs`] = () => answerJson({ runs: [] });
     api.answers[`DELETE ${path}`] = () => {
       chats = chats.filter(({ id }) => id !== chat.id);
 

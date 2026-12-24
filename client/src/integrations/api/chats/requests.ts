@@ -7,13 +7,6 @@ export interface Chat {
   created_at: string;
 }
 
-/** A stored message in the AG-UI format. */
-export interface Message {
-  id: string;
-  role: "user" | "assistant";
-  content: string;
-}
-
 interface ChatAnswer {
   chat: Chat;
 }
@@ -45,9 +38,3 @@ export const renameChat = (chatId: string, title: string) =>
 /** Deletes a chat with its messages. */
 export const deleteChat = (chatId: string) =>
   api.request<void>("DELETE", `/chats/${chatId}`);
-
-/** The messages of a chat, oldest first. */
-export const listMessages = (chatId: string) =>
-  api
-    .request<{ messages: Message[] }>("GET", `/chats/${chatId}/messages`)
-    .then((answer) => answer.messages);

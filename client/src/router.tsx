@@ -7,18 +7,13 @@ import {
   isLoginRequiredError,
   replaceCurrentUser,
 } from "@/integrations/api/auth/queries";
-import { ApiError } from "@/integrations/api";
+import { isClientError } from "@/integrations/api";
 import { routeTree } from "@/routeTree.gen";
 
 const MAX_QUERY_RETRIES = 2;
 const QUERY_STALE_TIME_MS = 10_000;
 
 const PENDING_MS = 400;
-
-/** Whether the API answered and would give the same answer again. */
-function isClientError(error: Error) {
-  return error instanceof ApiError && error.status >= 400 && error.status < 500;
-}
 
 /** Forgets the user once their session has ended, which leads to the login page. */
 function handleRequestError(error: Error) {

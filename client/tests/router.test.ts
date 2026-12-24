@@ -3,7 +3,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { authKeys } from "@/integrations/api/auth/queries";
 import { projectsQueryOptions } from "@/integrations/api/projects/queries";
 import { createProject } from "@/integrations/api/projects/requests";
-import { chatKeys } from "@/integrations/api/chats/queries";
+import { runKeys } from "@/integrations/api/runs/queries";
 import { queryClient } from "@/router";
 
 import { answerLoginRequired, answerProblem, stubApi } from "./support/api";
@@ -30,7 +30,7 @@ test.each([
       "POST /projects": answerLoginRequired,
     });
     queryClient.setQueryData(authKeys.user, { id: "ada", email: "a@b.c" });
-    queryClient.setQueryData(chatKeys.messages("chat"), []);
+    queryClient.setQueryData(runKeys.list("chat"), []);
 
     await expect(sendRequest()).rejects.toThrow("Log in and try again.");
 

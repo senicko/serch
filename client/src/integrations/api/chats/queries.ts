@@ -1,12 +1,13 @@
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 
-import { getChat, listChats, listMessages, type Chat } from "./requests";
+import { runKeys } from "@/integrations/api/runs/queries";
+
+import { getChat, listChats, type Chat } from "./requests";
 
 export const chatKeys = {
   details: ["chats", "detail"] as const,
   list: (projectId: string) => ["chats", "list", projectId] as const,
   detail: (chatId: string) => ["chats", "detail", chatId] as const,
-  messages: (chatId: string) => ["chats", "messages", chatId] as const,
 };
 
 export function chatsQueryOptions(projectId: string) {
@@ -23,11 +24,10 @@ export function chatQueryOptions(chatId: string) {
   });
 }
 
-export function messagesQueryOptions(chatId: string) {
-  return queryOptions({
-    queryKey: chatKeys.messages(chatId),
-    queryFn: () => listMessages(chatId),
-  });
+/** Drops everything cached for a chat. */
+export function removeChat(queryClient: QueryClient, chatId: string) {
+  queryClient.removeQueries(chatQueryOptions(chatId));
+  queryClient.removeQueries({ queryKey: runKeys.chat(chatId) });
 }
 
 /** Drops everything cached for the chats of a project. */
@@ -41,8 +41,7 @@ export function removeProjectChats(
 
   for (const [, chat] of cachedChats) {
     if (chat?.project_id === projectId) {
-      queryClient.removeQueries(chatQueryOptions(chat.id));
-      queryClient.removeQueries(messagesQueryOptions(chat.id));
+      removeChat(queryClient, chat.id);
     }
   }
 
