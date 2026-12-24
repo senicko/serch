@@ -1,5 +1,6 @@
 import subprocess
 from collections.abc import AsyncIterator
+from datetime import timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -7,9 +8,12 @@ import pytest
 from asgi_lifespan import LifespanManager
 from httpx2 import AsyncClient
 from psycopg_pool import AsyncConnectionPool
+from redis.asyncio import Redis
 from starlette.types import ASGIApp
 
 from serch.dependencies import load_settings
+from serch.infrastructure.persistence.redis import event_log
+from serch.infrastructure.persistence.redis.event_log import create_event_log_client
 from serch.main import app as serch_app
 from tests.support.clients import create_client
 
@@ -52,8 +56,28 @@ async def pool(migrated_database: str) -> AsyncIterator[AsyncConnectionPool]:
 
 
 @pytest.fixture
-async def app(pool: AsyncConnectionPool) -> AsyncIterator[ASGIApp]:
-    """The running app. It opens its own pool, and `pool` cleans up what it stores."""
+async def redis() -> AsyncIterator[Redis]:
+    """Client for the test database of Redis. Everything stored is deleted after the test."""
+
+    async with create_event_log_client(load_settings().redis_url) as redis:
+        if redis.connection_pool.connection_kwargs.get("db", 0) == 0:
+            pytest.exit("Refusing to use Redis database 0, which belongs to development")
+
+        yield redis
+
+        await redis.flushdb()
+
+
+@pytest.fixture
+def short_idle_interval(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Let readers of an event log notice at once that nothing was added."""
+
+    monkeypatch.setattr(event_log, "IDLE_INTERVAL", timedelta(milliseconds=10))
+
+
+@pytest.fixture
+async def app(pool: AsyncConnectionPool, redis: Redis) -> AsyncIterator[ASGIApp]:
+    """The running app. It opens its own connections, and the fixtures clean up what it stores."""
 
     async with LifespanManager(serch_app) as manager:
         yield manager.app

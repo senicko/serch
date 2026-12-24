@@ -6,7 +6,7 @@ from uuid import UUID
 
 from serch.application.outbox.ports import OutboxRepo
 from serch.domain.projects.models import Message, MessageRole
-from serch.domain.runs.models import Run, RunErrorCode, RunEvent, Workflow
+from serch.domain.runs.models import Run, RunEnd, RunErrorCode, RunEvent, RunWithMessages, Workflow
 
 
 class RunRepo(Protocol):
@@ -35,6 +35,19 @@ class RunRepo(Protocol):
 
     async def find_run(self, user_id: UUID, run_id: UUID) -> Run | None:
         """Return the run, or None if the user has no such run."""
+        ...
+
+    async def list_runs(self, user_id: UUID, chat_id: UUID) -> list[RunWithMessages] | None:
+        """Return the runs of a chat, oldest first, or None if the user has no such chat."""
+        ...
+
+    async def find_run_end(self, run_id: UUID) -> RunEnd | None:
+        """
+        Return how the run ended, or None if it is still queued or running.
+
+        Raises:
+            RunNotFoundError: The run does not exist.
+        """
         ...
 
     async def claim_run(self, run_id: UUID, lease: timedelta) -> Run | None:
@@ -149,6 +162,8 @@ class EventLog(Protocol):
     async def append(self, run: Run, events: Sequence[RunEvent]) -> None:
         """
         Add events to the end of the log.
+
+        Does nothing if the log no longer exists, so that a log never starts in the middle.
 
         Raises:
             RunLostError: A later attempt has opened the log. Nothing is added.

@@ -7,6 +7,7 @@ TEST_SETTINGS = {
         "TEST_DATABASE_URL",
         "postgresql://serch:serch@127.0.0.1:5432/serch_test?sslmode=disable",
     ),
+    "REDIS_URL": os.environ.get("TEST_REDIS_URL", "redis://127.0.0.1:6380/1"),
     "SECRET_KEY": "test-only-secret-key-0123456789abcdef",
     "SMTP_HOST": "127.0.0.1",
     "SMTP_PORT": "1025",

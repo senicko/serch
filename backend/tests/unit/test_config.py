@@ -8,6 +8,7 @@ from serch.config import Settings
 def settings() -> Settings:
     return Settings(
         database_url="postgresql://user:password@localhost/serch",
+        redis_url="redis://localhost:6379/0",
         secret_key=SecretStr("test-only-secret-key-0123456789abcdef"),
         smtp_host="localhost",
         smtp_port=1025,
