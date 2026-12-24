@@ -483,7 +483,7 @@ Still to come:
 POST /projects/<id>/documents       upload → 202 + document_id
 GET  /chats/<id>/messages           also the latest run and its open interrupts
 POST /chats/<id>/runs               AG-UI: ask, answer or continue → 200 + SSE stream
-GET  /runs/<id>/events              ours: the same stream again, from its first event
+GET  /runs/<id>/events              ours: the same stream again, from its first event, also after the run
 POST /runs/<id>/cancel              ours: 202, cancel a run
 GET  /chunks/<id>                   the chunk behind a citation
 ```
@@ -928,6 +928,7 @@ Agents' output follows [AG-UI 1.0](https://docs.ag-ui.com/spec/1.0/index.md):
 | What happens             | AG-UI event                                                                                            |
 | ------------------------ | ------------------------------------------------------------------------------------------------------ |
 | Run starts               | `RUN_STARTED`                                                                                          |
+| Reasoning of the model   | `REASONING_START`, `REASONING_MESSAGE_START`, `_CONTENT`, `_END`, `REASONING_END`                      |
 | Text of an answer        | `TEXT_MESSAGE_START`, `_CONTENT`, `_END`                                                               |
 | Tool call and its result | `TOOL_CALL_START`, `_ARGS`, `_END`, then `TOOL_CALL_RESULT`                                            |
 | A researcher works       | `SUBAGENT_STARTED`, then `SUBAGENT_FINISHED` or `SUBAGENT_ERROR`. Its events carry its `subagentRunId` |
@@ -955,9 +956,11 @@ The worker appends each event to one Redis Stream per run. The API reads that st
 3. Send `MESSAGES_SNAPSHOT` without the unfinished messages. The half sentence disappears from the screen.
 4. Continue with new message and subagent IDs, which the mapper creates itself. Do not send `RUN_STARTED` again, unless Redis lost the log and it is empty.
 
-**The run ends.** Save the answer and the new status in one transaction, _then_ publish the last event. If the worker dies between the two, the API notices that Postgres says the run is over and sends the final event itself. It does the same for a run cancelled while still `queued`.
+**The run ends.** Save the answer, the events and the new status in one transaction, _then_ publish the last event. If the worker dies between the two, the API notices that Postgres says the run is over and sends the final event itself. It does the same for a run cancelled while still `queued`.
 
-**Cleaning up:** never shorten the log of an active run, because clients count events. Delete it one hour after the run ends. Later requests get a problem, and the client reads the stored messages instead.
+**Cleaning up:** never shorten the log of an active run, because clients count events. Delete it one hour after the run ends. From then on, the API sends the events stored in Postgres.
+
+**Decision: the events of a finished run stay in Postgres,** in `runs.events`. Reasoning, tool calls and researchers are then still visible in an old chat, and the client shows them with the same code as a live run. The many small pieces of one text are joined into one event first. The cost is a table that grows with each answer, so the size of stored tool results needs a limit once search tools exist. A run that ended without a living worker may have no events. `messages` stays the only source for the history given to a new run.
 
 | Choice             | Decision                                             | Why                                                                                                                                                                               |
 | ------------------ | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1009,7 +1012,7 @@ The worker appends each event to one Redis Stream per run. The API reads that st
 4. A worker claims the run and publishes `RUN_STARTED`. It builds the agent tools, fixing `project_id` inside them.
 5. The selected workflow runs its graph. Researchers call `knowledge`, which searches LanceDB and Postgres. LangGraph saves a checkpoint after each step.
 6. The mapper turns LangGraph's output into AG-UI events. They go into the Redis Stream, then through the API to the browser.
-7. The worker saves the answer, its citations and the status `completed` in one transaction, then publishes `RUN_FINISHED`.
+7. The worker saves the answer, its citations, the events and the status `completed` in one transaction, then publishes `RUN_FINISHED`.
 8. The browser loads the stored messages and drops the live copy.
 
 ## 6. Build order
