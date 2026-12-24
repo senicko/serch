@@ -33,7 +33,8 @@ async def run_repeatedly(
     """
     Run an action, wait for the interval and start over, until cancelled.
 
-    An action that fails is logged and runs again after the interval.
+    An action that fails is logged and runs again after the interval. A failure while it is being
+    cancelled does not hide the cancellation.
 
     Args:
         name: What the action does, for the log.
@@ -43,6 +44,7 @@ async def run_repeatedly(
     """
 
     wake_up = wake_up or asyncio.Event()
+    task = asyncio.current_task()
 
     while True:
         wake_up.clear()
@@ -50,7 +52,10 @@ async def run_repeatedly(
         try:
             await action()
         except Exception:
-            logger.exception("%s failed and will be tried again", name)
+            logger.exception("%s failed", name)
+
+            if task is not None and task.cancelling():
+                return
 
         with suppress(TimeoutError):
             await asyncio.wait_for(wake_up.wait(), interval.total_seconds())
