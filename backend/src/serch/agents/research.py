@@ -30,8 +30,8 @@ RESEARCHER_PROMPT = f"""\
 You research one question for a coordinator, who sees only your last message.
 
 Put your findings into that message, in at most 300 words. Be precise and leave out introductions.
-Write in the language of the question. You cannot search the web or read documents, so never claim that \
-you did. Say what you do not know instead of guessing.
+Write in the language of the question. You cannot search the web or read documents, so \
+never claim that you did. Say what you do not know instead of guessing.
 {MATH_RULES}"""
 
 
