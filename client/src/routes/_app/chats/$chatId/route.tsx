@@ -6,6 +6,7 @@ import { Chat } from "@/features/chat/components/chat";
 import { isNotFoundError } from "@/integrations/api";
 import { chatQueryOptions } from "@/integrations/api/chats/queries";
 import { runsQueryOptions } from "@/integrations/api/runs/queries";
+import { loadMarkdownParser } from "@/lib/markdown-parser";
 
 export const Route = createFileRoute("/_app/chats/$chatId")({
   loader: async ({ context: { queryClient }, params: { chatId } }) => {
@@ -13,6 +14,8 @@ export const Route = createFileRoute("/_app/chats/$chatId")({
       await Promise.all([
         queryClient.query(chatQueryOptions(chatId)),
         queryClient.query(runsQueryOptions(chatId)),
+        // Answers that appear late would move the question that the page opens at.
+        loadMarkdownParser(),
       ]);
     } catch (error) {
       throw isNotFoundError(error) ? notFound() : error;

@@ -15,6 +15,12 @@ import { getRunActivity, QUEUED_ACTIVITY, splitAnswer } from "../run-activity";
 import { useLiveRunStore } from "../store/use-live-run-store";
 import { RunSteps } from "./run-steps";
 
+/**
+ * Lays an item out even while it is off the screen, where shadcn would guess its height.
+ * The scroller needs the real heights to open a long chat at its latest question.
+ */
+const REAL_HEIGHT = "[content-visibility:visible]";
+
 interface ChatRunProps {
   chatId: string;
   run: Run;
@@ -54,7 +60,11 @@ export function ChatRun({ chatId, run }: ChatRunProps) {
 
   return (
     <>
-      <MessageScrollerItem messageId={run.id} scrollAnchor>
+      <MessageScrollerItem
+        messageId={run.id}
+        scrollAnchor
+        className={REAL_HEIGHT}
+      >
         <Message align="end">
           <MessageContent>
             <Bubble variant="muted" align="end">
@@ -65,7 +75,10 @@ export function ChatRun({ chatId, run }: ChatRunProps) {
           </MessageContent>
         </Message>
       </MessageScrollerItem>
-      <MessageScrollerItem messageId={`${run.id}-answer`}>
+      <MessageScrollerItem
+        messageId={`${run.id}-answer`}
+        className={REAL_HEIGHT}
+      >
         <Message>
           <MessageContent>
             <RunSteps
