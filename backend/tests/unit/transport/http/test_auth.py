@@ -6,7 +6,7 @@ import pytest
 from fastapi import FastAPI
 from httpx2 import AsyncClient
 
-from serch.dependencies import get_settings
+from serch.dependencies import get_settings, load_settings
 from serch.domain.auth.errors import TooManyLoginCodesError
 from serch.domain.auth.models import NewSession, User
 from tests.unit.support.problems import assert_problem
@@ -55,7 +55,7 @@ async def test_login_sets_a_protected_cookie(client: AsyncClient, auth_service: 
 async def test_cookie_works_without_https_on_localhost(
     app: FastAPI, client: AsyncClient, auth_service: Mock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    settings = get_settings().model_copy(update={"app_origin": "http://localhost:5173"})
+    settings = load_settings().model_copy(update={"app_origin": "http://localhost:5173"})
     monkeypatch.setitem(app.dependency_overrides, get_settings, lambda: settings)
     auth_service.log_in.return_value = NewSession("token", USER, timedelta(hours=1))
     cookie = (await client.post("/auth/session", json=LOGIN)).headers["Set-Cookie"].split("; ")

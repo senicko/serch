@@ -1,6 +1,6 @@
 from fastapi import Depends, FastAPI
 
-from serch.dependencies import PoolDep, get_settings
+from serch.dependencies import PoolDep, load_settings
 from serch.infrastructure.persistence.postgres.health import check_database
 from serch.transport.http import auth, projects
 from serch.transport.http.cors import allow_origin_to_read, block_other_origins
@@ -13,7 +13,7 @@ app = FastAPI(
 )
 
 register_problem_handlers(app)
-allow_origin_to_read(app, get_settings().app_origin)
+allow_origin_to_read(app, load_settings().app_origin)
 
 app.include_router(auth.router)
 app.include_router(projects.router)

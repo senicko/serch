@@ -29,6 +29,7 @@ General rules are under Naming in the root `AGENTS.md`.
 # Async
 
 - Everything that waits is `async def`, from the route to the driver. A blocking call would stall every other request, so use an async library, or `asyncio.to_thread` if there is none.
+- Routes and dependencies are `async def` even if they await nothing. FastAPI runs a plain `def` in a thread on every request.
 - Open pools and other connections in a dependency with `scope="lifespan"`, never when a module is imported or an object is built.
 
 # API errors

@@ -16,10 +16,16 @@ from serch.infrastructure.persistence.postgres.projects import PostgresProjectUn
 
 
 @lru_cache
-def get_settings() -> Settings:
-    """Return the settings. They are read once and then kept."""
+def load_settings() -> Settings:
+    """Read the settings on the first call, then return the same ones."""
 
     return Settings()
+
+
+async def get_settings() -> Settings:
+    """Return the settings to a route or another dependency."""
+
+    return load_settings()
 
 
 SettingsDep = Annotated[Settings, Depends(get_settings)]

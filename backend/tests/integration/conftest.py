@@ -9,7 +9,7 @@ from httpx2 import AsyncClient
 from psycopg_pool import AsyncConnectionPool
 from starlette.types import ASGIApp
 
-from serch.dependencies import get_settings
+from serch.dependencies import load_settings
 from serch.main import app as serch_app
 from tests.support.clients import create_client
 
@@ -28,7 +28,7 @@ def run_dbmate(database_url: str, command: str) -> None:
 def migrated_database() -> str:
     """Recreate the test database and apply every migration."""
 
-    database_url = get_settings().database_url
+    database_url = load_settings().database_url
     if not urlsplit(database_url).path.endswith("_test"):
         pytest.exit("Refusing to drop a database whose name does not end in _test")
 
