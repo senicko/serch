@@ -49,6 +49,18 @@ To ask one agent from the terminal, without the services, run this from `backend
 uv run scripts/ask.py "What is a transformer?"
 ```
 
+## Reset the database
+
+This deletes all local data in Postgres and Redis. Stop the API, the relay and the worker first, then run this from the repository root:
+
+```bash
+docker compose down --volumes
+docker compose up --detach --wait
+./backend/scripts/migrate.sh
+```
+
+Start the three again and log in with a new code.
+
 ## Tooling
 
 Install [Docker](https://docs.docker.com/get-docker/) and [Node 24](https://nodejs.org), then:
