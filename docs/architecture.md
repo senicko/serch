@@ -185,7 +185,7 @@ class LanceChunkIndex:
 
 `LanceChunkIndex` does not inherit from `ChunkIndex`. With `Protocol`, matching methods are enough, and ty checks the match.
 
-**Decision: the application layer uses a Protocol for everything outside it.** Without one, a service would have to import infrastructure. Services have a Protocol too, so controllers can be tested with a mock service.
+**Decision: the application layer uses a Protocol for everything outside it.** Without one, a service would have to import infrastructure. Services have no Protocol. Each has one implementation, `dependencies.py` hands it to the controllers, and a test can replace it there.
 
 | Port                                           | Owned by  | Adapter       |
 | ---------------------------------------------- | --------- | ------------- |
@@ -222,13 +222,13 @@ Each process has one place that chooses the concrete classes, called its **compo
 ```python
 # dependencies.py
 async def get_project_service(pool: PoolDep) -> ProjectService:
-    return OwnerOnlyProjectService(lambda: PostgresProjectUnitOfWork(pool))
+    return ProjectService(lambda: PostgresProjectUnitOfWork(pool))
 
 
 ProjectServiceDep = Annotated[ProjectService, Depends(get_project_service)]
 ```
 
-A route asks for `ProjectServiceDep` and sees only the Protocol. `PoolDep` has `scope="lifespan"`, so FastAPI opens one pool when the app starts and closes it when the app stops. Tests replace any of these functions through `app.dependency_overrides`.
+A route asks for `ProjectServiceDep` and does not know how the service is built. `PoolDep` has `scope="lifespan"`, so FastAPI opens one pool when the app starts and closes it when the app stops. Tests replace any of these functions through `app.dependency_overrides`.
 
 The worker has no FastAPI, so it connects its classes in a plain function:
 

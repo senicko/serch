@@ -88,7 +88,7 @@ source_modules = ["serch.domain", "serch.application"]
 forbidden_modules = ["aiosmtplib", "fastapi", "psycopg", "psycopg_pool", "redis", "starlette"]
 
 [[tool.importlinter.contracts]]
-name = "Controllers use service Protocols, not implementations"
+name = "Controllers receive services instead of importing them"
 type = "forbidden"
 source_modules = ["serch.transport"]
 forbidden_modules = ["serch.application.*.service", "serch.infrastructure"]

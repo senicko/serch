@@ -3,7 +3,7 @@ from unittest.mock import Mock, create_autospec
 import pytest
 
 from serch.application.auth.ports import AuthRepo, AuthUnitOfWork, Mailer
-from serch.application.auth.service import MAX_LOGIN_CODES_PER_HOUR, LoginCodeAuthService
+from serch.application.auth.service import MAX_LOGIN_CODES_PER_HOUR, AuthService
 from serch.domain.auth.errors import TooManyLoginCodesError
 
 EMAIL = "ada@example.com"
@@ -26,12 +26,12 @@ def mailer() -> Mock:
 
 
 @pytest.fixture
-def auth_service(uow: Mock, mailer: Mock) -> LoginCodeAuthService:
-    return LoginCodeAuthService(lambda: uow, mailer, "secret-key")
+def auth_service(uow: Mock, mailer: Mock) -> AuthService:
+    return AuthService(lambda: uow, mailer, "secret-key")
 
 
 async def test_code_is_emailed_only_after_it_is_saved(
-    auth_service: LoginCodeAuthService, uow: Mock, mailer: Mock
+    auth_service: AuthService, uow: Mock, mailer: Mock
 ) -> None:
     mailer.send.side_effect = lambda **_: uow.__aexit__.assert_called_once()
     await auth_service.request_login_code(EMAIL)
@@ -40,7 +40,7 @@ async def test_code_is_emailed_only_after_it_is_saved(
 
 
 async def test_nothing_is_saved_or_sent_over_the_limit(
-    auth_service: LoginCodeAuthService, uow: Mock, mailer: Mock
+    auth_service: AuthService, uow: Mock, mailer: Mock
 ) -> None:
     uow.auth_repo.count_login_codes_since.return_value = MAX_LOGIN_CODES_PER_HOUR
 

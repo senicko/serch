@@ -5,7 +5,7 @@ from uuid import uuid4
 import pytest
 
 from serch.application.projects.ports import ChatRepo, ProjectRepo, ProjectUnitOfWork
-from serch.application.projects.service import OwnerOnlyProjectService
+from serch.application.projects.service import ProjectService
 from serch.domain.projects.errors import ChatNotFoundError, ProjectNotFoundError
 
 USER_ID = uuid4()
@@ -44,10 +44,10 @@ def uow() -> Mock:
     ],
 )
 async def test_missing_project_is_an_error_and_saves_nothing(
-    uow: Mock, use_project: Callable[[OwnerOnlyProjectService], Awaitable[object]]
+    uow: Mock, use_project: Callable[[ProjectService], Awaitable[object]]
 ) -> None:
     with pytest.raises(ProjectNotFoundError):
-        await use_project(OwnerOnlyProjectService(lambda: uow))
+        await use_project(ProjectService(lambda: uow))
 
     uow.commit.assert_not_called()
 
@@ -62,9 +62,9 @@ async def test_missing_project_is_an_error_and_saves_nothing(
     ],
 )
 async def test_missing_chat_is_an_error_and_saves_nothing(
-    uow: Mock, use_chat: Callable[[OwnerOnlyProjectService], Awaitable[object]]
+    uow: Mock, use_chat: Callable[[ProjectService], Awaitable[object]]
 ) -> None:
     with pytest.raises(ChatNotFoundError):
-        await use_chat(OwnerOnlyProjectService(lambda: uow))
+        await use_chat(ProjectService(lambda: uow))
 
     uow.commit.assert_not_called()

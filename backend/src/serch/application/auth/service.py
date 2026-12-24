@@ -18,12 +18,24 @@ MAX_LOGIN_CODES_PER_HOUR = 5
 
 
 @dataclass(frozen=True)
-class LoginCodeAuthService:
+class AuthService:
+    """Logs users in with single-use email codes and manages their sessions."""
+
     unit_of_work: Callable[[], AuthUnitOfWork]
     mailer: Mailer
     secret_key: str = field(repr=False)
 
     async def request_login_code(self, email: str) -> UUID:
+        """
+        Email a short-lived login code.
+
+        Returns:
+            The login ID to pass to `log_in` with the code.
+
+        Raises:
+            TooManyLoginCodesError: The address has requested too many codes recently.
+        """
+
         email = email.lower()
         code = f"{secrets.randbelow(1_000_000):06}"
 
@@ -56,6 +68,16 @@ class LoginCodeAuthService:
         return login_id
 
     async def log_in(self, login_id: UUID, code: str) -> NewSession | None:
+        """
+        Exchange a code for a session, creating the user on first login.
+
+        Every call counts towards the attempt limit of the code. Concurrent calls for the same
+        login ID run one at a time.
+
+        Returns:
+            The new session, or None if the code is wrong, used, expired or out of attempts.
+        """
+
         async with self.unit_of_work() as uow:
             login = await uow.auth_repo.claim_login_attempt(login_id, MAX_ATTEMPTS_PER_LOGIN_CODE)
             if login is None:
@@ -76,10 +98,14 @@ class LoginCodeAuthService:
             return NewSession(token=token, user=user, lifetime=SESSION_LIFETIME)
 
     async def find_user(self, token: str) -> User | None:
+        """Return the user who owns an unexpired session, or None."""
+
         async with self.unit_of_work() as uow:
             return await uow.auth_repo.find_session_user(hash_session_token(token))
 
     async def log_out(self, token: str) -> None:
+        """Delete the session. Does nothing if it does not exist."""
+
         async with self.unit_of_work() as uow:
             await uow.auth_repo.delete_session(hash_session_token(token))
             await uow.commit()

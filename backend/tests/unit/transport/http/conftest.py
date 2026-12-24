@@ -4,8 +4,8 @@ import pytest
 from fastapi import FastAPI
 from httpx2 import AsyncClient
 
-from serch.application.auth.ports import AuthService
-from serch.application.projects.ports import ProjectService
+from serch.application.auth.service import AuthService
+from serch.application.projects.service import ProjectService
 from serch.dependencies import get_auth_service, get_project_service
 from serch.main import app as serch_app
 from tests.support.clients import create_client

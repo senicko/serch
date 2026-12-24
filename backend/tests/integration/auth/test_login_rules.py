@@ -7,8 +7,7 @@ from uuid import UUID, uuid4
 import pytest
 from psycopg_pool import AsyncConnectionPool
 
-from serch.application.auth.ports import AuthService
-from serch.application.auth.service import LoginCodeAuthService
+from serch.application.auth.service import AuthService
 from serch.domain.auth.errors import TooManyLoginCodesError
 from serch.infrastructure.persistence.postgres.auth import (
     PostgresAuthRepo,
@@ -39,9 +38,7 @@ def mailer() -> MemoryMailer:
 
 @pytest.fixture
 def auth_service(pool: AsyncConnectionPool, mailer: MemoryMailer) -> AuthService:
-    return LoginCodeAuthService(
-        lambda: PostgresAuthUnitOfWork(pool), mailer, "test-only-secret-key"
-    )
+    return AuthService(lambda: PostgresAuthUnitOfWork(pool), mailer, "test-only-secret-key")
 
 
 def make_wrong_code(code: str) -> str:
@@ -160,7 +157,7 @@ async def test_code_needs_its_own_login_id(auth_service: AuthService, mailer: Me
 async def test_code_cannot_be_verified_with_another_secret_key(
     auth_service: AuthService, mailer: MemoryMailer, pool: AsyncConnectionPool
 ) -> None:
-    other_auth_service = LoginCodeAuthService(
+    other_auth_service = AuthService(
         lambda: PostgresAuthUnitOfWork(pool), mailer, "another-test-secret-key"
     )
     login_id = await auth_service.request_login_code(EMAIL)

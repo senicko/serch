@@ -4,7 +4,7 @@ General rules are under Naming in the root `AGENTS.md`.
 
 | Kind                     | Pattern                           | Example                   |
 | ------------------------ | --------------------------------- | ------------------------- |
-| Service Protocol         | `*Service`                        | `AuthService`             |
+| Service                  | `*Service`                        | `AuthService`             |
 | Repository Protocol      | `*Repo`                           | `AuthRepo`                |
 | Unit of work Protocol    | `*UnitOfWork`                     | `AuthUnitOfWork`          |
 | Implementation           | Technology or strategy + Protocol | `PostgresAuthRepo`        |
@@ -18,12 +18,12 @@ General rules are under Naming in the root `AGENTS.md`.
 - `agents` sits beside `transport` and `infrastructure`, and imports only `application` and `domain`. It uses LangGraph directly: no Protocol around graphs, checkpointers or chat models. Outside it, only `worker.py` imports LangGraph, to connect the real classes.
 - Every workflow is a graph that takes `messages` and ends with the answer as its last message.
 - `dependencies.py` chooses the concrete classes for the web process. Routes receive them through its `*Dep` aliases, such as `AuthServiceDep`.
-- Controllers call service Protocols only. SQL only in repositories. Repositories never commit.
+- Controllers call services only, and never import them. Services have no Protocol, because each has one implementation. SQL only in repositories. Repositories never commit.
 - One unit of work per service, exposing only the repositories it needs.
 - No email, HTTP, LLM, Redis or LanceDB calls inside a unit of work.
 - Start background jobs only through the outbox, in the same transaction as the change. Only the relay uses `JobQueue`.
 - Every job is safe to run twice. Its message holds IDs, never content or secrets.
-- Document a method on its Protocol, not on the implementation.
+- Document a method on its Protocol, if it has one, and not on the implementation.
 - `uv run lint-imports` must pass.
 
 # Async
@@ -58,7 +58,7 @@ General rules are under Comments in the root `AGENTS.md`.
 
 What to test and how is in `docs/tests.md` at the repository root. Read it first.
 
-- `tests/unit`: no database, network, Docker or Docling. Runs on every pull request. Mock Protocols with `create_autospec(..., instance=True)`. Mirror the source: `src/serch/application/auth/service.py` → `tests/unit/application/auth/test_service.py`.
+- `tests/unit`: no database, network, Docker or Docling. Runs on every pull request. Mock services and Protocols with `create_autospec(..., instance=True)`. Mirror the source: `src/serch/application/auth/service.py` → `tests/unit/application/auth/test_service.py`.
 - `tests/integration`: real services and libraries; may be slow. Required for SQL, locks and constraints. Not run on pull requests, so run `uv run pytest` before committing backend changes.
 - No test calls a paid model. Use fixed vectors and LangChain's fake chat models.
 - One adapter per port. No in-memory or fallback adapters, for tests either.

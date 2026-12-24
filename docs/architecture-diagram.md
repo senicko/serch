@@ -24,8 +24,8 @@ flowchart TB
             currentUser["get_current_user<br/>session cookie to User"]
         end
         subgraph application["Application"]
-            authService["AuthService<br/>LoginCodeAuthService"]
-            projectService["ProjectService<br/>OwnerOnlyProjectService"]
+            authService["AuthService"]
+            projectService["ProjectService"]
         end
         subgraph infrastructure["Infrastructure"]
             mailer["SmtpMailer"]
@@ -83,7 +83,7 @@ flowchart TB
     transport["transport/http<br/>validates input, picks status codes, sets cookies"]
     infrastructure["infrastructure<br/>Postgres and SMTP"]
     service["application/*/service.py<br/>rules, order of steps, when to commit"]
-    ports["application/*/ports.py<br/>Protocols for services, repositories, units of work and email"]
+    ports["application/*/ports.py<br/>Protocols for repositories, units of work and email"]
     domain["domain<br/>models and errors"]
 
     main --> transport
@@ -93,13 +93,11 @@ flowchart TB
     dependencies --> config
     dependencies --> infrastructure
     dependencies --> service
-    transport --> ports
     transport --> domain
     service --> ports
     service --> domain
     ports --> domain
     infrastructure --> domain
-    service -.->|matches AuthService, ProjectService| ports
     infrastructure -.->|matches repositories, units of work, Mailer| ports
 ```
 
@@ -153,9 +151,9 @@ flowchart LR
 | Choice                                     | Why                                                                                                                                       | What it costs                                                         |
 | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
 | Layers first, then blocks such as `auth`   | The layer decides what a file may import, so one Import Linter contract covers every block.                                               | A change to one block touches several folders.                        |
-| `ports.py` next to `service.py`            | A service states what it needs without knowing Postgres or SMTP. Unit tests mock those Protocols.                                         | Each method is declared twice.                                        |
+| `ports.py` next to `service.py`            | A service states what it needs without knowing Postgres or SMTP. Unit tests mock those Protocols.                                         | Each repository method is declared twice.                             |
 | `infrastructure/` is grouped by technology | Replacing SMTP changes `email/`, `config.py` and `dependencies.py`, but no service.                                                       | The code of one block is spread over technologies.                    |
-| One `dependencies.py`                      | It is the only place that chooses concrete classes. Routes ask for a Protocol, and FastAPI passes the object.                             | `transport` imports it, so it depends on `infrastructure` indirectly. |
+| One `dependencies.py`                      | It is the only place that chooses concrete classes. Routes ask for a service, and FastAPI passes the object.                              | `transport` imports it, so it depends on `infrastructure` indirectly. |
 | A small `main.py`                          | It shows the whole app at a glance: its middleware, error handling and routers. The worker and the relay will get their own entry points. | Importing it reads the settings, so tests set them first.             |
 | `db/` outside `src/`                       | dbmate applies the migrations, not the app. CI checks that they match `schema.sql`.                                                       | SQL lives in two places, migrations and repositories.                 |
 | `unit/` and `integration/` are separate    | Unit tests run on every pull request without Docker. Integration tests need real services.                                                | Locks and constraints are not tested on pull requests.                |
