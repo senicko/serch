@@ -1,24 +1,27 @@
 from langchain.agents import create_agent
-from langchain.agents.middleware import ModelRetryMiddleware
 from langchain_core.language_models import BaseChatModel
+from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph.state import CompiledStateGraph
 
-SYSTEM_PROMPT = """\
-You help the user research a topic. Answer in the language of the question, in Markdown.
-Be concise. Use Latex for mathematical notation.
-If you do not know something, say so instead of guessing.
-"""
+from serch.agents.middleware import MAX_TOOL_CALLS, create_common_middleware, create_tool_call_limit
+from serch.agents.prompts import ANSWER_RULES
+from serch.agents.tools import AGENT_TOOLS
+
+SYSTEM_PROMPT = f"""\
+You help the user research a topic.
+
+{ANSWER_RULES}"""
 
 
-def build_single_graph(model: BaseChatModel) -> CompiledStateGraph:
-    """
-    Build the `single` workflow, in which one agent answers the question.
-
-    A failed model call is repeated twice. If it still fails, running the graph raises its error.
-    """
+def build_single_graph(
+    model: BaseChatModel, checkpointer: BaseCheckpointSaver | None = None
+) -> CompiledStateGraph:
+    """Build the `single` workflow, in which one agent with tools answers the question."""
 
     return create_agent(
         model,
+        tools=AGENT_TOOLS,
         system_prompt=SYSTEM_PROMPT,
-        middleware=[ModelRetryMiddleware(max_retries=2, on_failure="error")],
+        middleware=[*create_common_middleware(), create_tool_call_limit(MAX_TOOL_CALLS)],
+        checkpointer=checkpointer,
     )
