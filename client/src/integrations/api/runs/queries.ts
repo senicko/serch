@@ -22,5 +22,7 @@ export function runEventsQueryOptions(chatId: string, runId: string) {
     queryKey: runKeys.events(chatId, runId),
     queryFn: () => listRunEvents(chatId, runId),
     staleTime: "static",
+    // RunAgent already opens a lost connection again.
+    retry: false,
   });
 }

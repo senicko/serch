@@ -40,6 +40,7 @@ export async function receiveRun(
   let timeout: ReturnType<typeof setTimeout> | undefined;
 
   const showEvents = () => {
+    clearTimeout(timeout);
     timeout = undefined;
     addEvents(agent.runId, newEvents);
     newEvents = [];
@@ -71,7 +72,10 @@ export async function receiveRun(
   }
 }
 
-/** Adds a run that the server has just accepted to the cached runs of its chat. */
+/**
+ * Adds a run that the server has just accepted to the cached runs of its chat.
+ * A list that is loading is dropped, because it may have been read before the run was saved.
+ */
 export function addQueuedRun(
   queryClient: QueryClient,
   chatId: string,
@@ -86,8 +90,9 @@ export function addQueuedRun(
     messages: [{ id: runId, role: "user", content: question }],
   };
 
+  void queryClient.cancelQueries(runsQueryOptions(chatId));
   queryClient.setQueryData(runsQueryOptions(chatId).queryKey, (runs = []) => [
-    ...runs,
+    ...runs.filter(({ id }) => id !== runId),
     run,
   ]);
 }

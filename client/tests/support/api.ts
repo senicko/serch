@@ -29,6 +29,20 @@ export const answerProblem = (
 export const answerLoginRequired = () =>
   answerProblem("/problems/login-required", 401, "Log in and try again.");
 
+/** An answer that the client waits for until the test sends it. */
+export function createPendingAnswer() {
+  let send: (response: Response) => void;
+
+  const response = new Promise<Response>((resolve) => {
+    send = resolve;
+  });
+
+  return {
+    answer: () => response,
+    send: (sent: Response) => send(sent),
+  };
+}
+
 /** Replaces `fetch` with answers by route. The answers may be changed later. */
 export function stubApi(answers: Record<string, Answer>) {
   const requests: ApiRequest[] = [];

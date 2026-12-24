@@ -1,4 +1,5 @@
 import { useRef, useState, type KeyboardEvent, type SubmitEvent } from "react";
+import type { UseMutationResult } from "@tanstack/react-query";
 import { ArrowUpIcon, SquareIcon } from "lucide-react";
 
 import { FieldError } from "@/components/ui/field";
@@ -12,41 +13,50 @@ import { Spinner } from "@/components/ui/spinner";
 import { getSingleFieldErrorMessage } from "@/integrations/api";
 
 import { useCancelRunMutation } from "../hooks/use-cancel-run-mutation";
-import { useSendQuestionMutation } from "../hooks/use-send-question-mutation";
 
 const ERROR_ID = "prompt-error";
 
 interface PromptFormProps {
-  chatId: string;
   /** The run that has to end before the next question, if there is one. */
   activeRunId: string | undefined;
-  /** Starts a run and resolves once the server has accepted the question. */
-  startRun: (question: string) => Promise<void>;
+  /** Starts a run. Succeeds once the server has accepted the question. */
+  sendMutation: UseMutationResult<void, Error, string>;
 }
 
 /** Asks for a question, and offers to cancel the run while one is active. */
-export function PromptForm({ chatId, activeRunId, startRun }: PromptFormProps) {
+export function PromptForm({ activeRunId, sendMutation }: PromptFormProps) {
   const [text, setText] = useState("");
   const formRef = useRef<HTMLFormElement>(null);
-  const sendMutation = useSendQuestionMutation(chatId, startRun);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const cancelMutation = useCancelRunMutation();
 
   const question = text.trim();
   const canSend =
     question !== "" && activeRunId === undefined && !sendMutation.isPending;
+  const isCancelRequested =
+    activeRunId !== undefined && cancelMutation.variables === activeRunId;
   const isCancelling =
-    cancelMutation.variables === activeRunId &&
-    (cancelMutation.isPending || cancelMutation.isSuccess);
+    isCancelRequested && (cancelMutation.isPending || cancelMutation.isSuccess);
   const error =
-    sendMutation.error ??
-    (activeRunId === undefined ? null : cancelMutation.error);
+    sendMutation.error ?? (isCancelRequested ? cancelMutation.error : null);
 
   const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     if (canSend) {
-      sendMutation.mutate(question, { onSuccess: () => setText("") });
+      sendMutation.mutate(question, {
+        onSuccess: () => {
+          setText("");
+          inputRef.current?.focus();
+        },
+      });
     }
+  };
+
+  const handleCancel = (runId: string) => {
+    cancelMutation.mutate(runId);
+    // The button disappears when the run ends, and the focus would be lost with it.
+    inputRef.current?.focus();
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -68,6 +78,7 @@ export function PromptForm({ chatId, activeRunId, startRun }: PromptFormProps) {
     <form ref={formRef} onSubmit={handleSubmit} className="flex flex-col gap-2">
       <InputGroup className="bg-card">
         <InputGroupTextarea
+          ref={inputRef}
           aria-label="Question"
           placeholder="Ask a question"
           className="max-h-48 min-h-14"
@@ -99,7 +110,7 @@ export function PromptForm({ chatId, activeRunId, startRun }: PromptFormProps) {
               size="sm"
               disabled={isCancelling}
               focusableWhenDisabled
-              onClick={() => cancelMutation.mutate(activeRunId)}
+              onClick={() => handleCancel(activeRunId)}
             >
               <SquareIcon data-icon="inline-start" />
               {isCancelling ? "Cancelling…" : "Cancel"}

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CircleAlertIcon, CircleSlashIcon, UnplugIcon } from "lucide-react";
 
@@ -33,6 +33,7 @@ interface ChatRunProps {
 export function ChatRun({ chatId, run }: ChatRunProps) {
   /** What the user chose, undefined until then. */
   const [areStepsOpen, setAreStepsOpen] = useState<boolean>();
+  const answerRef = useRef<HTMLDivElement>(null);
   const liveRun = useLiveRunStore((state) =>
     state.liveRun?.runId === run.id ? state.liveRun : null
   );
@@ -41,7 +42,7 @@ export function ChatRun({ chatId, run }: ChatRunProps) {
   const isCompleted = run.status === "completed";
   const {
     data: storedActivity,
-    isError: hasFailed,
+    isError: hasLoadingFailed,
     refetch,
   } = useQuery({
     ...runEventsQueryOptions(chatId, run.id),
@@ -58,6 +59,12 @@ export function ChatRun({ chatId, run }: ChatRunProps) {
   const storedAnswer = run.messages.find(({ role }) => role === "assistant");
   const answerText = storedAnswer?.content ?? answer?.text;
 
+  const handleReconnect = () => {
+    clearLiveRun();
+    // The button disappears, and the focus would be lost with it.
+    answerRef.current?.focus();
+  };
+
   return (
     <>
       <MessageScrollerItem
@@ -67,6 +74,7 @@ export function ChatRun({ chatId, run }: ChatRunProps) {
       >
         <Message align="end">
           <MessageContent>
+            <h2 className="sr-only">Question</h2>
             <Bubble variant="muted" align="end">
               <BubbleContent className="whitespace-pre-wrap">
                 {question?.content}
@@ -80,15 +88,20 @@ export function ChatRun({ chatId, run }: ChatRunProps) {
         className={REAL_HEIGHT}
       >
         <Message>
-          <MessageContent>
+          <MessageContent
+            ref={answerRef}
+            tabIndex={-1}
+            className="outline-none"
+          >
+            <h2 className="sr-only">Answer</h2>
             <RunSteps
               steps={activity && steps}
-              isRunActive={isActive && !liveRun?.isDisconnected}
+              isLive={isActive && !liveRun?.isDisconnected}
               isQueued={activity?.status === "queued"}
               hasAnswer={Boolean(answerText)}
               isOpen={areStepsOpen}
               onOpenChange={setAreStepsOpen}
-              hasFailed={hasFailed}
+              hasLoadingFailed={hasLoadingFailed}
               onRetry={refetch}
             />
             {answerText && <Markdown markdown={answerText} />}
@@ -98,7 +111,7 @@ export function ChatRun({ chatId, run }: ChatRunProps) {
                   <UnplugIcon />
                 </MarkerIcon>
                 <MarkerContent>The connection was lost.</MarkerContent>
-                <Button variant="outline" size="sm" onClick={clearLiveRun}>
+                <Button variant="outline" size="sm" onClick={handleReconnect}>
                   Reconnect
                 </Button>
               </Marker>
@@ -114,7 +127,7 @@ export function ChatRun({ chatId, run }: ChatRunProps) {
 const FAILURE_MESSAGES: Record<string, string> = {
   "run-timed-out": "The answer took too long. Ask a narrower question.",
   "too-many-attempts":
-    "The answer was interrupted several times. Ask the question again.",
+    "The answer broke off several times. Ask the question again.",
   "workflow-unavailable":
     "This research method is no longer available. Ask the question again.",
 };

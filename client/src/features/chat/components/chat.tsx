@@ -29,7 +29,7 @@ interface ChatProps {
  * A new question moves to the top, and its answer grows below it.
  */
 export function Chat({ chatId, runs }: ChatProps) {
-  const startRun = useRunConnection(chatId, runs);
+  const sendMutation = useRunConnection(chatId, runs);
 
   return (
     <>
@@ -64,9 +64,8 @@ export function Chat({ chatId, runs }: ChatProps) {
       <RunAnnouncement />
       <div className="mx-auto w-full max-w-2xl px-6 pb-4">
         <PromptForm
-          chatId={chatId}
           activeRunId={runs.findLast(isRunActive)?.id}
-          startRun={startRun}
+          sendMutation={sendMutation}
         />
       </div>
     </>

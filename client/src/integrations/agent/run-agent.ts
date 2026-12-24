@@ -85,7 +85,7 @@ export class RunAgent extends HttpAgent {
     this.isAccepted = true;
 
     return this.readUntilEnd(
-      (subscriber) => this.reconnect(subscriber),
+      (subscriber) => this.connectAgent({ runId: this.runId }, subscriber),
       onEvent
     );
   }
@@ -110,22 +110,15 @@ export class RunAgent extends HttpAgent {
     );
   }
 
-  private reconnect(subscriber: AgentSubscriber) {
-    // The library would add the events that come again to the messages it already has.
-    this.messages = [];
-
-    return this.connectAgent({ runId: this.runId }, subscriber);
-  }
-
   /**
    * Reads a connection, then new ones until one of them reaches the end of the run.
    *
-   * @param failedTries How many connections in a row have not received anything.
+   * @param earlierTries How many connections were opened again since the last event arrived.
    */
   private async readUntilEnd(
     open: (subscriber: AgentSubscriber) => Promise<unknown>,
     onEvent?: RunEventHandler,
-    failedTries = 0
+    earlierTries = 0
   ): Promise<AGUIEvent[]> {
     const events: AGUIEvent[] = [];
     let error: unknown = new Error("The events stopped before the end.");
@@ -145,7 +138,7 @@ export class RunAgent extends HttpAgent {
       return events;
     }
 
-    const tries = events.length > 0 ? 0 : failedTries;
+    const tries = events.length > 0 ? 0 : earlierTries;
 
     if (!this.canReconnect(error) || tries === MAX_RECONNECT_TRIES) {
       throw error;
@@ -156,7 +149,7 @@ export class RunAgent extends HttpAgent {
     return this.isDisconnected
       ? events
       : this.readUntilEnd(
-          (subscriber) => this.reconnect(subscriber),
+          (subscriber) => this.connectAgent({ runId: this.runId }, subscriber),
           onEvent,
           tries + 1
         );
@@ -177,9 +170,9 @@ function isLastEvent(event: AGUIEvent | undefined) {
   );
 }
 
-function waitBeforeReconnect(failedTries: number) {
+function waitBeforeReconnect(earlierTries: number) {
   const delay = Math.min(
-    FIRST_RECONNECT_DELAY_MS * 2 ** failedTries,
+    FIRST_RECONNECT_DELAY_MS * 2 ** earlierTries,
     MAX_RECONNECT_DELAY_MS
   );
 

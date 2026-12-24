@@ -2,9 +2,16 @@ import type { AGUIEvent } from "@ag-ui/core";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { expect, test } from "vitest";
 
+import { runsQueryOptions } from "@/integrations/api/runs/queries";
 import type { Run } from "@/integrations/api/runs/requests";
+import { queryClient } from "@/router";
 
-import { answerAccepted, answerJson, answerProblem } from "../../support/api";
+import {
+  answerAccepted,
+  answerJson,
+  answerProblem,
+  createPendingAnswer,
+} from "../../support/api";
 import { openApp } from "../../support/app";
 import {
   answerEvents,
@@ -268,4 +275,123 @@ test("an old answer shows at once, and its steps load when they are opened", asy
   );
   // The stored answer is not joined by the one from the events.
   expect(screen.getAllByText(ANSWER)).toHaveLength(1);
+});
+
+test("a question is shown once if the runs load again before it is accepted", async () => {
+  const {
+    user,
+    answers,
+    stream,
+    getRequest,
+    countRequests,
+    findQuestionInput,
+  } = openChat();
+  const acceptance = createPendingAnswer();
+
+  answers["POST /chats/baselines/runs"] = acceptance.answer;
+  await user.type(await findQuestionInput(), "How do they differ?{Enter}");
+
+  const { body } = getRequest("POST /chats/baselines/runs");
+  const { runId } = body as { runId: string };
+
+  answers["GET /chats/baselines/runs"] = () =>
+    answerJson({ runs: [createRun({ id: runId, status: "queued" })] });
+  void queryClient.refetchQueries(runsQueryOptions("baselines"));
+  await screen.findByRole("button", { name: "Cancel" });
+
+  stream.send([...RESEARCH_START, ...ANSWER_EVENTS]);
+  acceptance.send(stream.answer());
+
+  expect(await screen.findByText(ANSWER)).toBeTruthy();
+  expect(screen.getAllByRole("heading", { name: "Question" })).toHaveLength(1);
+  expect(countRequests(`GET /runs/${runId}/events`)).toBe(0);
+});
+
+test("a list of runs that was read before a question was saved does not hide it", async () => {
+  const { user, answers, stream, countRequests, findQuestionInput } =
+    openChat();
+  const input = await findQuestionInput();
+  const oldList = createPendingAnswer();
+
+  answers["GET /chats/baselines/runs"] = oldList.answer;
+  void queryClient.refetchQueries(runsQueryOptions("baselines"));
+  await waitFor(() =>
+    expect(countRequests("GET /chats/baselines/runs")).toBe(2)
+  );
+
+  await user.type(input, "How do they differ?{Enter}");
+  await screen.findByRole("button", { name: "Cancel" });
+  oldList.send(answerJson({ runs: [] }));
+  stream.send([...RESEARCH_START, ...ANSWER_EVENTS]);
+
+  expect(await screen.findByText(ANSWER)).toBeTruthy();
+});
+
+test("a lost connection can be opened again", async () => {
+  const stream = createEventStream();
+  const { user, answers } = openChat([createRun({ status: "running" })]);
+
+  answers["GET /runs/run/events"] = () =>
+    answerProblem("/problems/run-not-found", 404, "Choose another chat.");
+
+  const button = await screen.findByRole("button", { name: "Reconnect" });
+
+  answers["GET /runs/run/events"] = stream.answer;
+  stream.send([...RESEARCH_START, ...ANSWER_EVENTS]);
+  await user.click(button);
+
+  expect(await screen.findByText(ANSWER)).toBeTruthy();
+  expect(screen.queryByText("The connection was lost.")).toBeNull();
+});
+
+test("a failed cancel is reported for its own run only", async () => {
+  const stream = createEventStream();
+  const {
+    user,
+    answers,
+    stream: nextStream,
+  } = openChat([createRun({ status: "running" })]);
+
+  answers["GET /runs/run/events"] = stream.answer;
+  answers["POST /runs/run/cancel"] = () =>
+    answerProblem("about:blank", 500, "Cancelling failed.");
+  stream.send([...RESEARCH_START, ...ANSWER_EVENTS]);
+  await user.click(await screen.findByRole("button", { name: "Cancel" }));
+
+  expect(await screen.findByText("Cancelling failed.")).toBeTruthy();
+
+  answers["GET /chats/baselines/runs"] = () =>
+    answerJson({ runs: [createRun({ status: "completed" })] });
+  stream.send(RESEARCH.slice(-1));
+  stream.close();
+  await screen.findByRole("button", { name: "Send" });
+  await user.keyboard("And now?{Enter}");
+  nextStream.send(RESEARCH_START);
+
+  expect(await screen.findByRole("button", { name: "Cancel" })).toBeTruthy();
+  expect(screen.queryByText("Cancelling failed.")).toBeNull();
+});
+
+test("steps that could not be loaded can be loaded again", async () => {
+  const { user, answers } = openChat([
+    createRun({
+      messages: [
+        { id: "question", role: "user", content: "How do they differ?" },
+        { id: "answer", role: "assistant", content: ANSWER },
+      ],
+    }),
+  ]);
+
+  answers["GET /runs/run/events"] = () =>
+    answerProblem("/problems/run-not-found", 404, "Choose another chat.");
+  await user.click(await screen.findByRole("button", { name: "Steps" }));
+
+  const button = await screen.findByRole("button", { name: "Try again" });
+
+  answers["GET /runs/run/events"] = () => answerEvents(RESEARCH);
+  await user.click(button);
+
+  expect(
+    (await screen.findAllByRole("button", { name: /^Researched:/ })).length
+  ).toBeGreaterThan(0);
 });

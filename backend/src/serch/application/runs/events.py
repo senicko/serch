@@ -15,7 +15,7 @@ from serch.domain.runs.models import Run, RunEnd, RunErrorCode, RunEvent
 ERROR_MESSAGES: dict[RunErrorCode, str] = {
     "run-failed": "Something went wrong while answering. Ask the question again.",
     "run-timed-out": "The answer took too long. Ask a narrower question.",
-    "too-many-attempts": "The answer was interrupted several times. Ask the question again.",
+    "too-many-attempts": "The answer broke off several times. Ask the question again.",
     "workflow-unavailable": "This research method is no longer available. Ask the question again.",
 }
 

@@ -61,6 +61,13 @@ export const QUEUED_ACTIVITY: RunActivity = { status: "queued", steps: [] };
 const DISCARDED_KEY = "serch.discarded";
 const IS_ERROR_KEY = "serch.isError";
 
+/** The status of a run by the outcome in its last event. */
+const END_STATUSES = {
+  success: "completed",
+  cancelled: "cancelled",
+  interrupt: "interrupted",
+} as const satisfies Record<string, RunStatus>;
+
 /** The code of a researcher that ended because its run did. */
 const STOPPED_CODE = "stopped";
 
@@ -74,14 +81,11 @@ export function reduceRunEvent(
     case EventType.RUN_STARTED:
       return { status: "running", steps: [] };
 
-    case EventType.RUN_FINISHED: {
-      const outcome = event.outcome?.type ?? "success";
-
+    case EventType.RUN_FINISHED:
       return {
-        status: outcome === "success" ? "completed" : getEndStatus(outcome),
+        status: END_STATUSES[event.outcome?.type ?? "success"],
         steps: stopRunningSteps(activity.steps),
       };
-    }
 
     case EventType.RUN_ERROR:
       return {
@@ -113,10 +117,6 @@ export function splitAnswer(steps: Step[]): {
   return answer?.type === "text"
     ? { steps: steps.filter((step) => step !== answer), answer }
     : { steps };
-}
-
-function getEndStatus(outcome: "cancelled" | "interrupt"): RunStatus {
-  return outcome === "cancelled" ? "cancelled" : "interrupted";
 }
 
 function reduceSteps(steps: Step[], event: AGUIEvent): Step[] {
