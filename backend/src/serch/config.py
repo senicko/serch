@@ -23,3 +23,20 @@ class Settings(BaseSettings):
 
     Plain HTTP is accepted only for `localhost`.
     """
+
+
+class ModelSettings(BaseSettings):
+    """
+    Settings for processes that call language models, read like `Settings`.
+
+    The web process does not call models, so it runs without them.
+
+    Raises:
+        ValidationError: A value is missing or invalid.
+    """
+
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
+
+    openrouter_api_key: SecretStr = Field(min_length=1)
+    model_chat: str = Field(min_length=1)
+    """OpenRouter name of the model that writes answers."""

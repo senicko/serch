@@ -93,10 +93,11 @@ src/serch/
     auth/            service.py, ports.py
   infrastructure/    implementations of those Protocols
     email/
+    llm/
     persistence/postgres/
   transport/         ways into the app
     http/            FastAPI routes, CORS, request parsing
-  agents/            LangGraph graphs, their tools, and the loop that runs them (later)
+  agents/            LangGraph graphs; later their tools and the loop that runs them
   config.py          settings, read once at startup
   dependencies.py    chooses the real classes for the web process
   main.py            entry point: FastAPI
@@ -551,7 +552,7 @@ Short database queries do not get faster. The reason is the answer streams, whic
 - The API returns messages in AG-UI's message format, so stored and live messages look the same to the client. AG-UI messages have no timestamp, so the API returns none. Citations are in `metadata["serch.citations"]`, which is left out when there are none.
 - Every query checks the owner through `projects.user_id`. Another user's ID and an unknown ID give the same 404, so nobody can find out which IDs exist.
 - Creating a chat locks its project with `FOR KEY SHARE`. If the project is being deleted at that moment, the user gets a 404 instead of a foreign key error.
-- A project that contains documents cannot be deleted yet (409), because their files and chunks must be deleted too. That needs the outbox (milestone 3).
+- A project that contains documents cannot be deleted yet (409), because their files and chunks must be deleted too. That comes with ingestion (milestone 5).
 
 **Read:** [psycopg basics](https://www.psycopg.org/psycopg3/docs/basic/usage.html) · [Query parameters](https://www.psycopg.org/psycopg3/docs/basic/params.html) · [Row factories](https://www.psycopg.org/psycopg3/docs/advanced/rows.html) · [LangGraph persistence](https://docs.langchain.com/oss/python/langgraph/persistence)
 
@@ -586,11 +587,21 @@ Mistral 5 Flash is listed with both tool calling and structured output, which ag
 **Trade-offs**
 
 - OpenRouter gives us one key and easy comparisons. It also adds a network hop, and providers behind the same model can behave differently.
-- Set `require_parameters` so requests only go to providers that support the features we use.
-- Set `data_collection: "deny"` if the documents are private.
+- `require_parameters` sends requests only to providers that support the features we use.
+- `data_collection: "deny"` excludes providers that store prompts, because documents can be private.
+
+**`ChatOpenRouter` needs stricter settings than its defaults.** We tested it against a server that fails on purpose:
+
+| By default                                                                     | What we do                                                                    |
+| ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| An answer that is cut off counts as complete                                   | `require_finish_signal=True` raises an error                                  |
+| So does an answer during which the provider fails                              | `OpenRouterChatModel` raises an error                                         |
+| `max_retries=0` makes the OpenRouter SDK retry server errors for up to an hour | `model_kwargs={"retries": None}` switches that off. The graph retries instead |
+| Requests carry the name and address of LangChain                               | `app_title` and `app_url` are empty                                           |
+
 - Changing the chat model is a settings change. Changing the embedding model means re-embedding every document, because vectors from different models are not comparable.
 
-**To verify when building:** `ChatOpenRouter` is documented for chat. OpenRouter's embeddings endpoint is documented as OpenAI-compatible, but we have not yet tested it through LangChain.
+**To verify when building:** OpenRouter's embeddings endpoint is documented as OpenAI-compatible, but we have not yet tested it through LangChain.
 
 **Read:** [ChatOpenRouter](https://docs.langchain.com/oss/python/integrations/chat/openrouter) · [OpenRouter embeddings](https://openrouter.ai/docs/api_reference/embeddings) · [Provider selection](https://openrouter.ai/docs/guides/routing/provider-selection) · [Structured outputs](https://openrouter.ai/docs/guides/features/structured-outputs)
 
@@ -892,7 +903,7 @@ stateDiagram-v2
 
 | What happens                                 | What we do                                                                         | Same run? |
 | -------------------------------------------- | ---------------------------------------------------------------------------------- | --------- |
-| The LLM call fails briefly                   | LangGraph's `RetryPolicy` repeats the node                                         | Yes       |
+| The LLM call fails briefly                   | `ModelRetryMiddleware` repeats the call twice. Our own graphs use `RetryPolicy`    | Yes       |
 | The worker dies or is restarted              | Another worker continues from the checkpoint                                       | Yes       |
 | The user answers an interrupt                | New run with `resume`                                                              | No        |
 | The user continues a cancelled or failed run | New run with `serch.continueRunId`                                                 | No        |
@@ -1005,23 +1016,26 @@ The worker appends each event to one Redis Stream per run. The API reads that st
 
 Each milestone works on its own and teaches one main idea.
 
-| #   | Build                                                                  | You learn                                                              | Finished when                                                                                                     |
-| --- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| 1   | Foundation, email login, projects and chats                            | Project structure, dependency injection, SQL, migrations, web security | User A can create a project and a chat, and user B cannot reach them                                              |
-| 2   | LLM gateway and a small command-line test                              | Models, tools, structured output                                       | Flash returns valid JSON and an embedding call works                                                              |
-| 3   | Outbox, relay and worker; then parse, chunk, embed and search          | Reliable background work, retrieval                                    | Killing the relay or worker during ingestion loses nothing, and searching a real document returns the right chunk |
-| 4   | Runs with one agent: leases, checkpoints, AG-UI stream                 | Queues, resumability, protocols                                        | Killing the worker _and_ reloading the page mid-answer still gives one complete answer                            |
-| 5   | Chat page with citations, cancel and continue                          | Live client state, provenance                                          | Clicking a citation shows its chunk, and a cancelled run can be continued                                         |
-| 6   | `parallel`, then `planned`, then `deep` workflows; the first interrupt | Multi-agent design, Strategy, interrupts                               | All four workflows are compared on the same questions                                                             |
-| 7   | Subject graph                                                          | Extraction, entity resolution                                          | A question across documents uses graph facts                                                                      |
+| # | Build                                                                       | You learn                                                              | Finished when                                                                                                     |
+| - | --------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| 1 | Foundation, email login, projects and chats                                 | Project structure, dependency injection, SQL, migrations, web security | User A can create a project and a chat, and user B cannot reach them                                              |
+| 2 | LLM gateway and one agent without tools, asked from the terminal            | Models, LangGraph, streaming                                           | The model's answer appears in the terminal word by word                                                           |
+| 3 | Outbox, relay and worker; runs with leases, checkpoints and an AG-UI stream | Reliable background work, resumability, protocols                      | Killing the worker _and_ reloading the stream mid-answer still gives one complete answer                          |
+| 4 | Chat page with live answers, cancel and continue                            | Live client state                                                      | A question is answered live, and a cancelled run can be continued                                                 |
+| 5 | Document ingestion: parse, chunk, embed and search                          | Retrieval                                                              | Killing the relay or worker during ingestion loses nothing, and searching a real document returns the right chunk |
+| 6 | Search tools for the agent, and citations                                   | Tools, provenance                                                      | Clicking a citation shows its chunk                                                                               |
+| 7 | `parallel`, then `planned`, then `deep` workflows; the first interrupt      | Multi-agent design, Strategy, interrupts                               | All four workflows are compared on the same questions                                                             |
+| 8 | Subject graph                                                               | Extraction, entity resolution                                          | A question across documents uses graph facts                                                                      |
 
-Milestone 1 is finished.
+Milestone 1 is finished. Milestone 2 is built, but has not been tried with a real model yet.
 
-Build milestone 4 in this order, because each step can be tested without the next: the `runs` table with claiming and its sweeper query, one agent with checkpoints, the mapper with its recorded streams, then the HTTP stream.
+**Decision: chat before documents.** The first agent answers without tools. Streaming that survives crashes is the riskiest part, so we build it early, and ingestion later uses the same outbox and worker. Until milestone 6, answers have no citations and are not based on documents.
+
+Build milestone 3 in this order, because each step can be tested without the next: the `runs` table with claiming and its sweeper query, the outbox with its relay and worker, the agent with checkpoints, the mapper with its recorded streams, then the HTTP stream.
 
 Create each port in the milestone that first needs it, not all of them at the start.
 
-From milestone 3, keep about 15 questions with known answers for one set of documents. This is the evaluation from section 4. Run it after each change to chunking, models or agents. Without it, you cannot tell whether a change helped.
+From milestone 5, keep about 15 questions with known answers for one set of documents. This is the evaluation from section 4. Run it after each change to chunking, models or agents. Without it, you cannot tell whether a change helped.
 
 **In every milestone,** not at the end:
 
@@ -1035,6 +1049,6 @@ From milestone 3, keep about 15 questions with known answers for one set of docu
 ## 7. Still open
 
 - Embeddings: `bge-m3` (cheaper) or `mistral-embed` (all Mistral)? The test questions can decide.
-- PDF parsing: how well and how fast does Docling handle your documents? Try 3–5 of them at the start of milestone 3, before building on it.
+- PDF parsing: how well and how fast does Docling handle your documents? Try 3–5 of them at the start of milestone 5, before building on it.
 - Interrupts: should `planned` always show its plan for approval, or only when asked? Approval makes runs harder to compare, so comparisons need it switched off.
 - Reconnecting: AG-UI is discussing a standard ([issue 2105](https://github.com/ag-ui-protocol/ag-ui/issues/2105)). If it arrives, it may replace `GET /runs/<id>/events`.

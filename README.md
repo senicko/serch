@@ -26,6 +26,12 @@ Research a collection of papers with swappable agent workflows. See [the archite
 
 Open <http://localhost:5173>. Login codes arrive at <http://localhost:8025>.
 
+The chat cannot answer questions yet, but the terminal can. Set `OPENROUTER_API_KEY` and `MODEL_CHAT` in `backend/.env`, as in `.env.example`. Then run this from `backend/`:
+
+```bash
+uv run scripts/ask.py "What is a transformer?"
+```
+
 ## Tooling
 
 Install [Docker](https://docs.docker.com/get-docker/) and [Node 24](https://nodejs.org), then:

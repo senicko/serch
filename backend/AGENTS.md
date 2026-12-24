@@ -16,6 +16,7 @@ General rules are under Naming in the root `AGENTS.md`.
 
 - `transport` → `application` → `domain`. `infrastructure` implements the Protocols in `application/*/ports.py`.
 - `agents` sits beside `transport` and `infrastructure`, and imports only `application` and `domain`. It uses LangGraph directly: no Protocol around graphs, checkpointers or chat models. Outside it, only `worker.py` imports LangGraph, to connect the real classes.
+- Create chat models only with `create_chat_model`. `ChatOpenRouter` alone takes a cut-off answer as complete and retries for up to an hour.
 - Every workflow is a graph that takes `messages` and ends with the answer as its last message.
 - `dependencies.py` chooses the concrete classes for the web process. Routes receive them through its `*Dep` aliases, such as `AuthServiceDep`.
 - Controllers call services only, and never import them. Services have no Protocol, because each has one implementation. SQL only in repositories. Repositories never commit.

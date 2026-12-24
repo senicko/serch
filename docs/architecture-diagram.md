@@ -120,10 +120,12 @@ flowchart LR
     transport["transport/http/<br/>auth, projects, cors,<br/>problems, session_cookie"]
     application["application/"]
     infrastructure["infrastructure/"]
+    agents["agents/<br/>single: the first LangGraph graph"]
     domain["domain/"]
 
     applicationBlocks["auth/, projects/<br/>ports.py, service.py"]
     email["email/<br/>smtp.py"]
+    llm["llm/<br/>openrouter.py"]
     postgres["persistence/postgres/<br/>unit_of_work, auth, projects, health"]
     domainBlocks["auth/, projects/<br/>models.py, errors.py"]
 
@@ -139,9 +141,11 @@ flowchart LR
     src --- transport
     src --- application
     src --- infrastructure
+    src --- agents
     src --- domain
     application --- applicationBlocks
     infrastructure --- email
+    infrastructure --- llm
     infrastructure --- postgres
     domain --- domainBlocks
     tests --- unit
