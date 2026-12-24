@@ -73,7 +73,8 @@ async def test_answer_is_saved_before_the_run_is_reported_as_finished(
 ) -> None:
     await create_executor(run_service, event_log, text("Because.")).execute_run(RUN_ID)
 
-    assert history.steps[-2:] == ["complete_run", "RUN_FINISHED"]
+    endings = [step for step in history.steps if step in ("complete_run", "RUN_FINISHED")]
+    assert endings == ["complete_run", "RUN_FINISHED"]
     run, answer, stored_events = run_service.complete_run.call_args.args
     assert (run, answer) == (RUN, "Because.")
     assert stored_events[0]["type"] == "RUN_STARTED"
