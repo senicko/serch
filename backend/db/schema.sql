@@ -76,6 +76,7 @@ CREATE TABLE public.login_codes (
 CREATE TABLE public.messages (
     id uuid DEFAULT uuidv7() NOT NULL,
     chat_id uuid NOT NULL,
+    run_id uuid NOT NULL,
     role text NOT NULL,
     content text NOT NULL,
     citations jsonb DEFAULT '[]'::jsonb NOT NULL,
@@ -83,6 +84,19 @@ CREATE TABLE public.messages (
     CONSTRAINT messages_citations_check CHECK ((jsonb_typeof(citations) = 'array'::text)),
     CONSTRAINT messages_content_check CHECK ((btrim(content) <> ''::text)),
     CONSTRAINT messages_role_check CHECK ((role = ANY (ARRAY['user'::text, 'assistant'::text])))
+);
+
+
+--
+-- Name: outbox_messages; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.outbox_messages (
+    id uuid DEFAULT uuidv7() NOT NULL,
+    job_name text NOT NULL,
+    payload jsonb NOT NULL,
+    claimed_until timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
 
@@ -96,6 +110,33 @@ CREATE TABLE public.projects (
     name text NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT projects_name_check CHECK ((btrim(name) <> ''::text))
+);
+
+
+--
+-- Name: runs; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.runs (
+    id uuid NOT NULL,
+    chat_id uuid NOT NULL,
+    graph_thread_id uuid NOT NULL,
+    workflow text NOT NULL,
+    workflow_version integer NOT NULL,
+    status text DEFAULT 'queued'::text NOT NULL,
+    attempt integer DEFAULT 0 NOT NULL,
+    lease_expires_at timestamp with time zone,
+    cancel_requested_at timestamp with time zone,
+    enqueued_at timestamp with time zone DEFAULT now() NOT NULL,
+    error_code text,
+    events jsonb,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    ended_at timestamp with time zone,
+    CONSTRAINT runs_ended_at_check CHECK (((status = ANY (ARRAY['queued'::text, 'running'::text])) = (ended_at IS NULL))),
+    CONSTRAINT runs_error_code_check CHECK (((status = 'failed'::text) = (error_code IS NOT NULL))),
+    CONSTRAINT runs_events_check CHECK ((jsonb_typeof(events) = 'array'::text)),
+    CONSTRAINT runs_lease_check CHECK (((status = 'running'::text) = (lease_expires_at IS NOT NULL))),
+    CONSTRAINT runs_status_check CHECK ((status = ANY (ARRAY['queued'::text, 'running'::text, 'completed'::text, 'interrupted'::text, 'cancelled'::text, 'failed'::text])))
 );
 
 
@@ -165,11 +206,27 @@ ALTER TABLE ONLY public.messages
 
 
 --
+-- Name: outbox_messages outbox_messages_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.outbox_messages
+    ADD CONSTRAINT outbox_messages_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: projects projects_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.projects
     ADD CONSTRAINT projects_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: runs runs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.runs
+    ADD CONSTRAINT runs_pkey PRIMARY KEY (id);
 
 
 --
@@ -225,10 +282,38 @@ CREATE INDEX messages_chat_id_created_at_id_idx ON public.messages USING btree (
 
 
 --
+-- Name: messages_run_id_role_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX messages_run_id_role_key ON public.messages USING btree (run_id, role);
+
+
+--
+-- Name: outbox_messages_created_at_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX outbox_messages_created_at_id_idx ON public.outbox_messages USING btree (created_at, id);
+
+
+--
 -- Name: projects_user_id_created_at_id_idx; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX projects_user_id_created_at_id_idx ON public.projects USING btree (user_id, created_at DESC, id DESC);
+
+
+--
+-- Name: runs_active_chat_id_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX runs_active_chat_id_key ON public.runs USING btree (chat_id) WHERE (status = ANY (ARRAY['queued'::text, 'running'::text]));
+
+
+--
+-- Name: runs_chat_id_created_at_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX runs_chat_id_created_at_id_idx ON public.runs USING btree (chat_id, created_at DESC, id DESC);
 
 
 --
@@ -270,11 +355,35 @@ ALTER TABLE ONLY public.messages
 
 
 --
+-- Name: messages messages_run_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.messages
+    ADD CONSTRAINT messages_run_id_fkey FOREIGN KEY (run_id) REFERENCES public.runs(id) ON DELETE CASCADE;
+
+
+--
 -- Name: projects projects_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.projects
     ADD CONSTRAINT projects_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id);
+
+
+--
+-- Name: runs runs_chat_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.runs
+    ADD CONSTRAINT runs_chat_id_fkey FOREIGN KEY (chat_id) REFERENCES public.chats(id) ON DELETE CASCADE;
+
+
+--
+-- Name: runs runs_graph_thread_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.runs
+    ADD CONSTRAINT runs_graph_thread_id_fkey FOREIGN KEY (graph_thread_id) REFERENCES public.runs(id);
 
 
 --

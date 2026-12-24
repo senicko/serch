@@ -12,6 +12,7 @@ Each block below has the same parts: its job, the decision, what we give up, wha
 | Email login, sessions, CORS, problem details                                     | Built, with a client                                        |
 | Projects and chats                                                               | Built, with a client                                        |
 | Documents and messages                                                           | Tables, list routes and pages. Nothing creates them yet     |
+| Runs and outbox                                                                  | Tables. Nothing uses them yet                               |
 | LLM gateway, ingestion, knowledge, agents, runs, outbox, `worker.py`, `relay.py` | Not started. Redis runs in Compose, but nothing uses it yet |
 
 The goal is to learn how reliable software is built. So we use the production solution from the start wherever a shortcut could lose or corrupt data. Where we do accept a limit, this document says so.
