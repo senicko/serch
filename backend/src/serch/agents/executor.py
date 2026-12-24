@@ -13,6 +13,7 @@ from langgraph.types import StreamPart
 
 from serch.agents.ag_ui import AgUiMapper
 from serch.agents.event_recorder import EventRecorder
+from serch.agents.history import build_history
 from serch.agents.workflows import WorkflowUnavailableError, build_graph
 from serch.application.runs.events import build_error_event, build_finished_event
 from serch.application.runs.ports import EventLog
@@ -162,7 +163,12 @@ class RunExecutor:
         graph = build_graph(run, self.model, self.checkpointer)
         config: RunnableConfig = {"configurable": {"thread_id": str(run.graph_thread_id)}}
         has_checkpoint = bool((await graph.aget_state(config)).values)
-        graph_input = None if has_checkpoint else await self._build_graph_input(run)
+        graph_input = None
+
+        if not has_checkpoint:
+            messages = await self.run_service.list_messages(run)
+            graph_input = {"messages": build_history(messages)}
+
         mapper = AgUiMapper()
 
         stream = graph.astream(
@@ -185,15 +191,6 @@ class RunExecutor:
             raise EmptyAnswerError
 
         return answer
-
-    async def _build_graph_input(self, run: Run) -> dict[str, list[dict[str, str]]]:
-        """Return the messages of the chat, which end with the question of the run."""
-
-        messages = await self.run_service.list_messages(run)
-
-        return {
-            "messages": [{"role": message.role, "content": message.content} for message in messages]
-        }
 
 
 def get_error_code(error: Exception) -> RunErrorCode:

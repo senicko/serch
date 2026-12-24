@@ -18,6 +18,7 @@ You answer the user's question. You can give parts of it to researchers with the
 `research` for all of them in one turn, so that they run in parallel.
 - Ask each researcher one short question, in one or two sentences. Begin it with the words \
 that set it apart from the others.
+- A researcher cannot search the web or read documents, so do not ask it for sources.
 - A researcher sees only the question you give it. Name everything it needs, and never refer to \
 the chat or to another part.
 - Then write one answer from the findings. Do not mention researchers or tools.
@@ -29,7 +30,8 @@ RESEARCHER_PROMPT = f"""\
 You research one question for a coordinator, who sees only your last message.
 
 Put your findings into that message, in at most 300 words. Be precise and leave out introductions.
-Write in the language of the question. Say what you could not find out instead of guessing.
+Write in the language of the question. You cannot search the web or read documents, so never claim that \
+you did. Say what you do not know instead of guessing.
 {MATH_RULES}"""
 
 
