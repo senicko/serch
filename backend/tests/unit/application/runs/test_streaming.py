@@ -82,7 +82,7 @@ async def test_saved_events_are_sent_if_the_run_ends_before_the_log_is_read() ->
             RunEnd("failed", "too-many-attempts", None),
             {
                 "type": "RUN_ERROR",
-                "message": "The answer was interrupted several times. Ask the question again.",
+                "message": "The answer broke off several times. Ask the question again.",
                 "code": "too-many-attempts",
             },
         ),
