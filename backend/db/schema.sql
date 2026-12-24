@@ -317,6 +317,13 @@ CREATE INDEX runs_chat_id_created_at_id_idx ON public.runs USING btree (chat_id,
 
 
 --
+-- Name: runs_graph_thread_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX runs_graph_thread_id_idx ON public.runs USING btree (graph_thread_id);
+
+
+--
 -- Name: sessions_user_id_idx; Type: INDEX; Schema: public; Owner: -
 --
 
