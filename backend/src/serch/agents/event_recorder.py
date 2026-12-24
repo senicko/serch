@@ -1,0 +1,66 @@
+from collections.abc import Sequence
+from typing import Self
+
+from ag_ui.core import BaseEvent, Event
+from pydantic import TypeAdapter
+
+from serch.agents.ag_ui import close_open_items, merge_deltas
+from serch.application.runs.events import build_started_event, dump_event
+from serch.application.runs.ports import EventLog
+from serch.domain.runs.models import Run, RunEvent
+
+event_adapter: TypeAdapter[Event] = TypeAdapter(Event)
+
+
+class EventRecorder:
+    """Publishes the events of a claimed run, and remembers them until the run is saved."""
+
+    def __init__(self, event_log: EventLog, run: Run, events: list[BaseEvent]) -> None:
+        self._event_log = event_log
+        self._run = run
+        self._events = events
+
+    @classmethod
+    async def open(cls, event_log: EventLog, run: Run) -> Self:
+        """
+        Begin the stream of a run, or continue the one an earlier worker left behind.
+
+        What the earlier worker had not finished is closed and marked as discarded.
+
+        Raises:
+            RunLostError: Another worker has taken over the run.
+        """
+
+        logged_events = await event_log.open(run)
+        recorder = cls(event_log, run, [event_adapter.validate_python(e) for e in logged_events])
+
+        if logged_events:
+            await recorder.close_open_items(is_discarded=True)
+        else:
+            await recorder.record([build_started_event(run)])
+
+        return recorder
+
+    async def record(self, events: Sequence[BaseEvent]) -> None:
+        """
+        Publish events to everyone who follows the run.
+
+        Raises:
+            RunLostError: Another worker has taken over the run.
+        """
+
+        if not events:
+            return
+
+        await self._event_log.append(self._run, [dump_event(event) for event in events])
+        self._events.extend(events)
+
+    async def close_open_items(self, *, is_discarded: bool) -> None:
+        """End every message, tool call and researcher that has begun but not ended."""
+
+        await self.record(close_open_items(self._events, is_discarded=is_discarded))
+
+    def dump_events(self, last_event: BaseEvent) -> list[RunEvent]:
+        """Return everything recorded so far and `last_event`, in the form that is stored."""
+
+        return [dump_event(event) for event in merge_deltas([*self._events, last_event])]

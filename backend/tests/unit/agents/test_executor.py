@@ -1,0 +1,132 @@
+# ruff: noqa: ANN401
+import asyncio
+from typing import Any
+from unittest.mock import create_autospec
+from uuid import UUID
+
+import pytest
+from langgraph.checkpoint.memory import InMemorySaver
+
+from serch.agents.executor import RunExecutor
+from serch.application.runs.ports import EventLog
+from serch.application.runs.service import RunService
+from serch.domain.projects.models import Message
+from serch.domain.runs.errors import RunLostError
+from serch.domain.runs.models import Run
+from tests.unit.support.scripted_model import After, ScriptedChatModel, text
+
+RUN_ID = UUID(int=1)
+CHAT_ID = UUID(int=2)
+RUN = Run(RUN_ID, CHAT_ID, RUN_ID, "single", 1, "running", 1)
+
+
+class History:
+    """What left the executor, in order: stored outcomes and published events."""
+
+    def __init__(self) -> None:
+        self.steps: list[str] = []
+        self.published: list[dict[str, Any]] = []
+
+
+@pytest.fixture
+def history() -> History:
+    return History()
+
+
+@pytest.fixture
+def run_service(history: History) -> Any:
+    service = create_autospec(RunService, instance=True)
+    service.claim_run.return_value = RUN
+    service.renew_lease.return_value = False
+    service.list_messages.return_value = [Message(UUID(int=3), "user", "Why?", [])]
+
+    for name in ("complete_run", "end_cancelled_run", "fail_run", "release_run"):
+        getattr(service, name).side_effect = lambda *_, name=name: history.steps.append(name)
+
+    return service
+
+
+@pytest.fixture
+def event_log(history: History) -> Any:
+    log = create_autospec(EventLog, instance=True)
+    log.open.return_value = []
+
+    def publish(_: Run, events: list[dict[str, Any]]) -> None:
+        history.published.extend(events)
+        history.steps.extend(event["type"] for event in events)
+
+    log.append.side_effect = publish
+
+    return log
+
+
+def create_executor(run_service: Any, event_log: Any, *reply: Any) -> RunExecutor:
+    model = ScriptedChatModel(script={"Why?": [list(reply)]})
+    return RunExecutor(run_service, event_log, model, InMemorySaver())
+
+
+NEVER = After("the end of the test")
+
+
+async def test_answer_is_saved_before_the_run_is_reported_as_finished(
+    run_service: Any, event_log: Any, history: History
+) -> None:
+    await create_executor(run_service, event_log, text("Because.")).execute_run(RUN_ID)
+
+    assert history.steps[-2:] == ["complete_run", "RUN_FINISHED"]
+    run, answer, stored_events = run_service.complete_run.call_args.args
+    assert (run, answer) == (RUN, "Because.")
+    assert stored_events[0]["type"] == "RUN_STARTED"
+    assert stored_events[-1] == history.published[-1]
+
+
+async def test_cancelling_stops_a_model_that_is_still_answering(
+    run_service: Any, event_log: Any, history: History
+) -> None:
+    run_service.renew_lease.return_value = True
+    await create_executor(run_service, event_log, NEVER).execute_run(RUN_ID)
+
+    assert history.steps[-2:] == ["end_cancelled_run", "RUN_FINISHED"]
+    assert history.published[-1]["outcome"] == {"type": "cancelled"}
+
+
+async def test_run_that_takes_too_long_fails(
+    run_service: Any, event_log: Any, history: History, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("serch.agents.executor.RUN_TIME_LIMIT_SECONDS", 0.01)
+    await create_executor(run_service, event_log, NEVER).execute_run(RUN_ID)
+
+    assert history.steps[-2:] == ["fail_run", "RUN_ERROR"]
+    assert history.published[-1]["code"] == "run-timed-out"
+
+
+async def test_empty_answer_fails_the_run(
+    run_service: Any, event_log: Any, history: History
+) -> None:
+    await create_executor(run_service, event_log, text(" ")).execute_run(RUN_ID)
+
+    assert history.steps[-2:] == ["fail_run", "RUN_ERROR"]
+
+
+async def test_worker_that_lost_its_run_leaves_it_alone(
+    run_service: Any, event_log: Any, history: History
+) -> None:
+    run_service.renew_lease.side_effect = RunLostError
+    await create_executor(run_service, event_log, NEVER).execute_run(RUN_ID)
+
+    assert history.steps == ["RUN_STARTED"]
+
+
+async def test_stopping_the_worker_hands_the_run_over(
+    run_service: Any, event_log: Any, history: History
+) -> None:
+    is_working = asyncio.Event()
+    run_service.renew_lease.side_effect = lambda _: is_working.set()
+    job = asyncio.create_task(create_executor(run_service, event_log, NEVER).execute_run(RUN_ID))
+    await is_working.wait()
+    job.cancel()
+
+    with pytest.raises(asyncio.CancelledError):
+        await job
+
+    assert history.steps == ["RUN_STARTED", "release_run"]
