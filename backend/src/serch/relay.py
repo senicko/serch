@@ -8,7 +8,7 @@ from datetime import timedelta
 from psycopg_pool import AsyncConnectionPool
 
 from serch.application.outbox.service import OutboxService
-from serch.application.runs.sweeper import RunSweeper
+from serch.application.runs.sweeper import RunSweeperService
 from serch.config import Settings
 from serch.infrastructure.persistence.postgres.outbox import (
     PostgresOutboxUnitOfWork,
@@ -75,14 +75,14 @@ async def run_relay(settings: Settings) -> None:
     ) as pool:
         job_queue = DramatiqJobQueue(create_broker(settings.redis_url))
         outbox_service = OutboxService(lambda: PostgresOutboxUnitOfWork(pool), job_queue)
-        run_sweeper = RunSweeper(lambda: PostgresSweeperUnitOfWork(pool))
+        run_sweeper_service = RunSweeperService(lambda: PostgresSweeperUnitOfWork(pool))
 
         async def deliver_all_messages() -> None:
             while count := await outbox_service.deliver_messages():
                 logger.info("Jobs added to the queue: %d", count)
 
         async def delete_all_unneeded_checkpoints() -> None:
-            while count := await run_sweeper.delete_unneeded_checkpoints():
+            while count := await run_sweeper_service.delete_unneeded_checkpoints():
                 logger.info("Graph threads whose checkpoints were deleted: %d", count)
 
         async with asyncio.TaskGroup() as tasks:
@@ -93,7 +93,7 @@ async def run_relay(settings: Settings) -> None:
                 )
             )
             tasks.create_task(
-                run_repeatedly("Sweeping runs", run_sweeper.sweep_runs, SWEEP_INTERVAL)
+                run_repeatedly("Sweeping runs", run_sweeper_service.sweep_runs, SWEEP_INTERVAL)
             )
             tasks.create_task(
                 run_repeatedly(

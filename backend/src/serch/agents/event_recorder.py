@@ -1,15 +1,13 @@
 from collections.abc import Sequence
 from typing import Self
 
-from ag_ui.core import BaseEvent, Event
-from pydantic import TypeAdapter
+from ag_ui.core import BaseEvent
 
-from serch.agents.ag_ui import close_open_items, merge_deltas
-from serch.application.runs.events import build_started_event, dump_event
+from serch.agents.ag_ui import merge_deltas
+from serch.application.runs.events import build_started_event, dump_event, parse_event
+from serch.application.runs.open_items import OpenItems
 from serch.application.runs.ports import EventLog
 from serch.domain.runs.models import Run, RunEvent
-
-event_adapter: TypeAdapter[Event] = TypeAdapter(Event)
 
 
 class EventRecorder:
@@ -19,6 +17,10 @@ class EventRecorder:
         self._event_log = event_log
         self._run = run
         self._events = events
+        self._open_items = OpenItems()
+
+        for event in events:
+            self._open_items.update(event)
 
     @classmethod
     async def open(cls, event_log: EventLog, run: Run) -> Self:
@@ -32,7 +34,7 @@ class EventRecorder:
         """
 
         logged_events = await event_log.open(run)
-        recorder = cls(event_log, run, [event_adapter.validate_python(e) for e in logged_events])
+        recorder = cls(event_log, run, [parse_event(event) for event in logged_events])
 
         if logged_events:
             await recorder.close_open_items(is_discarded=True)
@@ -55,10 +57,13 @@ class EventRecorder:
         await self._event_log.append(self._run, [dump_event(event) for event in events])
         self._events.extend(events)
 
+        for event in events:
+            self._open_items.update(event)
+
     async def close_open_items(self, *, is_discarded: bool) -> None:
         """End every message, tool call and researcher that has begun but not ended."""
 
-        await self.record(close_open_items(self._events, is_discarded=is_discarded))
+        await self.record(self._open_items.build_closing_events(is_discarded=is_discarded))
 
     def dump_events(self, last_event: BaseEvent) -> list[RunEvent]:
         """Return everything recorded so far and `last_event`, in the form that is stored."""

@@ -54,7 +54,7 @@ class DramatiqJobQueue:
         await asyncio.to_thread(self._broker.enqueue, message)
 
 
-class RunExecutor(Protocol):
+class ResearchJobExecutor(Protocol):
     """Does the work of a research job."""
 
     async def execute_run(self, run_id: UUID) -> None:
@@ -78,7 +78,7 @@ class RunExecutorLifespan(Middleware):
     to one loop. That loop is started by the `AsyncIO` middleware, which must come first.
     """
 
-    executor: RunExecutor
+    executor: ResearchJobExecutor
 
     is_stopping: bool = False
     """
@@ -89,7 +89,7 @@ class RunExecutorLifespan(Middleware):
     """
 
     def __init__(
-        self, open_executor: Callable[[], AbstractAsyncContextManager[RunExecutor]]
+        self, open_executor: Callable[[], AbstractAsyncContextManager[ResearchJobExecutor]]
     ) -> None:
         self._open_executor = open_executor
 
@@ -118,7 +118,8 @@ class RunExecutorLifespan(Middleware):
 
 
 def serve_research_jobs(
-    broker: RedisBroker, open_executor: Callable[[], AbstractAsyncContextManager[RunExecutor]]
+    broker: RedisBroker,
+    open_executor: Callable[[], AbstractAsyncContextManager[ResearchJobExecutor]],
 ) -> None:
     """
     Let workers of the broker take research jobs.

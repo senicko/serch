@@ -1,6 +1,6 @@
 from typing import Any
 
-from ag_ui.core import BaseEvent
+from ag_ui.core import BaseEvent, ReasoningStartEvent
 from langchain_core.messages import AIMessage, AIMessageChunk, AnyMessage, ToolMessage
 from langgraph.types import MessagesStreamPart
 
@@ -37,6 +37,19 @@ def test_only_the_same_agent_replaces_a_message_that_broke_off() -> None:
         ("TEXT_MESSAGE_START", None),
         ("TEXT_MESSAGE_CONTENT", None),
     ]
+
+
+def test_reasoning_that_goes_on_after_text_is_a_new_item() -> None:
+    mapper = AgUiMapper()
+    chunks = [
+        AIMessageChunk(content="", id="m1", additional_kwargs={"reasoning_content": "First."}),
+        AIMessageChunk(content="Attention", id="m1"),
+        AIMessageChunk(content="", id="m1", additional_kwargs={"reasoning_content": "Then."}),
+    ]
+    events = [event for chunk in chunks for event in mapper.map_part(create_part(chunk))]
+
+    reasoning_ids = [e.message_id for e in events if isinstance(e, ReasoningStartEvent)]
+    assert reasoning_ids == ["m1-reasoning-1", "m1-reasoning-2"]
 
 
 def test_model_that_does_not_stream_gives_the_same_events() -> None:

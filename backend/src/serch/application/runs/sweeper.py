@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
-class RunSweeper:
+class RunSweeperService:
     """
     Repairs what workers leave behind when they die.
 

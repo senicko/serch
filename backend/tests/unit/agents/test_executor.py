@@ -1,5 +1,6 @@
 # ruff: noqa: ANN401
 import asyncio
+from dataclasses import replace
 from typing import Any
 from unittest.mock import create_autospec
 from uuid import UUID
@@ -11,7 +12,7 @@ from serch.agents.executor import RunExecutor
 from serch.application.runs.ports import EventLog
 from serch.application.runs.service import RunService
 from serch.domain.projects.models import Message
-from serch.domain.runs.errors import RunLostError
+from serch.domain.runs.errors import EventLogUnavailableError, RunLostError
 from serch.domain.runs.models import Run
 from tests.unit.support.scripted_model import After, ScriptedChatModel, text
 
@@ -82,12 +83,13 @@ async def test_answer_is_saved_before_the_run_is_reported_as_finished(
 
 
 async def test_cancelling_stops_a_model_that_is_still_answering(
-    run_service: Any, event_log: Any, history: History
+    run_service: Any, event_log: Any, history: History, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    run_service.renew_lease.return_value = True
-    await create_executor(run_service, event_log, NEVER).execute_run(RUN_ID)
+    monkeypatch.setattr("serch.agents.executor.LEASE_RENEWAL_SECONDS", 0)
+    run_service.renew_lease.side_effect = lambda _: "TEXT_MESSAGE_CONTENT" in history.steps
+    await create_executor(run_service, event_log, text("Becau"), NEVER).execute_run(RUN_ID)
 
-    assert history.steps[-2:] == ["end_cancelled_run", "RUN_FINISHED"]
+    assert history.steps[-3:] == ["TEXT_MESSAGE_END", "end_cancelled_run", "RUN_FINISHED"]
     assert history.published[-1]["outcome"] == {"type": "cancelled"}
 
 
@@ -99,6 +101,46 @@ async def test_run_that_takes_too_long_fails(
 
     assert history.steps[-2:] == ["fail_run", "RUN_ERROR"]
     assert history.published[-1]["code"] == "run-timed-out"
+
+
+async def test_message_that_broke_off_is_closed_before_the_run_fails(
+    run_service: Any, event_log: Any, history: History
+) -> None:
+    attempts = [[text("Becau"), ConnectionError()] for _ in range(3)]
+    model = ScriptedChatModel(script={"Why?": attempts})
+    await RunExecutor(run_service, event_log, model, InMemorySaver()).execute_run(RUN_ID)
+
+    assert history.steps[-3:] == ["TEXT_MESSAGE_END", "fail_run", "RUN_ERROR"]
+    assert history.published[-1]["code"] == "run-failed"
+
+
+async def test_run_of_a_workflow_that_no_longer_exists_says_so(
+    run_service: Any, event_log: Any, history: History
+) -> None:
+    run_service.claim_run.return_value = replace(RUN, workflow="planned")
+    await create_executor(run_service, event_log).execute_run(RUN_ID)
+
+    assert history.steps == ["RUN_STARTED", "fail_run", "RUN_ERROR"]
+    assert history.published[-1]["code"] == "workflow-unavailable"
+
+
+async def test_short_outage_of_the_event_log_leaves_the_run_to_the_sweeper(
+    run_service: Any, event_log: Any, history: History
+) -> None:
+    event_log.append.side_effect = [None, EventLogUnavailableError, None, None]
+    await create_executor(run_service, event_log, text("Because.")).execute_run(RUN_ID)
+
+    assert history.steps == []
+
+
+async def test_lease_is_renewed_again_after_a_failed_renewal(
+    run_service: Any, event_log: Any, history: History, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("serch.agents.executor.LEASE_RENEWAL_SECONDS", 0)
+    run_service.renew_lease.side_effect = [ConnectionError, True]
+    await create_executor(run_service, event_log, NEVER).execute_run(RUN_ID)
+
+    assert history.steps[-2:] == ["end_cancelled_run", "RUN_FINISHED"]
 
 
 async def test_empty_answer_fails_the_run(
@@ -116,6 +158,7 @@ async def test_worker_that_lost_its_run_leaves_it_alone(
     await create_executor(run_service, event_log, NEVER).execute_run(RUN_ID)
 
     assert history.steps == ["RUN_STARTED"]
+    event_log.expire.assert_awaited_once_with(RUN_ID)
 
 
 async def test_stopping_the_worker_hands_the_run_over(

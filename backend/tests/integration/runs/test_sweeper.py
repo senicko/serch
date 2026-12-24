@@ -6,7 +6,7 @@ import pytest
 from psycopg_pool import AsyncConnectionPool
 
 from serch.application.runs.service import RUN_LEASE, RunService
-from serch.application.runs.sweeper import RunSweeper
+from serch.application.runs.sweeper import RunSweeperService
 from serch.domain.runs.models import Run, Workflow
 from serch.infrastructure.persistence.postgres.runs import PostgresRunUnitOfWork
 from serch.infrastructure.persistence.postgres.sweeper import PostgresSweeperUnitOfWork
@@ -17,8 +17,8 @@ SINGLE = Workflow("single", 1)
 
 
 @pytest.fixture
-def run_sweeper(pool: AsyncConnectionPool) -> RunSweeper:
-    return RunSweeper(lambda: PostgresSweeperUnitOfWork(pool))
+def run_sweeper_service(pool: AsyncConnectionPool) -> RunSweeperService:
+    return RunSweeperService(lambda: PostgresSweeperUnitOfWork(pool))
 
 
 @pytest.fixture
@@ -44,16 +44,19 @@ async def claim_repeatedly(
 
 
 async def test_run_of_a_dead_worker_is_queued_again_once(
-    run_sweeper: RunSweeper, run_service: RunService, pool: AsyncConnectionPool, queued_run: Run
+    run_sweeper_service: RunSweeperService,
+    run_service: RunService,
+    pool: AsyncConnectionPool,
+    queued_run: Run,
 ) -> None:
     await run_service.claim_run(queued_run.id)
     await make_run_older(pool, queued_run.id, timedelta(seconds=25))
-    await run_sweeper.sweep_runs()
+    await run_sweeper_service.sweep_runs()
     assert len(await read_outbox(pool)) == 1
 
     await make_run_older(pool, queued_run.id, timedelta(seconds=6))
-    await run_sweeper.sweep_runs()
-    await run_sweeper.sweep_runs()
+    await run_sweeper_service.sweep_runs()
+    await run_sweeper_service.sweep_runs()
 
     job = ("research", {"run_id": str(queued_run.id)})
     assert await read_outbox(pool) == [job, job]
@@ -62,7 +65,7 @@ async def test_run_of_a_dead_worker_is_queued_again_once(
 
 @pytest.mark.parametrize("is_released", [False, True], ids=["never-claimed", "released"])
 async def test_run_waiting_for_a_worker_gets_a_new_job_after_five_minutes(
-    run_sweeper: RunSweeper,
+    run_sweeper_service: RunSweeperService,
     run_service: RunService,
     pool: AsyncConnectionPool,
     queued_run: Run,
@@ -75,19 +78,19 @@ async def test_run_waiting_for_a_worker_gets_a_new_job_after_five_minutes(
 
     jobs = await read_outbox(pool)
 
-    await run_sweeper.sweep_runs()
+    await run_sweeper_service.sweep_runs()
     await make_run_older(pool, queued_run.id, timedelta(minutes=4, seconds=50))
-    await run_sweeper.sweep_runs()
+    await run_sweeper_service.sweep_runs()
     assert await read_outbox(pool) == jobs
 
     await make_run_older(pool, queued_run.id, timedelta(seconds=11))
-    await run_sweeper.sweep_runs()
-    await run_sweeper.sweep_runs()
+    await run_sweeper_service.sweep_runs()
+    await run_sweeper_service.sweep_runs()
     assert len(await read_outbox(pool)) == len(jobs) + 1
 
 
 async def test_run_fails_when_its_third_worker_dies(
-    run_sweeper: RunSweeper,
+    run_sweeper_service: RunSweeperService,
     run_service: RunService,
     pool: AsyncConnectionPool,
     ada_id: UUID,
@@ -96,13 +99,13 @@ async def test_run_fails_when_its_third_worker_dies(
 ) -> None:
     await claim_repeatedly(run_service, pool, queued_run.id, 2)
     await make_run_older(pool, queued_run.id, timedelta(seconds=31))
-    await run_sweeper.sweep_runs()
+    await run_sweeper_service.sweep_runs()
     assert (await read_run(pool, queued_run.id))["status"] == "running"
 
     await run_service.claim_run(queued_run.id)
     await make_run_older(pool, queued_run.id, timedelta(seconds=31))
     jobs = await read_outbox(pool)
-    await run_sweeper.sweep_runs()
+    await run_sweeper_service.sweep_runs()
 
     stored = await read_run(pool, queued_run.id)
     assert (stored["status"], stored["error_code"]) == ("failed", "too-many-attempts")
@@ -111,18 +114,21 @@ async def test_run_fails_when_its_third_worker_dies(
 
 
 async def test_run_that_its_third_worker_handed_over_does_not_fail(
-    run_sweeper: RunSweeper, run_service: RunService, pool: AsyncConnectionPool, queued_run: Run
+    run_sweeper_service: RunSweeperService,
+    run_service: RunService,
+    pool: AsyncConnectionPool,
+    queued_run: Run,
 ) -> None:
     run = await claim_repeatedly(run_service, pool, queued_run.id, 3)
     await run_service.release_run(run)
-    await run_sweeper.sweep_runs()
+    await run_sweeper_service.sweep_runs()
 
     assert await run_service.claim_run(run.id) is not None
 
 
 @pytest.mark.parametrize("attempts", [1, 3])
 async def test_cancelled_run_of_a_dead_worker_ends_as_cancelled(
-    run_sweeper: RunSweeper,
+    run_sweeper_service: RunSweeperService,
     run_service: RunService,
     pool: AsyncConnectionPool,
     ada_id: UUID,
@@ -131,11 +137,11 @@ async def test_cancelled_run_of_a_dead_worker_ends_as_cancelled(
 ) -> None:
     await claim_repeatedly(run_service, pool, queued_run.id, attempts)
     await run_service.cancel_run(ada_id, queued_run.id)
-    await run_sweeper.sweep_runs()
+    await run_sweeper_service.sweep_runs()
     assert (await read_run(pool, queued_run.id))["status"] == "running"
 
     await make_run_older(pool, queued_run.id, timedelta(seconds=31))
-    await run_sweeper.sweep_runs()
+    await run_sweeper_service.sweep_runs()
 
     stored = await read_run(pool, queued_run.id)
     assert (stored["status"], stored["error_code"]) == ("cancelled", None)
@@ -144,7 +150,7 @@ async def test_cancelled_run_of_a_dead_worker_ends_as_cancelled(
 
 @pytest.mark.parametrize("attempts", [1, 3])
 async def test_worker_that_renews_its_lease_during_a_sweep_keeps_the_run(
-    run_sweeper: RunSweeper,
+    run_sweeper_service: RunSweeperService,
     run_service: RunService,
     pool: AsyncConnectionPool,
     queued_run: Run,
@@ -155,7 +161,7 @@ async def test_worker_that_renews_its_lease_during_a_sweep_keeps_the_run(
 
     async with PostgresRunUnitOfWork(pool) as uow:
         await uow.run_repo.renew_lease(run.id, run.attempt, RUN_LEASE)
-        sweep = asyncio.create_task(run_sweeper.sweep_runs())
+        sweep = asyncio.create_task(run_sweeper_service.sweep_runs())
         await wait_until_blocked_by(pool, uow.connection.info.backend_pid)
         await uow.commit()
 
@@ -166,7 +172,7 @@ async def test_worker_that_renews_its_lease_during_a_sweep_keeps_the_run(
 
 
 async def test_run_cancelled_while_a_sweep_gives_up_on_it_does_not_fail(
-    run_sweeper: RunSweeper,
+    run_sweeper_service: RunSweeperService,
     run_service: RunService,
     pool: AsyncConnectionPool,
     ada_id: UUID,
@@ -177,18 +183,18 @@ async def test_run_cancelled_while_a_sweep_gives_up_on_it_does_not_fail(
 
     async with PostgresRunUnitOfWork(pool) as uow:
         assert await uow.run_repo.cancel_run(ada_id, run.id)
-        sweep = asyncio.create_task(run_sweeper.sweep_runs())
+        sweep = asyncio.create_task(run_sweeper_service.sweep_runs())
         await wait_until_blocked_by(pool, uow.connection.info.backend_pid)
         await uow.commit()
 
     await asyncio.wait_for(sweep, timeout=5)
-    await run_sweeper.sweep_runs()
+    await run_sweeper_service.sweep_runs()
 
     assert (await read_run(pool, run.id))["status"] == "cancelled"
 
 
 async def test_two_relays_sweeping_at_once_queue_a_run_once(
-    run_sweeper: RunSweeper, pool: AsyncConnectionPool, queued_run: Run
+    run_sweeper_service: RunSweeperService, pool: AsyncConnectionPool, queued_run: Run
 ) -> None:
     await make_run_older(pool, queued_run.id, timedelta(minutes=6))
 
@@ -197,7 +203,7 @@ async def test_two_relays_sweeping_at_once_queue_a_run_once(
             queued_run.id
         ]
 
-        second_sweep = asyncio.create_task(run_sweeper.sweep_runs())
+        second_sweep = asyncio.create_task(run_sweeper_service.sweep_runs())
         await wait_until_blocked_by(pool, uow.connection.info.backend_pid)
         await uow.commit()
 

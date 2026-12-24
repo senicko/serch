@@ -44,7 +44,11 @@ async def open_pool(
     """
 
     async with AsyncConnectionPool(
-        settings.database_url, min_size=1, max_size=10, open=False
+        settings.database_url,
+        min_size=1,
+        max_size=10,
+        open=False,
+        check=AsyncConnectionPool.check_connection,
     ) as pool:
         yield pool
 

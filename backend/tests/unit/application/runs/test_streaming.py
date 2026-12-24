@@ -101,17 +101,20 @@ async def test_missing_last_event_is_added_after_everything_the_worker_wrote() -
 
 
 @pytest.mark.parametrize(
-    ("end", "code"),
+    ("end", "last_event"),
     [
-        (RunEnd("failed", "too-many-attempts", None), "too-many-attempts"),
-        (RunEnd("cancelled", None, None), "run-failed"),
-        (RunNotFoundError(), "run-failed"),
+        (
+            RunEnd("failed", "too-many-attempts", None),
+            {"type": "RUN_ERROR", "code": "too-many-attempts"},
+        ),
+        (RunEnd("cancelled", None, None), CANCELLED),
+        (RunNotFoundError(), {"type": "RUN_ERROR", "code": "run-failed"}),
     ],
     ids=["failed", "cancelled", "deleted"],
 )
-async def test_stream_with_an_open_message_ends_with_an_error(
-    end: RunEnd | RunNotFoundError, code: str
+async def test_open_message_of_a_dead_worker_is_closed_before_the_last_event(
+    end: RunEnd | RunNotFoundError, last_event: RunEvent
 ) -> None:
     events = await stream_events([[STARTED, TEXT_START], IDLE, IDLE], [None, end])
-    assert events[:-1] == [STARTED, TEXT_START]
-    assert (events[-1]["type"], events[-1]["code"]) == ("RUN_ERROR", code)
+    assert events[:-1] == [STARTED, TEXT_START, TEXT_END]
+    assert events[-1].items() >= last_event.items()

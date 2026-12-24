@@ -1,9 +1,9 @@
 {"type": "RUN_STARTED", "threadId": "0197b5a0-0000-7000-8000-00000000c4a7", "runId": "0197b5a0-0000-7000-8000-0000000000a1", "protocolVersion": "1.0"}
-{"type": "REASONING_START", "messageId": "m1-reasoning"}
-{"type": "REASONING_MESSAGE_START", "messageId": "m1-reasoning", "role": "reasoning"}
-{"type": "REASONING_MESSAGE_CONTENT", "messageId": "m1-reasoning", "delta": "One part."}
-{"type": "REASONING_MESSAGE_END", "messageId": "m1-reasoning"}
-{"type": "REASONING_END", "messageId": "m1-reasoning"}
+{"type": "REASONING_START", "messageId": "m1-reasoning-1"}
+{"type": "REASONING_MESSAGE_START", "messageId": "m1-reasoning-1", "role": "reasoning"}
+{"type": "REASONING_MESSAGE_CONTENT", "messageId": "m1-reasoning-1", "delta": "One part."}
+{"type": "REASONING_MESSAGE_END", "messageId": "m1-reasoning-1"}
+{"type": "REASONING_END", "messageId": "m1-reasoning-1"}
 {"type": "TOOL_CALL_START", "toolCallId": "call-1", "toolCallName": "research", "parentMessageId": "m1"}
 {"type": "TOOL_CALL_ARGS", "toolCallId": "call-1", "delta": "{\"question\": \"What is a transformer?\"}"}
 {"type": "TOOL_CALL_END", "toolCallId": "call-1"}

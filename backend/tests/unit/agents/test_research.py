@@ -97,3 +97,19 @@ async def test_a_question_gets_at_most_five_researchers() -> None:
 
     state = await graph.aget_state(CONFIG)
     assert state.values["messages"][-1].text == "Five parts."
+
+
+async def test_coordinator_gets_at_most_ten_tool_calls() -> None:
+    calls: Turn = [
+        tool_call("get_current_time", f"call-{index}", '{"timezone": "UTC"}', index)
+        for index in range(11)
+    ]
+    model = ScriptedChatModel(script={QUESTION: [calls, [text("It is noon.")]]})
+    graph = build_research_graph(model, InMemorySaver())
+    events = await stream_events(graph, model, QUESTION)
+
+    results = [event for event in events if isinstance(event, ToolCallResultEvent)]
+    assert sum(event.metadata is None for event in results) == 10
+
+    state = await graph.aget_state(CONFIG)
+    assert state.values["messages"][-1].text == "It is noon."

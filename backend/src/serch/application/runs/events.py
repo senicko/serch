@@ -3,14 +3,18 @@ from typing import Literal
 from ag_ui.core import (
     PROTOCOL_VERSION,
     BaseEvent,
+    Event,
     RunErrorEvent,
     RunFinishedCancelledOutcome,
     RunFinishedEvent,
     RunFinishedSuccessOutcome,
     RunStartedEvent,
 )
+from pydantic import TypeAdapter
 
 from serch.domain.runs.models import Run, RunEnd, RunErrorCode, RunEvent
+
+EVENT = TypeAdapter[Event](Event)
 
 ERROR_MESSAGES: dict[RunErrorCode, str] = {
     "run-failed": "Something went wrong while answering. Ask the question again.",
@@ -54,6 +58,21 @@ def build_last_event(run: Run, end: RunEnd) -> RunFinishedEvent | RunErrorEvent:
 
 
 def dump_event(event: BaseEvent) -> RunEvent:
-    """Return the event as JSON. Fields without a value are left out."""
+    """
+    Return the event as JSON. Fields without a value are left out.
 
-    return event.model_dump(mode="json", by_alias=True)
+    NUL characters are removed from its texts, because Postgres cannot store them.
+    """
+
+    fields = event.model_dump(mode="json", by_alias=True)
+
+    return {
+        name: value.replace("\0", "") if isinstance(value, str) else value
+        for name, value in fields.items()
+    }
+
+
+def parse_event(event: RunEvent) -> BaseEvent:
+    """Return the event that `dump_event` turned into JSON."""
+
+    return EVENT.validate_python(event)

@@ -6,13 +6,13 @@ import pytest
 from ag_ui.core import BaseEvent
 from langgraph.checkpoint.memory import InMemorySaver
 
-from serch.agents.ag_ui import close_open_items
 from serch.agents.workflows import build_graph
 from serch.application.runs.events import (
     build_error_event,
     build_finished_event,
     build_started_event,
 )
+from serch.application.runs.open_items import OpenItems
 from serch.domain.runs.models import Run
 from tests.unit.support.graph_streams import stream_events
 from tests.unit.support.recorded_streams import check_recorded_stream
@@ -49,7 +49,12 @@ async def record(model: ScriptedChatModel, stop_after: str | None = None) -> lis
     graph = build_graph(RUN, model, InMemorySaver())
     events = [build_started_event(RUN), *await stream_events(graph, model, QUESTION, stop_after)]
 
-    return [*events, *close_open_items(events, is_discarded=False)]
+    open_items = OpenItems()
+
+    for event in events:
+        open_items.update(event)
+
+    return [*events, *open_items.build_closing_events(is_discarded=False)]
 
 
 async def test_research_with_two_researchers_in_parallel() -> None:

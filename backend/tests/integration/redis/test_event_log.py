@@ -6,11 +6,13 @@ from uuid import UUID, uuid4
 
 import pytest
 from redis.asyncio import Redis
-from redis.exceptions import ConnectionError as RedisConnectionError
 
-from serch.domain.runs.errors import RunLostError
+from serch.domain.runs.errors import EventLogUnavailableError, RunLostError
 from serch.domain.runs.models import Run, RunEvent
-from serch.infrastructure.persistence.redis.event_log import RedisEventLog
+from serch.infrastructure.persistence.redis.event_log import (
+    RedisEventLog,
+    create_event_log_client,
+)
 from tests.integration.support.streams import list_waiting_readers, wait_for_readers
 
 A, B, C = ({"type": "CUSTOM", "name": name} for name in ("A", "B", "C"))
@@ -113,5 +115,11 @@ async def test_reading_fails_if_the_connection_is_lost(
         [connection_id] = await list_waiting_readers(redis)
         await redis.client_kill_filter(_id=connection_id)
 
-        with pytest.raises(RedisConnectionError):
+        with pytest.raises(EventLogUnavailableError):
             await asyncio.wait_for(reading, timeout=1)
+
+
+async def test_writing_without_redis_is_reported_as_an_unavailable_log() -> None:
+    async with create_event_log_client("redis://127.0.0.1:1/0") as redis:
+        with pytest.raises(EventLogUnavailableError):
+            await RedisEventLog(redis).append(create_run(uuid4(), 1), [A])

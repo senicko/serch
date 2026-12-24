@@ -52,6 +52,7 @@ def build_research_graph(
         middleware=[
             *create_common_middleware(),
             create_tool_call_limit(MAX_RESEARCHERS, "research"),
+            create_tool_call_limit(MAX_TOOL_CALLS),
         ],
         checkpointer=checkpointer,
     )

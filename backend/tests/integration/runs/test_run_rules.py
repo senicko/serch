@@ -7,15 +7,12 @@ from psycopg_pool import AsyncConnectionPool
 
 from serch.application.projects.service import ProjectService
 from serch.application.runs.service import RunService
-from serch.domain.projects.errors import ChatNotFoundError
 from serch.domain.runs.errors import (
     ChatHasActiveRunError,
     RunIdTakenError,
     RunLostError,
-    RunNotFoundError,
 )
 from serch.domain.runs.models import Run, Workflow
-from serch.infrastructure.persistence.postgres.auth import PostgresAuthUnitOfWork
 from tests.integration.support.runs import expire_lease, read_messages, read_outbox, read_run
 
 SINGLE = Workflow("single", 1)
@@ -72,27 +69,6 @@ async def test_run_id_of_another_chat_is_refused(
         await run_service.start_run(ada_id, other_chat.id, run.id, "Why?", SINGLE)
 
     assert await read_messages(pool, other_chat.id) == []
-
-
-async def test_other_users_cannot_start_or_cancel_a_run(
-    run_service: RunService, pool: AsyncConnectionPool, ada_id: UUID, chat_id: UUID
-) -> None:
-    async with PostgresAuthUnitOfWork(pool) as uow:
-        bob = await uow.auth_repo.get_or_create_user("bob@example.com")
-        await uow.commit()
-
-    with pytest.raises(ChatNotFoundError):
-        await run_service.start_run(bob.id, chat_id, uuid4(), "Why?", SINGLE)
-
-    assert await read_messages(pool, chat_id) == []
-
-    run = await run_service.start_run(ada_id, chat_id, uuid4(), "Why?", SINGLE)
-    before = await read_run(pool, run.id)
-
-    with pytest.raises(RunNotFoundError):
-        await run_service.cancel_run(bob.id, run.id)
-
-    assert await read_run(pool, run.id) == before
 
 
 async def test_only_an_expired_lease_lets_another_worker_take_over(

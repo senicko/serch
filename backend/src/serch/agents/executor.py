@@ -18,7 +18,7 @@ from serch.agents.workflows import WorkflowUnavailableError, build_graph
 from serch.application.runs.events import build_error_event, build_finished_event
 from serch.application.runs.ports import EventLog
 from serch.application.runs.service import RunService
-from serch.domain.runs.errors import RunLostError
+from serch.domain.runs.errors import EventLogUnavailableError, RunLostError
 from serch.domain.runs.models import Run, RunErrorCode
 
 logger = logging.getLogger(__name__)
@@ -54,7 +54,8 @@ class RunExecutor:
 
         Does nothing if the run has ended or another worker holds it. A run that an earlier worker
         left behind continues from its last checkpoint. If this call is cancelled, the run is
-        queued for another worker.
+        queued for another worker. If the event log is unavailable, the run keeps its lease until
+        that expires, and the sweeper then queues it.
         """
 
         run = await self.run_service.claim_run(run_id)
@@ -67,7 +68,10 @@ class RunExecutor:
         try:
             await self._work_on_run(run)
         except RunLostError:
-            logger.warning("Run %s was taken over by another worker", run.id)
+            logger.warning("Run %s was deleted or taken over by another worker", run.id)
+            await self.event_log.expire(run.id)
+        except EventLogUnavailableError:
+            logger.warning("Run %s stopped, because the event log is unavailable", run.id)
         except asyncio.CancelledError:
             logger.info("Run %s is handed to another worker", run.id)
             await self.run_service.release_run(run)
@@ -79,13 +83,14 @@ class RunExecutor:
 
         Raises:
             RunLostError: Another worker has taken over the run.
+            EventLogUnavailableError: Progress can no longer be published.
         """
 
         recorder = await EventRecorder.open(self.event_log, run)
 
         try:
             answer = await self._answer_question(run, recorder)
-        except RunLostError:
+        except RunLostError, EventLogUnavailableError:
             raise
         except RunCancelledError:
             await recorder.close_open_items(is_discarded=False)
@@ -93,6 +98,7 @@ class RunExecutor:
             await self.run_service.end_cancelled_run(run, recorder.dump_events(last_event))
         except Exception as error:
             logger.exception("Run %s failed", run.id)
+            await recorder.close_open_items(is_discarded=False)
             error_code = get_error_code(error)
             last_event = build_error_event(error_code)
             await self.run_service.fail_run(run, error_code, recorder.dump_events(last_event))
@@ -141,20 +147,30 @@ class RunExecutor:
         """
         Renew the lease again and again. Return when the user has asked to cancel the run.
 
+        A renewal that fails is repeated, because the lease lasts much longer than one interval.
+
         Raises:
             RunLostError: Another worker has taken over the run.
         """
 
         while True:
-            is_cancel_requested = await self.run_service.renew_lease(run)
-            if is_cancel_requested:
-                return
+            try:
+                is_cancel_requested = await self.run_service.renew_lease(run)
+            except RunLostError:
+                raise
+            except Exception:
+                logger.exception("The lease of run %s could not be renewed", run.id)
+            else:
+                if is_cancel_requested:
+                    return
 
             await asyncio.sleep(LEASE_RENEWAL_SECONDS)
 
     async def _stream_graph(self, run: Run, recorder: EventRecorder) -> str:
         """
         Run the graph to its end, record what it does and return the answer.
+
+        NUL characters are removed from the answer, because Postgres cannot store them.
 
         Raises:
             EmptyAnswerError: The graph ended without an answer.
@@ -186,7 +202,7 @@ class RunExecutor:
                     await recorder.record(mapper.map_part(part))
 
         state = await graph.aget_state(config)
-        answer = state.values["messages"][-1].text
+        answer = state.values["messages"][-1].text.replace("\0", "")
         if not answer.strip():
             raise EmptyAnswerError
 

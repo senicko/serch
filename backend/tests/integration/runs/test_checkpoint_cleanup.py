@@ -6,7 +6,7 @@ from psycopg_pool import AsyncConnectionPool
 
 from serch.application.projects.service import ProjectService
 from serch.application.runs.service import RunService
-from serch.application.runs.sweeper import RunSweeper
+from serch.application.runs.sweeper import RunSweeperService
 from serch.domain.runs.models import Run, Workflow
 from serch.infrastructure.persistence.postgres.sweeper import PostgresSweeperUnitOfWork
 from tests.integration.support.checkpoints import insert_checkpoint, read_checkpoint_threads
@@ -16,8 +16,8 @@ SINGLE = Workflow("single", 1)
 
 
 @pytest.fixture
-def run_sweeper(pool: AsyncConnectionPool) -> RunSweeper:
-    return RunSweeper(lambda: PostgresSweeperUnitOfWork(pool))
+def run_sweeper_service(pool: AsyncConnectionPool) -> RunSweeperService:
+    return RunSweeperService(lambda: PostgresSweeperUnitOfWork(pool))
 
 
 @pytest.fixture
@@ -34,10 +34,10 @@ async def run(
     return run
 
 
-async def is_cleaned_up(run_sweeper: RunSweeper, pool: AsyncConnectionPool) -> bool:
+async def is_cleaned_up(run_sweeper_service: RunSweeperService, pool: AsyncConnectionPool) -> bool:
     """Clean up once. Return whether all checkpoints are gone. Fails if only a part is."""
 
-    await run_sweeper.delete_unneeded_checkpoints()
+    await run_sweeper_service.delete_unneeded_checkpoints()
     count = len(await read_checkpoint_threads(pool))
     assert count in (0, 3)
 
@@ -45,19 +45,25 @@ async def is_cleaned_up(run_sweeper: RunSweeper, pool: AsyncConnectionPool) -> b
 
 
 async def test_checkpoints_are_deleted_seven_days_after_the_run_ended(
-    run_sweeper: RunSweeper, run_service: RunService, pool: AsyncConnectionPool, run: Run
+    run_sweeper_service: RunSweeperService,
+    run_service: RunService,
+    pool: AsyncConnectionPool,
+    run: Run,
 ) -> None:
     await run_service.complete_run(run, "Because.", [])
 
     await make_run_older(pool, run.id, timedelta(days=6, hours=23))
-    assert not await is_cleaned_up(run_sweeper, pool)
+    assert not await is_cleaned_up(run_sweeper_service, pool)
 
     await make_run_older(pool, run.id, timedelta(hours=2))
-    assert await is_cleaned_up(run_sweeper, pool)
+    assert await is_cleaned_up(run_sweeper_service, pool)
 
 
 async def test_checkpoints_are_kept_while_a_later_run_needs_them(
-    run_sweeper: RunSweeper, run_service: RunService, pool: AsyncConnectionPool, run: Run
+    run_sweeper_service: RunSweeperService,
+    run_service: RunService,
+    pool: AsyncConnectionPool,
+    run: Run,
 ) -> None:
     sql = """
     INSERT INTO runs (id, chat_id, graph_thread_id, workflow, workflow_version)
@@ -70,11 +76,11 @@ async def test_checkpoints_are_kept_while_a_later_run_needs_them(
     async with pool.connection() as conn:
         await conn.execute(sql, (uuid4(), run.chat_id, run.graph_thread_id))
 
-    assert not await is_cleaned_up(run_sweeper, pool)
+    assert not await is_cleaned_up(run_sweeper_service, pool)
 
 
 async def test_checkpoints_of_a_deleted_chat_are_deleted(
-    run_sweeper: RunSweeper,
+    run_sweeper_service: RunSweeperService,
     project_service: ProjectService,
     pool: AsyncConnectionPool,
     ada_id: UUID,
@@ -82,4 +88,4 @@ async def test_checkpoints_of_a_deleted_chat_are_deleted(
 ) -> None:
     await project_service.delete_chat(ada_id, run.chat_id)
 
-    assert await is_cleaned_up(run_sweeper, pool)
+    assert await is_cleaned_up(run_sweeper_service, pool)

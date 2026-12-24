@@ -16,25 +16,23 @@ from ag_ui.core import (
 )
 from langchain_core.messages import AIMessageChunk, ToolCallChunk
 
-from serch.agents.ag_ui.events import DISCARDED
+from serch.application.runs.open_items import DISCARDED
 
 
 class OpenMessage:
     """
     A message of an agent while it arrives, as AG-UI events.
 
-    Its reasoning, its text and each of its tool calls are separate items for AG-UI. An item opens
-    when its first content arrives.
+    Its text, each block of its reasoning and each of its tool calls are separate items for AG-UI.
+    An item opens when its first content arrives.
     """
 
     def __init__(self, message_id: str, subagent_run_id: str | None) -> None:
         self.id = message_id
-        self._owner: dict[str, Any] = {"subagent_run_id": subagent_run_id}
-        self._text_ids: dict[str, Any] = {"message_id": message_id, **self._owner}
-        self._reasoning_ids: dict[str, Any] = {
-            "message_id": f"{message_id}-reasoning",
-            **self._owner,
-        }
+        self._owner_fields: dict[str, Any] = {"subagent_run_id": subagent_run_id}
+        self._text_fields: dict[str, Any] = {"message_id": message_id, **self._owner_fields}
+        self._reasoning_fields: dict[str, Any] = {}
+        self._reasoning_count = 0
         self._is_text_open = False
         self._is_reasoning_open = False
         self._tool_call_ids: dict[int | str | None, str] = {}
@@ -69,11 +67,11 @@ class OpenMessage:
         events = self._close_reasoning(metadata)
 
         if self._is_text_open:
-            events.append(TextMessageEndEvent(**self._text_ids, metadata=metadata))
+            events.append(TextMessageEndEvent(**self._text_fields, metadata=metadata))
 
         for tool_call_id in self._tool_call_ids.values():
             events.append(
-                ToolCallEndEvent(tool_call_id=tool_call_id, metadata=metadata, **self._owner)
+                ToolCallEndEvent(tool_call_id=tool_call_id, metadata=metadata, **self._owner_fields)
             )
 
         return events
@@ -83,10 +81,15 @@ class OpenMessage:
 
         if not self._is_reasoning_open:
             self._is_reasoning_open = True
-            events.append(ReasoningStartEvent(**self._reasoning_ids))
-            events.append(ReasoningMessageStartEvent(**self._reasoning_ids))
+            self._reasoning_count += 1
+            self._reasoning_fields = {
+                "message_id": f"{self.id}-reasoning-{self._reasoning_count}",
+                **self._owner_fields,
+            }
+            events.append(ReasoningStartEvent(**self._reasoning_fields))
+            events.append(ReasoningMessageStartEvent(**self._reasoning_fields))
 
-        events.append(ReasoningMessageContentEvent(**self._reasoning_ids, delta=delta))
+        events.append(ReasoningMessageContentEvent(**self._reasoning_fields, delta=delta))
 
         return events
 
@@ -97,8 +100,8 @@ class OpenMessage:
         self._is_reasoning_open = False
 
         return [
-            ReasoningMessageEndEvent(**self._reasoning_ids, metadata=metadata),
-            ReasoningEndEvent(**self._reasoning_ids),
+            ReasoningMessageEndEvent(**self._reasoning_fields, metadata=metadata),
+            ReasoningEndEvent(**self._reasoning_fields),
         ]
 
     def _add_text(self, delta: str) -> list[BaseEvent]:
@@ -106,9 +109,9 @@ class OpenMessage:
 
         if not self._is_text_open:
             self._is_text_open = True
-            events.append(TextMessageStartEvent(**self._text_ids, role="assistant"))
+            events.append(TextMessageStartEvent(**self._text_fields, role="assistant"))
 
-        events.append(TextMessageContentEvent(**self._text_ids, delta=delta))
+        events.append(TextMessageContentEvent(**self._text_fields, delta=delta))
 
         return events
 
@@ -123,14 +126,14 @@ class OpenMessage:
                     tool_call_id=self._tool_call_ids[key],
                     tool_call_name=chunk["name"] or "",
                     parent_message_id=self.id,
-                    **self._owner,
+                    **self._owner_fields,
                 )
             )
 
         if chunk["args"]:
             events.append(
                 ToolCallArgsEvent(
-                    tool_call_id=self._tool_call_ids[key], delta=chunk["args"], **self._owner
+                    tool_call_id=self._tool_call_ids[key], delta=chunk["args"], **self._owner_fields
                 )
             )
 

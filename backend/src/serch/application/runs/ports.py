@@ -143,6 +143,8 @@ class EventLog(Protocol):
 
     A log can be read from its first event while a worker still appends to it. It is a copy for
     readers and may be lost. Postgres keeps the events of ended runs.
+
+    Every method raises `EventLogUnavailableError` if the log cannot be reached.
     """
 
     async def open(self, run: Run) -> list[RunEvent]:
@@ -180,7 +182,11 @@ class EventLog(Protocol):
         ...
 
     async def expire(self, run_id: UUID) -> None:
-        """Delete the log after readers had time to finish."""
+        """
+        Delete the log after readers had time to finish.
+
+        A worker that still appends to the log keeps it from being deleted.
+        """
         ...
 
 

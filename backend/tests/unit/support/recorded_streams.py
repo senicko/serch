@@ -38,9 +38,9 @@ def replace_generated_ids(events: list[RunEvent]) -> list[RunEvent]:
     researcher_ids: dict[str, str] = {}
 
     def number_message(message_id: str) -> str:
-        base_id = message_id.removesuffix("-reasoning")
+        base_id, separator, reasoning_number = message_id.partition("-reasoning-")
         number = message_ids.setdefault(base_id, f"m{len(message_ids) + 1}")
-        return message_id.replace(base_id, number)
+        return f"{number}{separator}{reasoning_number}"
 
     def replace_ids(event: RunEvent) -> RunEvent:
         event = dict(event)

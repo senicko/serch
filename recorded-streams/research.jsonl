@@ -1,10 +1,10 @@
 {"type": "RUN_STARTED", "threadId": "0197b5a0-0000-7000-8000-00000000c4a7", "runId": "0197b5a0-0000-7000-8000-0000000000a1", "protocolVersion": "1.0"}
-{"type": "REASONING_START", "messageId": "m1-reasoning"}
-{"type": "REASONING_MESSAGE_START", "messageId": "m1-reasoning", "role": "reasoning"}
-{"type": "REASONING_MESSAGE_CONTENT", "messageId": "m1-reasoning", "delta": "Two parts, "}
-{"type": "REASONING_MESSAGE_CONTENT", "messageId": "m1-reasoning", "delta": "so two researchers."}
-{"type": "REASONING_MESSAGE_END", "messageId": "m1-reasoning"}
-{"type": "REASONING_END", "messageId": "m1-reasoning"}
+{"type": "REASONING_START", "messageId": "m1-reasoning-1"}
+{"type": "REASONING_MESSAGE_START", "messageId": "m1-reasoning-1", "role": "reasoning"}
+{"type": "REASONING_MESSAGE_CONTENT", "messageId": "m1-reasoning-1", "delta": "Two parts, "}
+{"type": "REASONING_MESSAGE_CONTENT", "messageId": "m1-reasoning-1", "delta": "so two researchers."}
+{"type": "REASONING_MESSAGE_END", "messageId": "m1-reasoning-1"}
+{"type": "REASONING_END", "messageId": "m1-reasoning-1"}
 {"type": "TOOL_CALL_START", "toolCallId": "call-1", "toolCallName": "research", "parentMessageId": "m1"}
 {"type": "TOOL_CALL_ARGS", "toolCallId": "call-1", "delta": "{\"question\": "}
 {"type": "TOOL_CALL_ARGS", "toolCallId": "call-1", "delta": "\"What is a transformer?\"}"}
@@ -13,19 +13,19 @@
 {"type": "TOOL_CALL_END", "toolCallId": "call-1"}
 {"type": "TOOL_CALL_END", "toolCallId": "call-2"}
 {"type": "SUBAGENT_STARTED", "subagentRunId": "researcher-1", "name": "researcher", "description": "What is a transformer?", "parentToolCallId": "call-1"}
-{"type": "REASONING_START", "subagentRunId": "researcher-1", "messageId": "m2-reasoning"}
-{"type": "REASONING_MESSAGE_START", "subagentRunId": "researcher-1", "messageId": "m2-reasoning", "role": "reasoning"}
-{"type": "REASONING_MESSAGE_CONTENT", "subagentRunId": "researcher-1", "messageId": "m2-reasoning", "delta": "I should "}
+{"type": "REASONING_START", "subagentRunId": "researcher-1", "messageId": "m2-reasoning-1"}
+{"type": "REASONING_MESSAGE_START", "subagentRunId": "researcher-1", "messageId": "m2-reasoning-1", "role": "reasoning"}
+{"type": "REASONING_MESSAGE_CONTENT", "subagentRunId": "researcher-1", "messageId": "m2-reasoning-1", "delta": "I should "}
 {"type": "SUBAGENT_STARTED", "subagentRunId": "researcher-2", "name": "researcher", "description": "What is an RNN?", "parentToolCallId": "call-2"}
 {"type": "TOOL_CALL_START", "subagentRunId": "researcher-2", "toolCallId": "call-3", "toolCallName": "get_current_time", "parentMessageId": "m3"}
 {"type": "TOOL_CALL_ARGS", "subagentRunId": "researcher-2", "toolCallId": "call-3", "delta": "{\"timezone\": \"UTC\"}"}
 {"type": "TOOL_CALL_END", "subagentRunId": "researcher-2", "toolCallId": "call-3"}
 {"type": "TOOL_CALL_RESULT", "subagentRunId": "researcher-2", "messageId": "call-3-result", "toolCallId": "call-3", "content": "2026-12-24T12:00:00+00:00", "role": "tool"}
-{"type": "REASONING_MESSAGE_CONTENT", "subagentRunId": "researcher-1", "messageId": "m2-reasoning", "delta": "define it."}
+{"type": "REASONING_MESSAGE_CONTENT", "subagentRunId": "researcher-1", "messageId": "m2-reasoning-1", "delta": "define it."}
 {"type": "TEXT_MESSAGE_START", "subagentRunId": "researcher-2", "messageId": "m4", "role": "assistant"}
 {"type": "TEXT_MESSAGE_CONTENT", "subagentRunId": "researcher-2", "messageId": "m4", "delta": "An RNN reads "}
-{"type": "REASONING_MESSAGE_END", "subagentRunId": "researcher-1", "messageId": "m2-reasoning"}
-{"type": "REASONING_END", "subagentRunId": "researcher-1", "messageId": "m2-reasoning"}
+{"type": "REASONING_MESSAGE_END", "subagentRunId": "researcher-1", "messageId": "m2-reasoning-1"}
+{"type": "REASONING_END", "subagentRunId": "researcher-1", "messageId": "m2-reasoning-1"}
 {"type": "TEXT_MESSAGE_START", "subagentRunId": "researcher-1", "messageId": "m2", "role": "assistant"}
 {"type": "TEXT_MESSAGE_CONTENT", "subagentRunId": "researcher-1", "messageId": "m2", "delta": "A transformer uses "}
 {"type": "TEXT_MESSAGE_CONTENT", "subagentRunId": "researcher-2", "messageId": "m4", "delta": "one token at a time."}

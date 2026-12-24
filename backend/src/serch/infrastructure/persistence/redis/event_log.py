@@ -1,14 +1,17 @@
 import json
-from collections.abc import AsyncGenerator, Iterable, Mapping, Sequence
+from collections.abc import AsyncGenerator, Generator, Iterable, Mapping, Sequence
+from contextlib import contextmanager
 from datetime import timedelta
 from typing import Any
 from uuid import UUID
 
 from redis.asyncio import Redis
 from redis.asyncio.client import Pipeline
+from redis.exceptions import ConnectionError as RedisConnectionError
 from redis.exceptions import ResponseError
+from redis.exceptions import TimeoutError as RedisTimeoutError
 
-from serch.domain.runs.errors import RunLostError
+from serch.domain.runs.errors import EventLogUnavailableError, RunLostError
 from serch.domain.runs.models import Run, RunEvent
 
 ACTIVE_LIFETIME = timedelta(days=1)
@@ -73,7 +76,9 @@ class RedisEventLog:
         block = int(IDLE_INTERVAL.total_seconds() * 1000)
 
         while True:
-            streams: Any = await self._client.xread({key: latest_id}, block=block)
+            with report_connection_errors():
+                streams: Any = await self._client.xread({key: latest_id}, block=block)
+
             if not streams:
                 yield []
                 continue
@@ -85,7 +90,8 @@ class RedisEventLog:
                 yield events
 
     async def expire(self, run_id: UUID) -> None:
-        await self._client.expire(get_log_key(run_id), ENDED_LIFETIME)
+        with report_connection_errors():
+            await self._client.expire(get_log_key(run_id), ENDED_LIFETIME)
 
 
 def get_log_key(run_id: UUID) -> str:
@@ -98,16 +104,33 @@ def parse_entries(entries: Iterable[tuple[bytes, Mapping[bytes, bytes]]]) -> lis
     return [event for _, fields in entries for event in json.loads(fields[b"events"])]
 
 
+@contextmanager
+def report_connection_errors() -> Generator[None]:
+    """
+    Turn a lost connection to Redis into the error that `EventLog` promises.
+
+    Raises:
+        EventLogUnavailableError: Redis could not be reached or did not reply in time.
+    """
+
+    try:
+        yield
+    except (RedisConnectionError, RedisTimeoutError) as error:
+        raise EventLogUnavailableError from error
+
+
 async def execute_unless_lost(pipeline: Pipeline) -> list[Any]:
     """
     Execute the commands and return their replies.
 
     Raises:
         RunLostError: Redis refused to add an entry, because a later attempt has opened the log.
+        EventLogUnavailableError: Redis could not be reached.
     """
 
     try:
-        return await pipeline.execute()
+        with report_connection_errors():
+            return await pipeline.execute()
     except ResponseError as error:
         if "equal or smaller" not in str(error):
             raise

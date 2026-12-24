@@ -103,6 +103,7 @@ Write a function that builds the graph, name the workflow in [domain/runs/workfl
 | A worker is killed                        | A pause of about 35 seconds, then the answer goes on | The lease runs out, the sweeper queues the run again, and the next worker continues from the last checkpoint. Finished researchers do not run again |
 | A run kills three workers                 | An error message                                     | The sweeper gives up, so that one bad question cannot occupy the workers forever                                                                    |
 | The relay or Redis is down                | The question waits                                   | The outbox message stays in Postgres                                                                                                                |
+| Redis fails during an answer              | A pause of about 35 seconds, then the answer goes on | The worker lets go of the run without failing it. The rest is the same as after a killed worker                                                     |
 | A frozen worker wakes up too late         | Nothing                                              | Every claim raises `attempt`. Postgres and Redis both refuse anything from an older attempt                                                         |
 | The user cancels                          | The run stops within about 3 seconds                 | The worker learns of it when it renews its lease                                                                                                    |
 
@@ -160,7 +161,7 @@ client/src/
   features/chat/          the chat page
 ```
 
-`agents` never imports `infrastructure`. It gets the model, the checkpointer and the event log handed in by `worker.py`. That is why its tests need no Redis, no Postgres and no paid model.
+`agents` never imports `infrastructure`. It gets the model, the checkpointer and the event log handed in by `worker.py`. That is why most of its tests need no Redis or Postgres, and none needs a paid model. One integration test runs the real executor with both, and checks that a second worker continues where the first one stopped.
 
 ## The API
 
@@ -179,4 +180,4 @@ The body of the first POST is AG-UI's `RunAgentInput`. Only the last message, th
 - **A cancelled or failed run cannot be continued.** The checkpoints are there, the route and the button are not. Ask again instead.
 - **Long chats are sent to the model in full.** Nothing shortens the history yet.
 - **Cost is limited only by the number of calls.** Tokens are not counted or stored.
-- **A crash can leave small gaps in the steps.** If a worker dies in the instant between finishing a step and saving it, that step runs again and its text appears twice in the steps. The answer is not affected.
+- **A crash can leave small gaps in the steps.** If a worker dies in the instant between finishing a step and saving it, that step runs again and its text appears twice in the steps, or is marked as discarded. The answer is not affected.
