@@ -115,7 +115,7 @@ async def test_only_an_expired_lease_lets_another_worker_take_over(
         lambda service, run: service.renew_lease(run),
         lambda service, run: service.complete_run(run, "Too late.", EVENTS),
         lambda service, run: service.end_cancelled_run(run, EVENTS),
-        lambda service, run: service.fail_run(run, "internal", EVENTS),
+        lambda service, run: service.fail_run(run, "run-failed", EVENTS),
     ],
     ids=["renew", "complete", "cancel", "fail"],
 )
@@ -139,6 +139,20 @@ async def test_worker_that_lost_its_run_cannot_change_it(
 
     await run_service.complete_run(current, "Because.", EVENTS)
     assert await read_messages(pool, chat_id) == [("user", "Why?"), ("assistant", "Because.")]
+
+
+async def test_released_run_is_queued_for_another_worker(
+    run_service: RunService, pool: AsyncConnectionPool, ada_id: UUID, chat_id: UUID
+) -> None:
+    released = await start_and_claim(run_service, ada_id, chat_id)
+    await run_service.release_run(released)
+
+    job = ("research", {"run_id": str(released.id)})
+    assert await read_outbox(pool) == [job, job]
+    assert await run_service.claim_run(released.id) is not None
+
+    await run_service.release_run(released)
+    assert await read_outbox(pool) == [job, job]
 
 
 async def test_completed_run_keeps_its_events(
@@ -166,12 +180,12 @@ async def test_failed_run_keeps_its_error_and_events_and_frees_the_chat(
     run_service: RunService, pool: AsyncConnectionPool, ada_id: UUID, chat_id: UUID
 ) -> None:
     run = await start_and_claim(run_service, ada_id, chat_id)
-    await run_service.fail_run(run, "model-unavailable", EVENTS)
+    await run_service.fail_run(run, "run-timed-out", EVENTS)
 
     stored = await read_run(pool, run.id)
     assert (stored["status"], stored["error_code"], stored["events"]) == (
         "failed",
-        "model-unavailable",
+        "run-timed-out",
         [{"type": "RUN_STARTED"}],
     )
     assert await read_messages(pool, chat_id) == [("user", "Why?")]

@@ -6,8 +6,9 @@ from uuid import UUID
 from serch.application.outbox.ports import ResearchJob
 from serch.application.runs.ports import RunUnitOfWork
 from serch.domain.projects.errors import ChatNotFoundError
+from serch.domain.projects.models import Message
 from serch.domain.runs.errors import RunIdTakenError, RunLostError, RunNotFoundError
-from serch.domain.runs.models import Run, RunEvent, Workflow
+from serch.domain.runs.models import Run, RunErrorCode, RunEvent, Workflow
 
 RUN_LEASE = timedelta(seconds=30)
 
@@ -109,6 +110,24 @@ class RunService:
 
             return is_cancel_requested
 
+    async def list_messages(self, run: Run) -> list[Message]:
+        """Return the messages of the run's chat, oldest first. The last one is its question."""
+
+        async with self.unit_of_work() as uow:
+            return await uow.run_repo.list_messages(run.chat_id)
+
+    async def release_run(self, run: Run) -> None:
+        """
+        Give up a claimed run and queue it for another worker.
+
+        Does nothing if the worker no longer holds the run.
+        """
+
+        async with self.unit_of_work() as uow:
+            if await uow.run_repo.release_run(run.id, run.attempt):
+                await uow.outbox_repo.add_message(ResearchJob(run_id=run.id))
+                await uow.commit()
+
     async def complete_run(self, run: Run, answer: str, events: list[RunEvent]) -> None:
         """
         Save the answer and the events of a claimed run, and end it.
@@ -138,7 +157,7 @@ class RunService:
 
             await uow.commit()
 
-    async def fail_run(self, run: Run, error_code: str, events: list[RunEvent]) -> None:
+    async def fail_run(self, run: Run, error_code: RunErrorCode, events: list[RunEvent]) -> None:
         """
         End a claimed run that cannot be completed. It adds no answer to the chat.
 

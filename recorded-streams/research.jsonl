@@ -1,0 +1,42 @@
+{"type": "RUN_STARTED", "threadId": "0197b5a0-0000-7000-8000-00000000c4a7", "runId": "0197b5a0-0000-7000-8000-0000000000a1", "protocolVersion": "1.0"}
+{"type": "REASONING_START", "messageId": "m1-reasoning"}
+{"type": "REASONING_MESSAGE_START", "messageId": "m1-reasoning", "role": "reasoning"}
+{"type": "REASONING_MESSAGE_CONTENT", "messageId": "m1-reasoning", "delta": "Two parts, "}
+{"type": "REASONING_MESSAGE_CONTENT", "messageId": "m1-reasoning", "delta": "so two researchers."}
+{"type": "REASONING_MESSAGE_END", "messageId": "m1-reasoning"}
+{"type": "REASONING_END", "messageId": "m1-reasoning"}
+{"type": "TOOL_CALL_START", "toolCallId": "call-1", "toolCallName": "research", "parentMessageId": "m1"}
+{"type": "TOOL_CALL_ARGS", "toolCallId": "call-1", "delta": "{\"question\": \"What is a transformer?\"}"}
+{"type": "TOOL_CALL_END", "toolCallId": "call-1"}
+{"type": "TOOL_CALL_START", "toolCallId": "call-2", "toolCallName": "research", "parentMessageId": "m1"}
+{"type": "TOOL_CALL_ARGS", "toolCallId": "call-2", "delta": "{\"question\": \"What is an RNN?\"}"}
+{"type": "TOOL_CALL_END", "toolCallId": "call-2"}
+{"type": "SUBAGENT_STARTED", "subagentRunId": "researcher-1", "name": "researcher", "description": "What is a transformer?", "parentToolCallId": "call-1"}
+{"type": "SUBAGENT_STARTED", "subagentRunId": "researcher-2", "name": "researcher", "description": "What is an RNN?", "parentToolCallId": "call-2"}
+{"type": "REASONING_START", "subagentRunId": "researcher-1", "messageId": "m2-reasoning"}
+{"type": "TOOL_CALL_START", "subagentRunId": "researcher-2", "toolCallId": "call-3", "toolCallName": "get_current_time", "parentMessageId": "m4"}
+{"type": "REASONING_MESSAGE_START", "subagentRunId": "researcher-1", "messageId": "m2-reasoning", "role": "reasoning"}
+{"type": "TOOL_CALL_ARGS", "subagentRunId": "researcher-2", "toolCallId": "call-3", "delta": "{\"timezone\": \"UTC\"}"}
+{"type": "REASONING_MESSAGE_CONTENT", "subagentRunId": "researcher-1", "messageId": "m2-reasoning", "delta": "I should "}
+{"type": "TOOL_CALL_END", "subagentRunId": "researcher-2", "toolCallId": "call-3"}
+{"type": "REASONING_MESSAGE_CONTENT", "subagentRunId": "researcher-1", "messageId": "m2-reasoning", "delta": "define it."}
+{"type": "TOOL_CALL_RESULT", "subagentRunId": "researcher-2", "messageId": "call-3-result", "toolCallId": "call-3", "content": "2026-12-24T12:00:00+00:00", "role": "tool"}
+{"type": "REASONING_MESSAGE_END", "subagentRunId": "researcher-1", "messageId": "m2-reasoning"}
+{"type": "TEXT_MESSAGE_START", "subagentRunId": "researcher-2", "messageId": "m5", "role": "assistant"}
+{"type": "REASONING_END", "subagentRunId": "researcher-1", "messageId": "m2-reasoning"}
+{"type": "TEXT_MESSAGE_CONTENT", "subagentRunId": "researcher-2", "messageId": "m5", "delta": "An RNN reads "}
+{"type": "TEXT_MESSAGE_START", "subagentRunId": "researcher-1", "messageId": "m3", "role": "assistant"}
+{"type": "TEXT_MESSAGE_CONTENT", "subagentRunId": "researcher-2", "messageId": "m5", "delta": "one token at a time."}
+{"type": "TEXT_MESSAGE_CONTENT", "subagentRunId": "researcher-1", "messageId": "m3", "delta": "A transformer uses "}
+{"type": "TEXT_MESSAGE_END", "subagentRunId": "researcher-2", "messageId": "m5"}
+{"type": "TEXT_MESSAGE_CONTENT", "subagentRunId": "researcher-1", "messageId": "m3", "delta": "attention."}
+{"type": "TEXT_MESSAGE_END", "subagentRunId": "researcher-1", "messageId": "m3"}
+{"type": "SUBAGENT_FINISHED", "subagentRunId": "researcher-1"}
+{"type": "TOOL_CALL_RESULT", "messageId": "call-1-result", "toolCallId": "call-1", "content": "A transformer uses attention.", "role": "tool"}
+{"type": "SUBAGENT_FINISHED", "subagentRunId": "researcher-2"}
+{"type": "TOOL_CALL_RESULT", "messageId": "call-2-result", "toolCallId": "call-2", "content": "An RNN reads one token at a time.", "role": "tool"}
+{"type": "TEXT_MESSAGE_START", "messageId": "m6", "role": "assistant"}
+{"type": "TEXT_MESSAGE_CONTENT", "messageId": "m6", "delta": "They differ in "}
+{"type": "TEXT_MESSAGE_CONTENT", "messageId": "m6", "delta": "how they read text: $O(1)$ against $O(n)$ steps."}
+{"type": "TEXT_MESSAGE_END", "messageId": "m6"}
+{"type": "RUN_FINISHED", "threadId": "0197b5a0-0000-7000-8000-00000000c4a7", "runId": "0197b5a0-0000-7000-8000-0000000000a1", "outcome": {"type": "success"}}

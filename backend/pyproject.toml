@@ -93,6 +93,7 @@ type = "forbidden"
 source_modules = ["serch.domain", "serch.application"]
 forbidden_modules = [
     "aiosmtplib",
+    "dramatiq",
     "fastapi",
     "langchain",
     "langchain_core",
@@ -110,3 +111,9 @@ type = "forbidden"
 source_modules = ["serch.transport"]
 forbidden_modules = ["serch.application.*.service", "serch.infrastructure"]
 allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Domain does not know AG-UI"
+type = "forbidden"
+source_modules = ["serch.domain"]
+forbidden_modules = ["ag_ui"]

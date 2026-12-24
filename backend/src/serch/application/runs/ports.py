@@ -1,11 +1,12 @@
+from collections.abc import AsyncGenerator, Sequence
 from datetime import timedelta
 from types import TracebackType
 from typing import Literal, Protocol, Self
 from uuid import UUID
 
 from serch.application.outbox.ports import OutboxRepo
-from serch.domain.projects.models import MessageRole
-from serch.domain.runs.models import Run, RunEvent, Workflow
+from serch.domain.projects.models import Message, MessageRole
+from serch.domain.runs.models import Run, RunErrorCode, RunEvent, Workflow
 
 
 class RunRepo(Protocol):
@@ -70,7 +71,7 @@ class RunRepo(Protocol):
         attempt: int,
         status: Literal["completed", "cancelled", "failed"],
         events: list[RunEvent],
-        error_code: str | None = None,
+        error_code: RunErrorCode | None = None,
     ) -> bool:
         """
         End a running run and store its events.
@@ -78,6 +79,19 @@ class RunRepo(Protocol):
         Returns:
             False if this attempt no longer holds the run. Nothing is changed then.
         """
+        ...
+
+    async def release_run(self, run_id: UUID, attempt: int) -> bool:
+        """
+        End the lease now, so that another worker can claim the run.
+
+        Returns:
+            False if this attempt no longer holds the run. Nothing is changed then.
+        """
+        ...
+
+    async def list_messages(self, chat_id: UUID) -> list[Message]:
+        """Return the messages of the chat, oldest first."""
         ...
 
     async def add_message(self, run: Run, role: MessageRole, content: str) -> None:
@@ -108,3 +122,48 @@ class RunUnitOfWork(Protocol):
     ) -> None: ...
 
     async def commit(self) -> None: ...
+
+
+class EventLog(Protocol):
+    """
+    Live events of runs, in the order they happened.
+
+    A log can be read from its first event while a worker still appends to it. It is a copy for
+    readers and may be lost. Postgres keeps the events of ended runs.
+    """
+
+    async def open(self, run: Run) -> list[RunEvent]:
+        """
+        Take over the log for this attempt of the run.
+
+        Later calls of `append` by an earlier attempt are refused.
+
+        Returns:
+            The events that earlier attempts have appended.
+
+        Raises:
+            RunLostError: A later attempt has already opened the log.
+        """
+        ...
+
+    async def append(self, run: Run, events: Sequence[RunEvent]) -> None:
+        """
+        Add events to the end of the log.
+
+        Raises:
+            RunLostError: A later attempt has opened the log. Nothing is added.
+        """
+        ...
+
+    def follow(self, run_id: UUID) -> AsyncGenerator[list[RunEvent]]:
+        """
+        Yield all events from the first one, then new ones as they are appended.
+
+        Yields an empty list when nothing was added for a few seconds, so that the caller can check
+        whether the run is still alive. Never ends by itself.
+        """
+        ...
+
+    async def expire(self, run_id: UUID) -> None:
+        """Delete the log after readers had time to finish."""
+        ...

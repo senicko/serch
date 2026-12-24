@@ -7,9 +7,9 @@ from psycopg.errors import UniqueViolation
 from psycopg.rows import class_row, scalar_row
 from psycopg.types.json import Jsonb
 
-from serch.domain.projects.models import MessageRole
+from serch.domain.projects.models import Message, MessageRole
 from serch.domain.runs.errors import ChatHasActiveRunError
-from serch.domain.runs.models import Run, RunEvent, Workflow
+from serch.domain.runs.models import Run, RunErrorCode, RunEvent, Workflow
 from serch.infrastructure.persistence.postgres.outbox import PostgresOutboxRepo
 from serch.infrastructure.persistence.postgres.unit_of_work import UnitOfWork
 
@@ -121,7 +121,7 @@ class PostgresRunRepo:
         attempt: int,
         status: Literal["completed", "cancelled", "failed"],
         events: list[RunEvent],
-        error_code: str | None = None,
+        error_code: RunErrorCode | None = None,
     ) -> bool:
         sql = """
         UPDATE runs
@@ -134,6 +134,28 @@ class PostgresRunRepo:
         )
 
         return cursor.rowcount == 1
+
+    async def release_run(self, run_id: UUID, attempt: int) -> bool:
+        sql = """
+        UPDATE runs SET lease_expires_at = now(), enqueued_at = now()
+        WHERE id = %s AND status = 'running' AND attempt = %s
+        """
+
+        cursor = await self._connection.execute(sql, (run_id, attempt))
+
+        return cursor.rowcount == 1
+
+    async def list_messages(self, chat_id: UUID) -> list[Message]:
+        sql = """
+        SELECT id, role, content, citations FROM messages
+        WHERE chat_id = %s
+        ORDER BY created_at, id
+        """
+
+        async with self._connection.cursor(row_factory=class_row(Message)) as cursor:
+            await cursor.execute(sql, (chat_id,))
+
+            return await cursor.fetchall()
 
     async def add_message(self, run: Run, role: MessageRole, content: str) -> None:
         sql = "INSERT INTO messages (chat_id, run_id, role, content) VALUES (%s, %s, %s, %s)"
