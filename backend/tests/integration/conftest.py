@@ -40,9 +40,9 @@ def migrated_database() -> str:
 
 @pytest.fixture
 async def pool(migrated_database: str) -> AsyncIterator[AsyncConnectionPool]:
-    """Pool for the test database. All users and codes are deleted after the test."""
+    """Pool for the test database. Everything stored is deleted after the test."""
 
-    sql = "TRUNCATE users, login_codes CASCADE"
+    sql = "TRUNCATE users, login_codes, outbox_messages CASCADE"
 
     async with AsyncConnectionPool(migrated_database, min_size=1, max_size=10, open=False) as pool:
         yield pool
