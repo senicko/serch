@@ -992,6 +992,24 @@ The worker appends each event to one Redis Stream per run. The API reads that st
 | assistant-ui        | 193 KB          | Ready-made chat, also accepts our agent class   | Its structure and state                     |
 | CopilotKit          | 299 KB and more | Most features                                   | A large dependency tree and its own runtime |
 
+**Decision: show how an answer came about, with shadcn's chat components.** The user sees the model's thinking, every tool call and every researcher, live and later in old chats.
+
+| What the user sees                 | Component                                             | Built from                                          |
+| ---------------------------------- | ----------------------------------------------------- | --------------------------------------------------- |
+| The chat, following a live answer  | `MessageScroller`                                     | Stored messages and the live run                    |
+| Question and answer                | `Message`, with a `Bubble` around the question        | `TEXT_MESSAGE_*`                                    |
+| Thinking                           | `Trace` line that opens to the text                   | `REASONING_*`                                       |
+| Tool call: running, done or failed | `Trace` line that opens to the input and result       | `TOOL_CALL_*`                                       |
+| Researcher                         | `Trace` line that opens to a `Trace` of its own steps | `SUBAGENT_*`, and events with its `subagentRunId`   |
+| Prompt, send and cancel            | `InputGroup`                                          | -                                                   |
+| "Cancelled" and errors             | `Marker`                                              | `RUN_FINISHED`, `RUN_ERROR`                         |
+
+- Thinking, tool calls and researchers appear above the answer in the order in which they started. Each is one line until the user opens it. Parallel researchers run side by side as separate lines, each with its question and status.
+- While the model thinks and there is no text yet, the running line shows that something is happening.
+- An old answer loads its events from `GET /runs/<id>/events` when the user opens its details, and shows them with the same components.
+- Answers and thinking are rendered by `components/markdown.tsx`. Tool results are shown as plain text, because they are untrusted.
+- These components replace the simple message list. The `shadcn` skill has the rules in `rules/chat.md`. Its examples use the Vercel AI SDK, but our data comes from `@ag-ui/client`.
+
 **How it fits in**
 
 - `RunAgent` extends `HttpAgent` in `integrations/agent/`. It sends the session cookie, turns problem details into `ApiError`, and reconnects through `GET /runs/<id>/events`.
@@ -1025,7 +1043,7 @@ Each milestone works on its own and teaches one main idea.
 | 1 | Foundation, email login, projects and chats                                 | Project structure, dependency injection, SQL, migrations, web security | User A can create a project and a chat, and user B cannot reach them                                              |
 | 2 | LLM gateway and one agent without tools, asked from the terminal            | Models, LangGraph, streaming                                           | The model's answer appears in the terminal word by word                                                           |
 | 3 | Outbox, relay and worker; runs with leases, checkpoints and an AG-UI stream | Reliable background work, resumability, protocols                      | Killing the worker _and_ reloading the stream mid-answer still gives one complete answer                          |
-| 4 | Chat page with live answers, cancel and continue                            | Live client state                                                      | A question is answered live, and a cancelled run can be continued                                                 |
+| 4 | Chat page with live answers, cancel and continue                            | Live client state                                                      | A question is answered live with its thinking, tool calls and researchers, and a cancelled run can be continued |
 | 5 | Document ingestion: parse, chunk, embed and search                          | Retrieval                                                              | Killing the relay or worker during ingestion loses nothing, and searching a real document returns the right chunk |
 | 6 | Search tools for the agent, and citations                                   | Tools, provenance                                                      | Clicking a citation shows its chunk                                                                               |
 | 7 | `parallel`, then `planned`, then `deep` workflows; the first interrupt      | Multi-agent design, Strategy, interrupts                               | All four workflows are compared on the same questions                                                             |
@@ -1036,6 +1054,8 @@ Milestone 1 is finished. Milestone 2 is built, but has not been tried with a rea
 **Decision: chat before documents.** The first agent answers without tools. Streaming that survives crashes is the riskiest part, so we build it early, and ingestion later uses the same outbox and worker. Until milestone 6, answers have no citations and are not based on documents.
 
 Build milestone 3 in this order, because each step can be tested without the next: the `runs` table with claiming and its sweeper query, the outbox with its relay and worker, the agent with checkpoints, the mapper with its recorded streams, then the HTTP stream.
+
+Before milestone 4, build a first workflow in which the agent itself decides to start researchers, through a `research` tool on `create_agent`. The chat page then has real tool calls and researchers to show. Without search tools they know only what the model knows, so this proves the streaming and the display, not better answers.
 
 Create each port in the milestone that first needs it, not all of them at the start.
 
