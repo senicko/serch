@@ -24,7 +24,10 @@ interface ChatProps {
   runs: Run[];
 }
 
-/** Shows the questions and answers of a chat, follows a live answer and asks for the next question. */
+/**
+ * Shows the questions and answers of a chat and asks for the next question.
+ * A new question moves to the top, and its answer grows below it.
+ */
 export function Chat({ chatId, runs }: ChatProps) {
   const startRun = useRunConnection(chatId, runs);
 
@@ -41,7 +44,7 @@ export function Chat({ chatId, runs }: ChatProps) {
           </EmptyHeader>
         </Empty>
       ) : (
-        <MessageScrollerProvider autoScroll defaultScrollPosition="last-anchor">
+        <MessageScrollerProvider defaultScrollPosition="last-anchor">
           <MessageScroller className="flex-1">
             <MessageScrollerViewport>
               <MessageScrollerContent

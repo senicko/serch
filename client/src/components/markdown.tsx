@@ -85,15 +85,22 @@ function resolveEmbeddedImageSource({ url }: MarkdownImageOccurrence) {
 
 /** Matches code first, so that a formula is only found outside of it. */
 const CODE_OR_FORMULA =
-  /(?<code>(`{3,}|~{3,})[\s\S]*?(?:\2|$)|(`+)[\s\S]+?\3)|(?<!\\)(?:\\\[(?<block>[\s\S]+?)\\\]|\\\((?<inline>.+?)\\\))/g;
+  /(?<code>(`{3,}|~{3,})[\s\S]*?(?:\2|$)|(`+)[\s\S]+?\3)|(?<!\\)(?:\$\$(?<dollars>[\s\S]+?)\$\$|\\\[(?<brackets>[\s\S]+?)\\\]|\\\((?<inline>.+?)\\\))/g;
 
-/** Rewrites formulas in `\( \)` and `\[ \]` to the dollar signs that the parser knows. */
+/**
+ * Rewrites formulas to the form that the parser reads correctly, which is dollar signs around a
+ * single line. In a formula of several lines, a line with only `=` would make a heading.
+ */
 function convertFormulas(markdown: string): string {
   return markdown.replace(CODE_OR_FORMULA, (match, ...args) => {
-    const { block, inline } = args.at(-1) as Record<string, string | undefined>;
+    const { dollars, brackets, inline } = args.at(-1) as Record<
+      string,
+      string | undefined
+    >;
+    const block = dollars ?? brackets;
 
     if (block !== undefined) {
-      return `$$${block}$$`;
+      return `$$${block.trim().replace(/\s*\n\s*/g, " ")}$$`;
     }
 
     return inline === undefined ? match : `$${inline.trim()}$`;

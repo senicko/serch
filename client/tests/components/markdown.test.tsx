@@ -39,3 +39,14 @@ Code ${"`"}\(c^2\)${"`"}`}
   );
   expect(screen.getByText(String.raw`\(c^2\)`)).toBeTruthy();
 });
+
+test("a formula may have an equals sign on a line of its own", async () => {
+  const { container } = render(
+    <Markdown markdown={"$$\na^2 + b^2\n=\nc^2\n$$"} />
+  );
+
+  await waitFor(() =>
+    expect(container.querySelectorAll("math")).toHaveLength(1)
+  );
+  expect(screen.queryByRole("heading")).toBeNull();
+});
