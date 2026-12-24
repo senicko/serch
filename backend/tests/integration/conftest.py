@@ -1,15 +1,17 @@
 import subprocess
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 from urllib.parse import urlsplit
 
 import pytest
 from asgi_lifespan import LifespanManager
+from dramatiq.brokers.redis import RedisBroker
 from httpx2 import AsyncClient
 from psycopg_pool import AsyncConnectionPool
 from starlette.types import ASGIApp
 
 from serch.dependencies import load_settings
+from serch.infrastructure.queue.dramatiq import create_broker
 from serch.main import app as serch_app
 from tests.support.clients import create_client
 
@@ -42,13 +44,39 @@ def migrated_database() -> str:
 async def pool(migrated_database: str) -> AsyncIterator[AsyncConnectionPool]:
     """Pool for the test database. Everything stored is deleted after the test."""
 
-    sql = "TRUNCATE users, login_codes, outbox_messages CASCADE"
+    sql = """
+    TRUNCATE
+        users,
+        login_codes,
+        outbox_messages,
+        langgraph.checkpoints,
+        langgraph.checkpoint_blobs,
+        langgraph.checkpoint_writes
+    CASCADE
+    """
 
     async with AsyncConnectionPool(migrated_database, min_size=1, max_size=10, open=False) as pool:
         yield pool
 
         async with pool.connection() as conn:
             await conn.execute(sql)
+
+
+@pytest.fixture
+def broker() -> Iterator[RedisBroker]:
+    """The job queue in the test database of Redis, which is emptied before and after the test."""
+
+    redis_url = load_settings().redis_url
+    if urlsplit(redis_url).path in ("", "/", "/0"):
+        pytest.exit("Refusing to empty Redis database 0, which holds the development queue")
+
+    broker = create_broker(redis_url)
+    broker.client.flushdb()
+
+    yield broker
+
+    broker.client.flushdb()
+    broker.client.close()
 
 
 @pytest.fixture

@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     )
 
     database_url: str = Field(repr=False)
+    redis_url: str = Field(repr=False)
     secret_key: SecretStr = Field(min_length=32)
     smtp_host: str
     smtp_port: int
