@@ -2,7 +2,6 @@ from datetime import datetime
 from uuid import UUID, uuid4
 
 from psycopg.rows import scalar_row
-from psycopg.types.json import Jsonb
 from psycopg_pool import AsyncConnectionPool
 
 from serch.infrastructure.persistence.postgres.unit_of_work import require_row
@@ -29,7 +28,6 @@ async def insert_message(
     role: str,
     content: str,
     created_at: datetime,
-    citations: tuple[str, ...] = (),
 ) -> UUID:
     """Insert a message with a completed run of its own, and return the ID of the message."""
 
@@ -41,12 +39,12 @@ async def insert_message(
     """
 
     message_sql = """
-    INSERT INTO messages (chat_id, run_id, role, content, citations, created_at)
-    VALUES (%s, %s, %s, %s, %s, %s)
+    INSERT INTO messages (chat_id, run_id, role, content, created_at)
+    VALUES (%s, %s, %s, %s, %s)
     RETURNING id
     """
 
-    message = (chat_id, run_id, role, content, Jsonb(list(citations)), created_at)
+    message = (chat_id, run_id, role, content, created_at)
 
     async with pool.connection() as conn, conn.cursor(row_factory=scalar_row) as cursor:
         await cursor.execute(run_sql, (run_id, chat_id, run_id))

@@ -1,22 +1,21 @@
 from datetime import UTC, datetime
 from unittest.mock import Mock
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import pytest
 from fastapi import FastAPI
 from fastapi.routing import iter_route_contexts
 from httpx2 import AsyncClient
 
-from serch.domain.auth.models import User
 from serch.domain.projects.errors import (
     ChatNotFoundError,
     ProjectHasDocumentsError,
     ProjectNotFoundError,
 )
-from serch.domain.projects.models import Chat, Message, Project
+from serch.domain.projects.models import Chat, Project
 from tests.unit.support.problems import assert_problem
+from tests.unit.support.users import USER
 
-USER = User(uuid4(), "ada@example.com")
 CREATED_AT = datetime(2026, 12, 23, 12, 30, tzinfo=UTC)
 PROJECT = Project(uuid4(), "Attention", CREATED_AT)
 CHAT = Chat(uuid4(), PROJECT.id, "Baselines", CREATED_AT)
@@ -32,7 +31,6 @@ PROJECT_PATH = f"/projects/{PROJECT.id}"
 CHATS = f"{PROJECT_PATH}/chats"
 DOCUMENTS = f"{PROJECT_PATH}/documents"
 CHAT_PATH = f"/chats/{CHAT.id}"
-MESSAGES = f"{CHAT_PATH}/messages"
 
 PROJECT_ROUTES = [
     ("GET", PROJECT_PATH, "get_project"),
@@ -46,7 +44,6 @@ CHAT_ROUTES = [
     ("GET", CHAT_PATH, "get_chat"),
     ("PATCH", CHAT_PATH, "rename_chat"),
     ("DELETE", CHAT_PATH, "delete_chat"),
-    ("GET", MESSAGES, "list_messages"),
 ]
 PUBLIC_ROUTES = {
     ("GET", "/health"),
@@ -65,17 +62,8 @@ INVALID_TEXTS = [
 ]
 
 
-@pytest.fixture
-def user_client(client: AsyncClient, auth_service: Mock) -> AsyncClient:
-    """Client logged in as `USER`."""
-
-    auth_service.find_user.return_value = USER
-    client.cookies.set("__Host-session", "token")
-    return client
-
-
 async def test_every_route_requires_a_login_or_is_listed_as_public(
-    app: FastAPI, client: AsyncClient, project_service: Mock
+    app: FastAPI, client: AsyncClient, project_service: Mock, run_service: Mock
 ) -> None:
     routes = {
         (method, route.path_format or "")
@@ -85,11 +73,12 @@ async def test_every_route_requires_a_login_or_is_listed_as_public(
     assert routes > PUBLIC_ROUTES
 
     for method, path in routes - PUBLIC_ROUTES:
-        path = path.format_map({"project_id": PROJECT.id, "chat_id": CHAT.id})
+        path = path.format_map({"project_id": PROJECT.id, "chat_id": CHAT.id, "run_id": uuid4()})
+
         response = await client.request(method, path, json={"name": "A", "title": "A"})
         assert_problem(response, 401, "/problems/login-required")
 
-    assert project_service.mock_calls == []
+    assert project_service.mock_calls == run_service.mock_calls == []
 
 
 @pytest.mark.parametrize(("method", "path", "operation"), PROJECT_ROUTES)
@@ -148,25 +137,3 @@ async def test_project_with_documents_is_not_deleted(
     project_service.delete_project.side_effect = ProjectHasDocumentsError
     response = await user_client.delete(PROJECT_PATH)
     assert_problem(response, 409, "/problems/project-has-documents")
-
-
-async def test_messages_use_the_ag_ui_format(
-    user_client: AsyncClient, project_service: Mock
-) -> None:
-    question = Message(UUID(int=1), "user", "Why?", [])
-    answer = Message(UUID(int=2), "assistant", "Because.", ["chunk-1"])
-    project_service.list_messages.return_value = [question, answer]
-    response = await user_client.get(MESSAGES)
-    assert response.status_code == 200
-    assert response.json() == {
-        "messages": [
-            {"id": str(question.id), "role": "user", "content": "Why?"},
-            {
-                "id": str(answer.id),
-                "role": "assistant",
-                "content": "Because.",
-                "metadata": {"serch.citations": ["chunk-1"]},
-            },
-        ]
-    }
-    project_service.list_messages.assert_called_once_with(USER.id, CHAT.id)

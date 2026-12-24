@@ -2,7 +2,7 @@ from types import TracebackType
 from typing import Protocol, Self
 from uuid import UUID
 
-from serch.domain.projects.models import Chat, Document, Message, Project
+from serch.domain.projects.models import Chat, Document, Project
 
 
 class ProjectRepo(Protocol):
@@ -64,10 +64,6 @@ class ChatRepo(Protocol):
 
     async def delete_chat(self, user_id: UUID, chat_id: UUID) -> bool:
         """Delete a chat with its messages. Return whether the user had such a chat."""
-        ...
-
-    async def list_messages(self, user_id: UUID, chat_id: UUID) -> list[Message]:
-        """Return the messages of a chat, oldest first. Empty if there is no such chat."""
         ...
 
 

@@ -58,7 +58,6 @@ async def test_missing_project_is_an_error_and_saves_nothing(
         lambda service: service.get_chat(USER_ID, ID),
         lambda service: service.rename_chat(USER_ID, ID, "A"),
         lambda service: service.delete_chat(USER_ID, ID),
-        lambda service: service.list_messages(USER_ID, ID),
     ],
 )
 async def test_missing_chat_is_an_error_and_saves_nothing(

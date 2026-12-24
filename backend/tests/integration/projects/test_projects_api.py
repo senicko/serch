@@ -20,7 +20,7 @@ PROJECT_ROUTES = [
     ("POST", "/chats"),
     ("GET", "/chats"),
 ]
-CHAT_ROUTES = [("GET", ""), ("PATCH", ""), ("DELETE", ""), ("GET", "/messages")]
+CHAT_ROUTES = [("GET", ""), ("PATCH", ""), ("DELETE", "")]
 BODY = {"name": "Changed", "title": "Changed"}
 
 
@@ -161,33 +161,6 @@ async def test_documents_are_listed_newest_first(
         "size_bytes": 1024,
         "status": "queued",
         "created_at": NOW.isoformat(),
-    }
-
-
-async def test_messages_are_listed_oldest_first(
-    ada: AsyncClient, pool: AsyncConnectionPool
-) -> None:
-    project_id = (await create_project(ada))["id"]
-    chat_id = (await create_chat(ada, project_id))["id"]
-    path = f"/chats/{chat_id}/messages"
-    assert await get_json(ada, path) == {"messages": []}
-
-    second = await insert_message(pool, chat_id, "user", "Second", NOW)
-    third = await insert_message(pool, chat_id, "assistant", "Third", NOW, ("chunk-1", "chunk-2"))
-    first = await insert_message(pool, chat_id, "user", "First", NOW - timedelta(days=1))
-    await insert_message(pool, (await create_chat(ada, project_id))["id"], "user", "Elsewhere", NOW)
-
-    assert await get_json(ada, path) == {
-        "messages": [
-            {"id": str(first), "role": "user", "content": "First"},
-            {"id": str(second), "role": "user", "content": "Second"},
-            {
-                "id": str(third),
-                "role": "assistant",
-                "content": "Third",
-                "metadata": {"serch.citations": ["chunk-1", "chunk-2"]},
-            },
-        ]
     }
 
 

@@ -4,12 +4,12 @@ from uuid import UUID
 
 from psycopg import AsyncConnection
 from psycopg.errors import UniqueViolation
-from psycopg.rows import class_row, scalar_row
+from psycopg.rows import class_row, dict_row, scalar_row
 from psycopg.types.json import Jsonb
 
 from serch.domain.projects.models import Message, MessageRole
-from serch.domain.runs.errors import ChatHasActiveRunError
-from serch.domain.runs.models import Run, RunErrorCode, RunEvent, Workflow
+from serch.domain.runs.errors import ChatHasActiveRunError, RunNotFoundError
+from serch.domain.runs.models import Run, RunEnd, RunErrorCode, RunEvent, RunWithMessages, Workflow
 from serch.infrastructure.persistence.postgres.outbox import PostgresOutboxRepo
 from serch.infrastructure.persistence.postgres.unit_of_work import UnitOfWork
 
@@ -70,6 +70,65 @@ class PostgresRunRepo:
             await cursor.execute(sql, (run_id, user_id))
 
             return await cursor.fetchone()
+
+    async def list_runs(self, user_id: UUID, chat_id: UUID) -> list[RunWithMessages] | None:
+        sql = """
+        SELECT
+            runs.id,
+            runs.status,
+            runs.error_code,
+            runs.created_at,
+            messages.id AS message_id,
+            messages.role,
+            messages.content,
+            messages.citations
+        FROM chats
+        JOIN projects ON projects.id = chats.project_id
+        LEFT JOIN runs ON runs.chat_id = chats.id
+        LEFT JOIN messages ON messages.run_id = runs.id
+        WHERE chats.id = %s AND projects.user_id = %s
+        ORDER BY runs.created_at, runs.id, messages.created_at, messages.id
+        """
+
+        async with self._connection.cursor(row_factory=dict_row) as cursor:
+            await cursor.execute(sql, (chat_id, user_id))
+            rows = await cursor.fetchall()
+
+        if not rows:
+            return None
+
+        runs: list[RunWithMessages] = []
+
+        if rows[0]["id"] is None:
+            return runs
+
+        for row in rows:
+            if not runs or runs[-1].id != row["id"]:
+                runs.append(
+                    RunWithMessages(
+                        row["id"], row["status"], row["error_code"], row["created_at"], messages=[]
+                    )
+                )
+
+            runs[-1].messages.append(
+                Message(row["message_id"], row["role"], row["content"], row["citations"])
+            )
+
+        return runs
+
+    async def find_run_end(self, run_id: UUID) -> RunEnd | None:
+        sql = "SELECT status, error_code, events FROM runs WHERE id = %s"
+
+        cursor = await self._connection.execute(sql, (run_id,))
+        row = await cursor.fetchone()
+        if row is None:
+            raise RunNotFoundError
+
+        status, error_code, events = row
+        if status in ("queued", "running"):
+            return None
+
+        return RunEnd(status, error_code, events)
 
     async def claim_run(self, run_id: UUID, lease: timedelta) -> Run | None:
         sql = """
