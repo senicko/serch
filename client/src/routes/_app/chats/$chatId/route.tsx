@@ -35,7 +35,7 @@ function ChatPage() {
   return (
     // The chat scrolls inside the space that the header of the app leaves.
     <main className="flex h-[calc(100svh-(--spacing(12)))] flex-col gap-4">
-      <h1 className="mx-auto w-full max-w-2xl truncate px-6 text-xl font-medium">
+      <h1 className="mx-auto w-full max-w-4xl truncate px-6 text-xl font-medium">
         {chat.title}
       </h1>
       <Chat key={chatId} chatId={chatId} runs={runs} />
