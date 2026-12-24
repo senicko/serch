@@ -17,6 +17,8 @@
     "format:check": "oxfmt --check"
   },
   "dependencies": {
+    "@ag-ui/client": "^1.0.7",
+    "@ag-ui/core": "^1.0.7",
     "@base-ui/react": "^1.10.0",
     "@fontsource-variable/geist": "^5.3.1",
     "@tailwindcss/vite": "^4.3.5",
