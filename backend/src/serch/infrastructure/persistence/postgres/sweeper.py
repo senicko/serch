@@ -37,6 +37,7 @@ class PostgresStalledRunRepo:
             ended_at = now()
         WHERE status = 'running'
             AND lease_expires_at <= now()
+            AND lease_expires_at > enqueued_at
             AND cancel_requested_at IS NULL
             AND attempt >= %s
         RETURNING id

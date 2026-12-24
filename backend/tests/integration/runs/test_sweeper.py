@@ -110,6 +110,16 @@ async def test_run_fails_when_its_third_worker_dies(
     await run_service.start_run(ada_id, chat_id, uuid4(), "And?", SINGLE)
 
 
+async def test_run_that_its_third_worker_handed_over_does_not_fail(
+    run_sweeper: RunSweeper, run_service: RunService, pool: AsyncConnectionPool, queued_run: Run
+) -> None:
+    run = await claim_repeatedly(run_service, pool, queued_run.id, 3)
+    await run_service.release_run(run)
+    await run_sweeper.sweep_runs()
+
+    assert await run_service.claim_run(run.id) is not None
+
+
 @pytest.mark.parametrize("attempts", [1, 3])
 async def test_cancelled_run_of_a_dead_worker_ends_as_cancelled(
     run_sweeper: RunSweeper,

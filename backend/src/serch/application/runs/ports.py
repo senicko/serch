@@ -201,7 +201,7 @@ class StalledRunRepo(Protocol):
         End the runs whose lease has expired and that `max_attempts` workers have claimed.
 
         They get the error code `too-many-attempts`. Runs that the user asked to cancel are left
-        out.
+        out, and so are runs that a stopping worker has handed over.
 
         Returns:
             The IDs of the failed runs.
