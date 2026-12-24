@@ -34,7 +34,7 @@ export function MessageList({ messages }: MessageListProps) {
             </CardHeader>
             <CardContent>
               {message.role === "user" ? (
-                <p className="break-words whitespace-pre-wrap">
+                <p className="wrap-break-word whitespace-pre-wrap">
                   {message.content}
                 </p>
               ) : (

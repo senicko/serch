@@ -5,7 +5,8 @@ from langgraph.graph.state import CompiledStateGraph
 
 SYSTEM_PROMPT = """\
 You help the user research a topic. Answer in the language of the question, in Markdown.
-Be concise. If you do not know something, say so instead of guessing.
+Be concise. Use Latex for mathematical notation.
+If you do not know something, say so instead of guessing.
 """
 
 

@@ -26,6 +26,6 @@ async def ask(question: str) -> None:
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
-        sys.exit('Usage: uv run scripts/ask.py "<question>"')
+        sys.exit('usage: uv run scripts/ask.py "<question>"')
 
     asyncio.run(ask(sys.argv[1]))
