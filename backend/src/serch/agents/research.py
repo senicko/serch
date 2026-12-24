@@ -5,7 +5,7 @@ from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph.state import CompiledStateGraph
 
 from serch.agents.middleware import MAX_TOOL_CALLS, create_common_middleware, create_tool_call_limit
-from serch.agents.prompts import ANSWER_RULES
+from serch.agents.prompts import ANSWER_RULES, MATH_RULES
 from serch.agents.tools import AGENT_TOOLS
 
 MAX_RESEARCHERS = 5
@@ -16,6 +16,7 @@ You answer the user's question. You can give parts of it to researchers with the
 - Answer a simple question yourself, without researchers.
 - Split a larger question into independent parts, at most {MAX_RESEARCHERS} in total. Call \
 `research` for all of them in one turn, so that they run in parallel.
+- Ask each researcher one short question, in one or two sentences.
 - A researcher sees only the question you give it. Name everything it needs, and never refer to \
 the chat or to another part.
 - Then write one answer from the findings. Do not mention researchers or tools.
@@ -23,12 +24,12 @@ the chat or to another part.
 
 {ANSWER_RULES}"""
 
-RESEARCHER_PROMPT = """\
+RESEARCHER_PROMPT = f"""\
 You research one question for a coordinator, who sees only your last message.
 
-Put everything the coordinator needs into that message. Be concise and precise.
-Write it in the language of the question. Say what you could not find out instead of guessing.
-"""
+Put your findings into that message, in at most 300 words. Be precise and leave out introductions.
+Write in the language of the question. Say what you could not find out instead of guessing.
+{MATH_RULES}"""
 
 
 def build_research_graph(
