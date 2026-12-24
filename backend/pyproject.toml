@@ -79,7 +79,7 @@ include_external_packages = true
 name = "Layers import only downwards"
 type = "layers"
 layers = [
-    "serch.main",
+    "serch.main | serch.worker | serch.relay",
     "serch.transport",
     "serch.dependencies",
     "serch.agents | serch.infrastructure | serch.config",

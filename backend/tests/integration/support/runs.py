@@ -1,3 +1,4 @@
+from datetime import timedelta
 from typing import Any
 from uuid import UUID
 
@@ -53,3 +54,20 @@ async def set_citations(pool: AsyncConnectionPool, run_id: UUID, citations: list
 
     async with pool.connection() as conn:
         await conn.execute(sql, (Jsonb(citations), run_id))
+
+
+async def make_run_older(pool: AsyncConnectionPool, run_id: UUID, age: timedelta) -> None:
+    """Move every stored time of a run into the past, as if the given time had gone by."""
+
+    sql = """
+    UPDATE runs
+    SET
+        created_at = created_at - %(age)s,
+        enqueued_at = enqueued_at - %(age)s,
+        lease_expires_at = lease_expires_at - %(age)s,
+        ended_at = ended_at - %(age)s
+    WHERE id = %(run_id)s
+    """
+
+    async with pool.connection() as conn:
+        await conn.execute(sql, {"age": age, "run_id": run_id})

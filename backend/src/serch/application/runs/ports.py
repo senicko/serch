@@ -182,3 +182,84 @@ class EventLog(Protocol):
     async def expire(self, run_id: UUID) -> None:
         """Delete the log after readers had time to finish."""
         ...
+
+
+class StalledRunRepo(Protocol):
+    """Runs of all users that no worker is working on. Never commits."""
+
+    async def cancel_abandoned_runs(self) -> list[UUID]:
+        """
+        Cancel the runs whose lease has expired after the user asked to cancel them.
+
+        Returns:
+            The IDs of the cancelled runs.
+        """
+        ...
+
+    async def fail_abandoned_runs(self, max_attempts: int) -> list[UUID]:
+        """
+        End the runs whose lease has expired and that `max_attempts` workers have claimed.
+
+        They get the error code `too-many-attempts`. Runs that the user asked to cancel are left
+        out.
+
+        Returns:
+            The IDs of the failed runs.
+        """
+        ...
+
+    async def mark_stalled_runs_enqueued(self, patience: timedelta) -> list[UUID]:
+        """
+        Note that new jobs are written now for the runs that need one.
+
+        A run needs a new job when its lease has expired since its last job was written, or when it
+        has waited for a worker longer than `patience`.
+
+        Returns:
+            The IDs of these runs. Each needs a job in the same transaction.
+        """
+        ...
+
+
+class CheckpointRepo(Protocol):
+    """Saved states of graph threads. Never commits."""
+
+    async def delete_unneeded_checkpoints(self, retention: timedelta, limit: int) -> int:
+        """
+        Delete the checkpoints of up to `limit` graph threads that will not be continued.
+
+        These are the threads whose last run ended longer than `retention` ago, and those whose
+        chat was deleted.
+
+        Returns:
+            The number of graph threads whose checkpoints were deleted.
+        """
+        ...
+
+
+class SweeperUnitOfWork(Protocol):
+    """
+    Transaction over stalled runs, checkpoints and the outbox.
+
+    Changes are saved only by `commit`. Leaving the block rolls back everything else.
+    """
+
+    @property
+    def stalled_run_repo(self) -> StalledRunRepo: ...
+
+    @property
+    def checkpoint_repo(self) -> CheckpointRepo: ...
+
+    @property
+    def outbox_repo(self) -> OutboxRepo: ...
+
+    async def __aenter__(self) -> Self: ...
+
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None: ...
+
+    async def commit(self) -> None: ...
