@@ -1,7 +1,7 @@
 import asyncio
 
 import pytest
-from langchain_core.exceptions import IncompleteStreamError
+from langchain_core.exceptions import IncompleteStreamError, ModelError
 from openrouter.errors import OpenRouterError
 from pydantic import SecretStr
 
@@ -55,3 +55,13 @@ async def test_failing_provider_is_reported_at_once() -> None:
             await stream_answer(fake.base_url)
 
     assert len(fake.requests) == 1
+
+
+async def test_refused_request_is_not_worth_a_retry() -> None:
+    body = b'{"error": {"code": 401, "message": "User not found"}}'
+
+    async with run_fake_openrouter([body], status=401) as fake:
+        with pytest.raises(ModelError) as raised:
+            await stream_answer(fake.base_url)
+
+    assert not raised.value.is_retryable
