@@ -7,7 +7,7 @@ from uuid import UUID
 
 
 @dataclass(frozen=True)
-class ResearchJob:
+class RunJob:
     """A job in which a worker claims a run and works on it until it ends."""
 
     run_id: UUID
@@ -18,13 +18,13 @@ class OutboxMessage:
     """A stored job that is not known to be in the queue yet."""
 
     id: UUID
-    job: ResearchJob
+    job: RunJob
 
 
 class OutboxRepo(Protocol):
     """Jobs waiting to be added to the queue. Never commits."""
 
-    async def add_message(self, job: ResearchJob) -> None:
+    async def add_message(self, job: RunJob) -> None:
         """
         Store a job that is delivered at least once after the transaction is committed.
 
@@ -71,6 +71,6 @@ class OutboxUnitOfWork(Protocol):
 class JobQueue(Protocol):
     """Queue from which workers take their jobs."""
 
-    async def enqueue(self, job: ResearchJob) -> None:
+    async def enqueue(self, job: RunJob) -> None:
         """Add a job. If this raises, the job may or may not have been added."""
         ...

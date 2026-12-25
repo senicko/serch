@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 from uuid import UUID
 
-from serch.application.outbox.ports import ResearchJob
+from serch.application.outbox.ports import RunJob
 from serch.application.runs.ports import RunUnitOfWork
 from serch.domain.projects.errors import ChatNotFoundError
 from serch.domain.projects.models import Message
@@ -51,7 +51,7 @@ class RunService:
                 return existing_run
 
             await uow.run_repo.add_message(run, "user", question)
-            await uow.outbox_repo.add_message(ResearchJob(run_id=run.id))
+            await uow.outbox_repo.add_message(RunJob(run_id=run.id))
             await uow.commit()
 
             return run
@@ -153,7 +153,7 @@ class RunService:
 
         async with self.unit_of_work() as uow:
             if await uow.run_repo.release_run(run.id, run.attempt):
-                await uow.outbox_repo.add_message(ResearchJob(run_id=run.id))
+                await uow.outbox_repo.add_message(RunJob(run_id=run.id))
                 await uow.commit()
 
     async def complete_run(self, run: Run, answer: str, events: list[RunEvent]) -> None:

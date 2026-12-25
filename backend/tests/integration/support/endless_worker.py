@@ -12,7 +12,7 @@ from psycopg_pool import AsyncConnectionPool
 from serch.application.runs.service import RunService
 from serch.config import Settings
 from serch.infrastructure.persistence.postgres.runs import PostgresRunUnitOfWork
-from serch.infrastructure.queue.dramatiq import create_broker, serve_research_jobs
+from serch.infrastructure.queue.dramatiq import create_broker, serve_run_jobs
 
 settings = Settings()
 
@@ -39,5 +39,5 @@ async def open_executor() -> AsyncGenerator[EndlessRunExecutor]:
 
 
 broker = create_broker(settings.redis_url)
-serve_research_jobs(broker, open_executor)
+serve_run_jobs(broker, open_executor)
 dramatiq.set_broker(broker)

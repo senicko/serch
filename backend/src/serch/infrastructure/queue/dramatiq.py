@@ -20,11 +20,13 @@ from dramatiq.middleware import (
     TimeLimit,
 )
 
-from serch.application.outbox.ports import ResearchJob
+from serch.application.outbox.ports import RunJob
 
 RUN_QUEUE = "runs"
-RESEARCH_ACTOR = "research"
-RESEARCH_TIME_LIMIT = timedelta(hours=1)
+RUN_ACTOR = "research"
+"""The name that jobs already in the queue refer to. It covers the runs of every workflow."""
+
+RUN_JOB_TIME_LIMIT = timedelta(hours=1)
 
 logger = logging.getLogger(__name__)
 
@@ -42,10 +44,10 @@ class DramatiqJobQueue:
     def __init__(self, broker: RedisBroker) -> None:
         self._broker = broker
 
-    async def enqueue(self, job: ResearchJob) -> None:
+    async def enqueue(self, job: RunJob) -> None:
         message = dramatiq.Message(
             queue_name=RUN_QUEUE,
-            actor_name=RESEARCH_ACTOR,
+            actor_name=RUN_ACTOR,
             args=(str(job.run_id),),
             kwargs={},
             options={},
@@ -54,8 +56,8 @@ class DramatiqJobQueue:
         await asyncio.to_thread(self._broker.enqueue, message)
 
 
-class ResearchJobExecutor(Protocol):
-    """Does the work of a research job."""
+class RunJobExecutor(Protocol):
+    """Does the work of a run job."""
 
     async def execute_run(self, run_id: UUID) -> None:
         """
@@ -78,7 +80,7 @@ class RunExecutorLifespan(Middleware):
     to one loop. That loop is started by the `AsyncIO` middleware, which must come first.
     """
 
-    executor: ResearchJobExecutor
+    executor: RunJobExecutor
 
     is_stopping: bool = False
     """
@@ -89,7 +91,7 @@ class RunExecutorLifespan(Middleware):
     """
 
     def __init__(
-        self, open_executor: Callable[[], AbstractAsyncContextManager[ResearchJobExecutor]]
+        self, open_executor: Callable[[], AbstractAsyncContextManager[RunJobExecutor]]
     ) -> None:
         self._open_executor = open_executor
 
@@ -117,12 +119,12 @@ class RunExecutorLifespan(Middleware):
         logger.info("Worker has closed its connections")
 
 
-def serve_research_jobs(
+def serve_run_jobs(
     broker: RedisBroker,
-    open_executor: Callable[[], AbstractAsyncContextManager[ResearchJobExecutor]],
+    open_executor: Callable[[], AbstractAsyncContextManager[RunJobExecutor]],
 ) -> None:
     """
-    Let workers of the broker take research jobs.
+    Let workers of the broker take run jobs.
 
     Each worker process opens one executor for all its jobs. Dramatiq never repeats a job, because
     the `runs` table decides whether a run gets another attempt. A worker that is shutting down
@@ -135,16 +137,16 @@ def serve_research_jobs(
 
     @dramatiq.actor(
         broker=broker,
-        actor_name=RESEARCH_ACTOR,
+        actor_name=RUN_ACTOR,
         queue_name=RUN_QUEUE,
         max_retries=0,
-        time_limit=RESEARCH_TIME_LIMIT.total_seconds() * 1000,
+        time_limit=RUN_JOB_TIME_LIMIT.total_seconds() * 1000,
         notify_shutdown=True,
         throws=Shutdown,
     )
-    async def execute_research_job(run_id: str) -> None:
+    async def execute_run_job(run_id: str) -> None:
         if lifespan.is_stopping:
-            await job_queue.enqueue(ResearchJob(run_id=UUID(run_id)))
+            await job_queue.enqueue(RunJob(run_id=UUID(run_id)))
             return
 
         try:

@@ -15,7 +15,7 @@ from serch.infrastructure.persistence.redis.event_log import (
     RedisEventLog,
     create_event_log_client,
 )
-from serch.infrastructure.queue.dramatiq import create_broker, serve_research_jobs
+from serch.infrastructure.queue.dramatiq import create_broker, serve_run_jobs
 
 settings = Settings()
 model_settings = ModelSettings()
@@ -49,5 +49,5 @@ async def open_run_executor() -> AsyncGenerator[RunExecutor]:
 logging.getLogger("psycopg.pool").setLevel(logging.WARNING)
 
 broker = create_broker(settings.redis_url)
-serve_research_jobs(broker, open_run_executor)
+serve_run_jobs(broker, open_run_executor)
 dramatiq.set_broker(broker)

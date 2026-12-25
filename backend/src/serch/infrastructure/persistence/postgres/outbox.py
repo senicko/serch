@@ -8,7 +8,7 @@ from uuid import UUID
 from psycopg import AsyncConnection, OperationalError
 from psycopg.types.json import Jsonb
 
-from serch.application.outbox.ports import OutboxMessage, ResearchJob
+from serch.application.outbox.ports import OutboxMessage, RunJob
 from serch.infrastructure.persistence.postgres.unit_of_work import UnitOfWork
 
 RECONNECT_DELAY = timedelta(seconds=1)
@@ -20,7 +20,7 @@ class PostgresOutboxRepo:
     def __init__(self, connection: AsyncConnection) -> None:
         self._connection = connection
 
-    async def add_message(self, job: ResearchJob) -> None:
+    async def add_message(self, job: RunJob) -> None:
         sql = "INSERT INTO outbox_messages (job_name, payload) VALUES ('research', %s)"
         await self._connection.execute(sql, (Jsonb({"run_id": str(job.run_id)}),))
 
@@ -45,7 +45,7 @@ class PostgresOutboxRepo:
         cursor = await self._connection.execute(sql, (limit, duration))
 
         return [
-            OutboxMessage(message_id, ResearchJob(run_id=UUID(run_id)))
+            OutboxMessage(message_id, RunJob(run_id=UUID(run_id)))
             async for message_id, run_id in cursor
         ]
 

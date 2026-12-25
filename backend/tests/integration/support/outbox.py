@@ -5,14 +5,14 @@ from uuid import UUID
 from dramatiq.brokers.redis import RedisBroker
 from psycopg_pool import AsyncConnectionPool
 
-from serch.application.outbox.ports import ResearchJob
+from serch.application.outbox.ports import RunJob
 from serch.infrastructure.persistence.postgres.outbox import PostgresOutboxUnitOfWork
 
 
 async def add_jobs_to_outbox(pool: AsyncConnectionPool, run_ids: Sequence[UUID]) -> None:
     async with PostgresOutboxUnitOfWork(pool) as uow:
         for run_id in run_ids:
-            await uow.outbox_repo.add_message(ResearchJob(run_id))
+            await uow.outbox_repo.add_message(RunJob(run_id))
 
         await uow.commit()
 

@@ -11,12 +11,12 @@ from dramatiq import Worker
 from dramatiq.brokers.redis import RedisBroker
 from psycopg_pool import AsyncConnectionPool
 
-from serch.application.outbox.ports import ResearchJob
+from serch.application.outbox.ports import RunJob
 from serch.application.outbox.service import OutboxService
 from serch.application.runs.service import RunService
 from serch.domain.runs.models import Workflow
 from serch.infrastructure.persistence.postgres.outbox import PostgresOutboxUnitOfWork
-from serch.infrastructure.queue.dramatiq import DramatiqJobQueue, serve_research_jobs
+from serch.infrastructure.queue.dramatiq import DramatiqJobQueue, serve_run_jobs
 from tests.integration.support.outbox import take_queued_jobs
 from tests.integration.support.runs import read_run
 from tests.integration.support.waiting import wait_until
@@ -80,8 +80,8 @@ async def test_crashed_run_is_logged_with_its_id_but_without_its_content(
         broker.join("runs", timeout=5000)
         worker.stop()
 
-    serve_research_jobs(broker, open_executor)
-    await DramatiqJobQueue(broker).enqueue(ResearchJob(run_id))
+    serve_run_jobs(broker, open_executor)
+    await DramatiqJobQueue(broker).enqueue(RunJob(run_id))
     await asyncio.to_thread(work_until_queue_is_empty)
 
     errors = [record.message for record in caplog.records if record.levelno >= logging.ERROR]

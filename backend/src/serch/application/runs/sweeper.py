@@ -3,7 +3,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import timedelta
 
-from serch.application.outbox.ports import ResearchJob
+from serch.application.outbox.ports import RunJob
 from serch.application.runs.ports import SweeperUnitOfWork
 
 MAX_ATTEMPTS = 3
@@ -39,7 +39,7 @@ class RunSweeperService:
             stalled_ids = await uow.stalled_run_repo.mark_stalled_runs_enqueued(JOB_PATIENCE)
 
             for run_id in stalled_ids:
-                await uow.outbox_repo.add_message(ResearchJob(run_id=run_id))
+                await uow.outbox_repo.add_message(RunJob(run_id=run_id))
 
             await uow.commit()
 

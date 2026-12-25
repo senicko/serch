@@ -336,7 +336,7 @@ sequenceDiagram
 ```python
 async with self.unit_of_work() as uow:
     await uow.run_repo.add_run(run_id, chat_id, workflow)
-    await uow.outbox_repo.add_message(ResearchJob(run_id=run_id))
+    await uow.outbox_repo.add_message(RunJob(run_id=run_id))
     await uow.commit()
 ```
 
