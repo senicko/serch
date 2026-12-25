@@ -34,15 +34,13 @@ class RunStreamService:
         """
         Yield all events of a run, from `RUN_STARTED` to exactly one last event.
 
-        If the run has already ended, its events come from Postgres. Otherwise they come from the
-        event log as they happen.
+        The events of a run that has ended are read from Postgres. The events of any other run are
+        read from the event log as they happen.
 
-        The log may never get a last event, for example because the worker died. Once the run has
-        ended and the log has nothing new, this method completes the stream itself. It closes the
-        messages, tool calls and researchers that are still open, then yields the last event. No
-        event is missed, because a worker adds all events but the last before it ends the run.
+        If the worker dies, the log never gets a last event. This method then waits until the run
+        has ended, closes everything that is still open and yields the last event itself.
 
-        If the run was deleted, the last event is `RUN_ERROR`.
+        The last event of a deleted run is `RUN_ERROR`.
         """
 
         end = await self._find_run_end(run)
@@ -69,6 +67,8 @@ class RunStreamService:
                 if events:
                     continue
 
+                # Only the last event can be missing here, because a worker adds all the others
+                # before it ends the run.
                 if end is not None:
                     for event in open_items.build_closing_events(is_discarded=False):
                         yield dump_event(event)
