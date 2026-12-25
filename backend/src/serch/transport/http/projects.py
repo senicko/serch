@@ -16,21 +16,7 @@ from serch.domain.projects.errors import (
 from serch.domain.projects.models import Chat, Document, Project
 from serch.transport.http.auth import CurrentUserDep
 from serch.transport.http.problems import Problem
-
-
-def reject_nul(text: str) -> str:
-    """
-    Return the text unchanged.
-
-    Raises:
-        PydanticCustomError: The text contains NUL, which Postgres cannot store.
-    """
-
-    if "\0" in text:
-        raise PydanticCustomError("nul_character", "Remove the NUL character")
-
-    return text
-
+from serch.transport.http.text import reject_nul
 
 type Label = Annotated[
     str,

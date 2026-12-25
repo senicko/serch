@@ -16,7 +16,8 @@ from serch.domain.runs.models import Run, RunEvent, RunWithMessages, Workflow
 from serch.domain.runs.workflows import DEFAULT_WORKFLOW, WORKFLOWS
 from serch.transport.http.auth import CurrentUserDep
 from serch.transport.http.problems import Problem
-from serch.transport.http.projects import reject_nul, report_project_errors
+from serch.transport.http.projects import report_project_errors
+from serch.transport.http.text import reject_nul
 
 QUESTION = TypeAdapter[str](
     Annotated[
