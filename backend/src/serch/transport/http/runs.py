@@ -68,7 +68,13 @@ def build_input_error(detail: str, *location: str | int) -> RequestValidationErr
     """Return the error for a value in the request body that AG-UI allows, but we do not."""
 
     return RequestValidationError(
-        [{"type": "unsupported_input", "loc": ("body", *location), "msg": detail}]
+        [
+            {
+                "type": "unsupported_input",
+                "loc": ("body", *location),
+                "msg": detail,
+            }
+        ]
     )
 
 
