@@ -21,7 +21,7 @@ class PostgresOutboxRepo:
         self._connection = connection
 
     async def add_message(self, job: RunJob) -> None:
-        sql = "INSERT INTO outbox_messages (job_name, payload) VALUES ('research', %s)"
+        sql = "INSERT INTO outbox_messages (job_name, payload) VALUES ('run', %s)"
         await self._connection.execute(sql, (Jsonb({"run_id": str(job.run_id)}),))
 
         notify_sql = "NOTIFY outbox_messages"
@@ -31,7 +31,7 @@ class PostgresOutboxRepo:
         sql = """
         WITH claimable AS (
             SELECT id FROM outbox_messages
-            WHERE job_name = 'research' AND (claimed_until IS NULL OR claimed_until <= now())
+            WHERE job_name = 'run' AND (claimed_until IS NULL OR claimed_until <= now())
             ORDER BY created_at, id
             LIMIT %s
             FOR UPDATE SKIP LOCKED

@@ -58,7 +58,7 @@ async def test_run_of_a_dead_worker_is_queued_again_once(
     await run_sweeper_service.sweep_runs()
     await run_sweeper_service.sweep_runs()
 
-    job = ("research", {"run_id": str(queued_run.id)})
+    job = ("run", {"run_id": str(queued_run.id)})
     assert await read_outbox(pool) == [job, job]
     assert await run_service.claim_run(queued_run.id) is not None
 

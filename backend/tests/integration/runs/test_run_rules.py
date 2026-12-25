@@ -35,7 +35,7 @@ async def test_starting_a_run_saves_the_question_and_one_job(
     await run_service.start_run(ada_id, chat_id, run_id, "Why?", SINGLE)
 
     assert await read_messages(pool, chat_id) == [("user", "Why?")]
-    assert await read_outbox(pool) == [("research", {"run_id": str(run_id)})]
+    assert await read_outbox(pool) == [("run", {"run_id": str(run_id)})]
 
 
 async def test_second_question_waits_until_the_first_run_has_ended(
@@ -122,7 +122,7 @@ async def test_released_run_is_queued_for_another_worker(
     released = await start_and_claim(run_service, ada_id, chat_id)
     await run_service.release_run(released)
 
-    job = ("research", {"run_id": str(released.id)})
+    job = ("run", {"run_id": str(released.id)})
     assert await read_outbox(pool) == [job, job]
     assert await run_service.claim_run(released.id) is not None
 

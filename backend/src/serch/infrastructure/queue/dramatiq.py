@@ -23,9 +23,7 @@ from dramatiq.middleware import (
 from serch.application.outbox.ports import RunJob
 
 RUN_QUEUE = "runs"
-RUN_ACTOR = "research"
-"""The name that jobs already in the queue refer to. It covers the runs of every workflow."""
-
+RUN_ACTOR = "run"
 RUN_JOB_TIME_LIMIT = timedelta(hours=1)
 
 logger = logging.getLogger(__name__)
