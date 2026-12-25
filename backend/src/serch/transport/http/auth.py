@@ -21,7 +21,7 @@ class LoginRequest(BaseModel):
     code: str = Field(pattern=r"^[0-9]{6}$")
 
 
-router = APIRouter(prefix="/auth")
+router = APIRouter(prefix="/auth", tags=["Login"])
 
 
 async def get_current_user(

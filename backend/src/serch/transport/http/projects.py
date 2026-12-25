@@ -97,7 +97,7 @@ async def report_project_errors() -> AsyncGenerator[None]:
         ) from error
 
 
-router = APIRouter(dependencies=[Depends(report_project_errors)])
+router = APIRouter(tags=["Projects and chats"], dependencies=[Depends(report_project_errors)])
 
 
 def format_project(project: Project) -> dict[str, Any]:

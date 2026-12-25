@@ -13,6 +13,7 @@ TEST_SETTINGS = {
     "SMTP_PORT": "1025",
     "MAIL_FROM": "serch@example.com",
     "APP_ORIGIN": "https://app.serch.example.com:8443",
+    "IS_API_REFERENCE_ENABLED": "false",
 }
 """Every setting, so that no test depends on the developer's `.env`."""
 

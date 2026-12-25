@@ -28,6 +28,8 @@ class Settings(BaseSettings):
 
     Plain HTTP is accepted only for `localhost`.
     """
+    is_api_reference_enabled: bool = False
+    """Whether anyone who can reach the API may open `/docs` and `/openapi.json`."""
 
 
 class ModelSettings(BaseSettings):

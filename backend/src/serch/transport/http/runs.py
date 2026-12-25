@@ -61,7 +61,10 @@ async def report_run_errors() -> AsyncGenerator[None]:
         ) from error
 
 
-router = APIRouter(dependencies=[Depends(report_project_errors), Depends(report_run_errors)])
+router = APIRouter(
+    tags=["Runs"],
+    dependencies=[Depends(report_project_errors), Depends(report_run_errors)],
+)
 
 
 def build_input_error(detail: str, *location: str | int) -> RequestValidationError:

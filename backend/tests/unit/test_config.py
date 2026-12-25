@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 from pydantic import SecretStr, ValidationError
 
@@ -31,3 +33,11 @@ def test_plain_http_is_refused_outside_localhost(settings: Settings) -> None:
     for origin in ("http://app.example.com", "http://localhost.example.com"):
         with pytest.raises(ValidationError):
             Settings.model_validate(values | {"app_origin": origin})
+
+
+def test_api_reference_is_off_unless_turned_on(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.delenv("IS_API_REFERENCE_ENABLED")
+    monkeypatch.chdir(tmp_path)
+    assert Settings().is_api_reference_enabled is False

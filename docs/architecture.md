@@ -541,7 +541,7 @@ Short database queries do not get faster. The reason is the answer streams, whic
 - Cancelling a request rolls its transaction back and returns the connection.
 - `fastapi dev` runs the app with reloading, for development only. It finds the app through `[tool.fastapi]` in `pyproject.toml`.
 - In production, use `uvicorn serch.main:app --timeout-graceful-shutdown 5`. Without that limit, the server waits for every open answer stream before it stops, and `fastapi run` has no such option. Browsers connect again by themselves.
-- FastAPI's `/docs` and `/openapi.json` are switched off. They would be public, and our routes do not declare the shape of their responses yet.
+- The API reference at `/docs` and the `/openapi.json` file behind it are off unless `IS_API_REFERENCE_ENABLED` is true, because anyone could read them. `.env.example` turns them on for development. [Scalar](https://scalar.com/products/api-references/integrations/fastapi) draws the page; Swagger UI and ReDoc stay off. The reference does not show the shape of responses, because our routes do not declare it yet.
 
 **Read:** [Concurrency and async](https://fastapi.tiangolo.com/async/) · [Lifespan](https://fastapi.tiangolo.com/advanced/lifespan/) · [Bigger applications](https://fastapi.tiangolo.com/tutorial/bigger-applications/) · [Async connection pools](https://www.psycopg.org/psycopg3/docs/advanced/pool.html)
 
