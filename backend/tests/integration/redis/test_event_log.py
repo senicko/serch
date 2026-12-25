@@ -15,7 +15,13 @@ from serch.infrastructure.persistence.redis.event_log import (
 )
 from tests.integration.support.streams import list_waiting_readers, wait_for_readers
 
-A, B, C = ({"type": "CUSTOM", "name": name} for name in ("A", "B", "C"))
+A, B, C = (
+    {
+        "type": "CUSTOM",
+        "name": name,
+    }
+    for name in ("A", "B", "C")
+)
 
 
 @pytest.fixture

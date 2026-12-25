@@ -39,7 +39,11 @@ async def test_answer_that_is_cut_off_is_not_taken_as_complete() -> None:
 
 
 async def test_provider_failure_during_the_answer_is_not_taken_as_complete() -> None:
-    error = {"code": 502, "message": "Provider disconnected"}
+    error = {
+        "code": 502,
+        "message": "Provider disconnected",
+    }
+
     body = [create_chunk("Be"), create_chunk(finish_reason="error", error=error), DONE]
 
     async with run_fake_openrouter(body) as fake:

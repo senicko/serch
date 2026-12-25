@@ -18,8 +18,19 @@ RUNS = f"/chats/{CHAT_ID}/runs"
 def create_input(content: object = "Why?", **fields: object) -> dict[str, Any]:
     """Return an AG-UI request with one message from the user."""
 
-    messages = [{"id": "m1", "role": "user", "content": content}]
-    return {"threadId": str(CHAT_ID), "runId": str(RUN_ID), "messages": messages} | fields
+    messages = [
+        {
+            "id": "m1",
+            "role": "user",
+            "content": content,
+        }
+    ]
+
+    return {
+        "threadId": str(CHAT_ID),
+        "runId": str(RUN_ID),
+        "messages": messages,
+    } | fields
 
 
 @pytest.mark.parametrize(
@@ -39,9 +50,21 @@ async def test_last_message_and_named_workflow_are_used(
     user_client: AsyncClient, run_service: Mock
 ) -> None:
     messages = [
-        {"id": "m1", "role": "user", "content": "First"},
-        {"id": "m2", "role": "assistant", "content": "Because."},
-        {"id": "m3", "role": "user", "content": "Second"},
+        {
+            "id": "m1",
+            "role": "user",
+            "content": "First",
+        },
+        {
+            "id": "m2",
+            "role": "assistant",
+            "content": "Because.",
+        },
+        {
+            "id": "m3",
+            "role": "user",
+            "content": "Second",
+        },
     ]
     run_input = create_input(messages=messages, forwardedProps={"serch.workflow": "single"})
     assert (await user_client.post(RUNS, json=run_input)).status_code == 200
@@ -56,8 +79,29 @@ async def test_last_message_and_named_workflow_are_used(
         (create_input(threadId=str(uuid4())), "#/threadId"),
         (create_input(runId="run-1"), "#/runId"),
         (create_input(messages=[]), "#/messages"),
-        (create_input(messages=[{"id": "m1", "role": "assistant", "content": "A"}]), "#/messages"),
-        (create_input([{"type": "text", "text": "Why?"}]), "#/messages"),
+        (
+            create_input(
+                messages=[
+                    {
+                        "id": "m1",
+                        "role": "assistant",
+                        "content": "A",
+                    }
+                ]
+            ),
+            "#/messages",
+        ),
+        (
+            create_input(
+                [
+                    {
+                        "type": "text",
+                        "text": "Why?",
+                    }
+                ]
+            ),
+            "#/messages",
+        ),
         (create_input(" \n"), "#/messages/0/content"),
         (create_input("x" * 20_001), "#/messages/0/content"),
         (create_input("a\0b"), "#/messages/0/content"),
@@ -74,7 +118,14 @@ async def test_unsupported_input_is_refused(
 
 
 async def test_errors_do_not_repeat_the_input(user_client: AsyncClient) -> None:
-    messages = [{"id": "m1", "role": "private text", "content": "private text"}]
+    messages = [
+        {
+            "id": "m1",
+            "role": "private text",
+            "content": "private text",
+        }
+    ]
+
     response = await user_client.post(RUNS, json=create_input(messages=messages))
     assert_problem(response, 422, "/problems/invalid-request")
     assert "private text" not in response.text

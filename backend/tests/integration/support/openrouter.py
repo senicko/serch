@@ -21,7 +21,10 @@ def create_chunk(text: str = "", finish_reason: str | None = None, **fields: obj
 
     choice = {
         "index": 0,
-        "delta": {"role": "assistant", "content": text},
+        "delta": {
+            "role": "assistant",
+            "content": text,
+        },
         "finish_reason": finish_reason,
     }
     chunk = {

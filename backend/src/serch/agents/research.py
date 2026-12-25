@@ -79,7 +79,14 @@ def create_research_tool(model: BaseChatModel) -> BaseTool:
         """
 
         result = await researcher.ainvoke(
-            {"messages": [{"role": "user", "content": question}]},
+            {
+                "messages": [
+                    {
+                        "role": "user",
+                        "content": question,
+                    }
+                ]
+            },
             {
                 "metadata": {
                     "research_tool_call_id": runtime.tool_call_id,

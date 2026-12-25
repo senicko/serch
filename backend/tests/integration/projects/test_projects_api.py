@@ -21,7 +21,11 @@ PROJECT_ROUTES = [
     ("GET", "/chats"),
 ]
 CHAT_ROUTES = [("GET", ""), ("PATCH", ""), ("DELETE", "")]
-BODY = {"name": "Changed", "title": "Changed"}
+
+BODY = {
+    "name": "Changed",
+    "title": "Changed",
+}
 
 
 @pytest.fixture

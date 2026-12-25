@@ -73,9 +73,22 @@ async def test_every_route_requires_a_login_or_is_listed_as_public(
     assert routes > PUBLIC_ROUTES
 
     for method, path in routes - PUBLIC_ROUTES:
-        path = path.format_map({"project_id": PROJECT.id, "chat_id": CHAT.id, "run_id": uuid4()})
+        path = path.format_map(
+            {
+                "project_id": PROJECT.id,
+                "chat_id": CHAT.id,
+                "run_id": uuid4(),
+            }
+        )
 
-        response = await client.request(method, path, json={"name": "A", "title": "A"})
+        response = await client.request(
+            method,
+            path,
+            json={
+                "name": "A",
+                "title": "A",
+            },
+        )
         assert_problem(response, 401, "/problems/login-required")
 
     assert project_service.mock_calls == run_service.mock_calls == []
@@ -86,7 +99,15 @@ async def test_missing_project_is_reported(
     user_client: AsyncClient, project_service: Mock, method: str, path: str, operation: str
 ) -> None:
     getattr(project_service, operation).side_effect = ProjectNotFoundError
-    response = await user_client.request(method, path, json={"name": "A", "title": "A"})
+
+    response = await user_client.request(
+        method,
+        path,
+        json={
+            "name": "A",
+            "title": "A",
+        },
+    )
     assert_problem(response, 404, "/problems/project-not-found")
 
 

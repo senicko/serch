@@ -20,7 +20,12 @@ async def log_in_by_email(client: AsyncClient, email: str) -> None:
     assert response.status_code == 202
     match = re.search(r"\b\d{6}\b", await read_mail(email))
     assert match is not None
-    login = {"login_id": response.json()["login_id"], "code": match.group()}
+
+    login = {
+        "login_id": response.json()["login_id"],
+        "code": match.group(),
+    }
+
     response = await client.post("/auth/session", json=login)
     assert response.status_code == 201
 

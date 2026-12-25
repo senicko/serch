@@ -13,7 +13,15 @@ async def ask(question: str) -> None:
 
     settings = ModelSettings()
     graph = build_single_graph(create_chat_model(settings.openrouter_api_key, settings.model_chat))
-    graph_input = {"messages": [{"role": "user", "content": question}]}
+
+    graph_input = {
+        "messages": [
+            {
+                "role": "user",
+                "content": question,
+            }
+        ]
+    }
 
     async for part in graph.astream(graph_input, stream_mode="messages", version="v2"):
         chunk, _ = part["data"]

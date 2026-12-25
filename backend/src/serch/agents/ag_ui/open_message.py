@@ -30,7 +30,12 @@ class OpenMessage:
     def __init__(self, message_id: str, subagent_run_id: str | None) -> None:
         self.id = message_id
         self._owner_fields: dict[str, Any] = {"subagent_run_id": subagent_run_id}
-        self._text_fields: dict[str, Any] = {"message_id": message_id, **self._owner_fields}
+
+        self._text_fields: dict[str, Any] = {
+            "message_id": message_id,
+            **self._owner_fields,
+        }
+
         self._reasoning_fields: dict[str, Any] = {}
         self._reasoning_count = 0
         self._is_text_open = False

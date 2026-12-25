@@ -10,7 +10,13 @@ from tests.unit.support.problems import assert_problem
 
 
 async def test_invalid_fields_are_listed_with_their_location(client: AsyncClient) -> None:
-    response = await client.post("/auth/session", json={"login_id": "x", "code": "1"})
+    response = await client.post(
+        "/auth/session",
+        json={
+            "login_id": "x",
+            "code": "1",
+        },
+    )
     assert response.json()["type"] == "/problems/invalid-request"
     assert [error["pointer"] for error in response.json()["errors"]] == ["#/login_id", "#/code"]
     assert all(error["detail"] for error in response.json()["errors"])

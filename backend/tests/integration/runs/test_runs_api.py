@@ -33,8 +33,19 @@ async def bob(app: ASGIApp, pool: AsyncConnectionPool) -> AsyncClient:
 
 
 def create_input(chat_id: UUID, run_id: UUID, question: str = "Why?") -> dict[str, Any]:
-    messages = [{"id": "m1", "role": "user", "content": question}]
-    return {"threadId": str(chat_id), "runId": str(run_id), "messages": messages}
+    messages = [
+        {
+            "id": "m1",
+            "role": "user",
+            "content": question,
+        }
+    ]
+
+    return {
+        "threadId": str(chat_id),
+        "runId": str(run_id),
+        "messages": messages,
+    }
 
 
 async def test_answer_is_streamed_live_and_can_be_read_again(
@@ -46,11 +57,35 @@ async def test_answer_is_streamed_live_and_can_be_read_again(
 ) -> None:
     run_id = uuid4()
     run_input = create_input(chat_id, run_id)
-    started = {"type": "RUN_STARTED", "threadId": str(chat_id), "runId": str(run_id)}
-    text_start = {"type": "TEXT_MESSAGE_START", "messageId": "m2", "role": "assistant"}
-    text = {"type": "TEXT_MESSAGE_CONTENT", "messageId": "m2"}
-    text_end = {"type": "TEXT_MESSAGE_END", "messageId": "m2"}
-    finished = {"type": "RUN_FINISHED", "threadId": str(chat_id), "runId": str(run_id)}
+
+    started = {
+        "type": "RUN_STARTED",
+        "threadId": str(chat_id),
+        "runId": str(run_id),
+    }
+
+    text_start = {
+        "type": "TEXT_MESSAGE_START",
+        "messageId": "m2",
+        "role": "assistant",
+    }
+
+    text = {
+        "type": "TEXT_MESSAGE_CONTENT",
+        "messageId": "m2",
+    }
+
+    text_end = {
+        "type": "TEXT_MESSAGE_END",
+        "messageId": "m2",
+    }
+
+    finished = {
+        "type": "RUN_FINISHED",
+        "threadId": str(chat_id),
+        "runId": str(run_id),
+    }
+
     first_part = [started, text_start, text | {"delta": "Be"}]
     second_part = [text | {"delta": "cause.\n\nReally: ünïcode"}, text_end]
     saved = [
@@ -216,19 +251,36 @@ async def test_runs_are_listed_oldest_first_with_their_messages(
             "status": "completed",
             "error_code": None,
             "messages": [
-                {"role": "user", "content": "First"},
-                {"role": "assistant", "content": "Because."} | citations,
+                {
+                    "role": "user",
+                    "content": "First",
+                },
+                {
+                    "role": "assistant",
+                    "content": "Because.",
+                }
+                | citations,
             ],
         },
         {
             "status": "failed",
             "error_code": "run-timed-out",
-            "messages": [{"role": "user", "content": "Second"}],
+            "messages": [
+                {
+                    "role": "user",
+                    "content": "Second",
+                }
+            ],
         },
         {
             "status": "queued",
             "error_code": None,
-            "messages": [{"role": "user", "content": "Third"}],
+            "messages": [
+                {
+                    "role": "user",
+                    "content": "Third",
+                }
+            ],
         },
     ]
 

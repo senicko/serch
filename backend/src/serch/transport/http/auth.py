@@ -51,7 +51,10 @@ CurrentUserDep = Annotated[User, Depends(get_current_user)]
 
 
 def format_user(user: User) -> dict[str, Any]:
-    return {"id": str(user.id), "email": user.email}
+    return {
+        "id": str(user.id),
+        "email": user.email,
+    }
 
 
 @router.post("/codes", status_code=HTTPStatus.ACCEPTED)

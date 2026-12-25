@@ -45,14 +45,22 @@ def test_items_open_after_a_crash_are_closed_from_the_inside_and_discarded() -> 
             "subagentRunId": "r2",
             "metadata": discarded,
         },
-        {"type": "REASONING_END", "messageId": "m2-reasoning", "subagentRunId": "r2"},
+        {
+            "type": "REASONING_END",
+            "messageId": "m2-reasoning",
+            "subagentRunId": "r2",
+        },
         {
             "type": "SUBAGENT_ERROR",
             "subagentRunId": "r2",
             "message": "Stopped before it finished.",
             "code": "stopped",
         },
-        {"type": "TOOL_CALL_END", "toolCallId": "call-1", "metadata": discarded},
+        {
+            "type": "TOOL_CALL_END",
+            "toolCallId": "call-1",
+            "metadata": discarded,
+        },
     ]
 
 

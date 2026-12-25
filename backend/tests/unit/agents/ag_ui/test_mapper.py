@@ -13,9 +13,16 @@ def create_part(message: AnyMessage, research_call_id: str | None = None) -> Mes
     metadata: dict[str, Any] = {}
 
     if research_call_id is not None:
-        metadata = {"research_tool_call_id": research_call_id, "research_question": "What?"}
+        metadata = {
+            "research_tool_call_id": research_call_id,
+            "research_question": "What?",
+        }
 
-    return {"type": "messages", "ns": (), "data": (message, metadata)}
+    return {
+        "type": "messages",
+        "ns": (),
+        "data": (message, metadata),
+    }
 
 
 def describe(events: list[BaseEvent]) -> list[tuple[str, dict[str, Any] | None]]:
@@ -58,8 +65,16 @@ def test_model_that_does_not_stream_gives_the_same_events() -> None:
         id="m1",
         additional_kwargs={"reasoning_content": "The clock."},
         tool_calls=[
-            {"name": "get_current_time", "args": {"timezone": "UTC"}, "id": "call-1"},
-            {"name": "get_current_time", "args": {"timezone": "Asia/Tokyo"}, "id": "call-2"},
+            {
+                "name": "get_current_time",
+                "args": {"timezone": "UTC"},
+                "id": "call-1",
+            },
+            {
+                "name": "get_current_time",
+                "args": {"timezone": "Asia/Tokyo"},
+                "id": "call-2",
+            },
         ],
     )
 

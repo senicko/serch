@@ -50,7 +50,10 @@ def create_chat_model(api_key: SecretStr, model: str, base_url: str | None = Non
         max_retries=0,
         model_kwargs={"retries": None},
         require_finish_signal=True,
-        openrouter_provider={"data_collection": "deny", "require_parameters": True},
+        openrouter_provider={
+            "data_collection": "deny",
+            "require_parameters": True,
+        },
         app_url=None,
         app_title=None,
     )

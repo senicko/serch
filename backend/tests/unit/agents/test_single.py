@@ -6,7 +6,15 @@ from serch.agents.single import build_single_graph
 from tests.unit.support.scripted_model import ScriptedChatModel, Turn, text, tool_call
 
 QUESTION = "Why?"
-GRAPH_INPUT = {"messages": [{"role": "user", "content": QUESTION}]}
+
+GRAPH_INPUT = {
+    "messages": [
+        {
+            "role": "user",
+            "content": QUESTION,
+        }
+    ]
+}
 
 
 def create_model(*turns: Turn) -> ScriptedChatModel:

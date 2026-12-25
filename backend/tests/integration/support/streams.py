@@ -33,7 +33,10 @@ async def open_run_stream(app: ASGIApp, client: AsyncClient, run_id: UUID) -> As
     request = client.build_request("GET", f"/runs/{run_id}/events")
     scope: dict[str, Any] = {
         "type": "http",
-        "asgi": {"version": "3.0", "spec_version": "2.3"},
+        "asgi": {
+            "version": "3.0",
+            "spec_version": "2.3",
+        },
         "http_version": "1.1",
         "method": "GET",
         "scheme": "https",

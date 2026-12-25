@@ -26,7 +26,19 @@ async def stream_events(
         stop_after: Cancels the graph as soon as this text has arrived.
     """
 
-    graph_input: Any = {"messages": [{"role": "user", "content": question}]} if question else None
+    graph_input: Any = (
+        {
+            "messages": [
+                {
+                    "role": "user",
+                    "content": question,
+                }
+            ]
+        }
+        if question
+        else None
+    )
+
     mapper = AgUiMapper()
     events: list[BaseEvent] = []
 

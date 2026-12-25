@@ -27,9 +27,24 @@ FINISHED = {
     "outcome": {"type": "success"},
 }
 CANCELLED = FINISHED | {"outcome": {"type": "cancelled"}}
-TEXT_START = {"type": "TEXT_MESSAGE_START", "messageId": "m1", "role": "assistant"}
-TEXT = {"type": "TEXT_MESSAGE_CONTENT", "messageId": "m1", "delta": "Because."}
-TEXT_END = {"type": "TEXT_MESSAGE_END", "messageId": "m1"}
+
+TEXT_START = {
+    "type": "TEXT_MESSAGE_START",
+    "messageId": "m1",
+    "role": "assistant",
+}
+
+TEXT = {
+    "type": "TEXT_MESSAGE_CONTENT",
+    "messageId": "m1",
+    "delta": "Because.",
+}
+
+TEXT_END = {
+    "type": "TEXT_MESSAGE_END",
+    "messageId": "m1",
+}
+
 SAVED = [STARTED, TEXT_START, TEXT, TEXT_END, FINISHED]
 
 IDLE: list[RunEvent] = []
@@ -105,10 +120,19 @@ async def test_missing_last_event_is_added_after_everything_the_worker_wrote() -
     [
         (
             RunEnd("failed", "too-many-attempts", None),
-            {"type": "RUN_ERROR", "code": "too-many-attempts"},
+            {
+                "type": "RUN_ERROR",
+                "code": "too-many-attempts",
+            },
         ),
         (RunEnd("cancelled", None, None), CANCELLED),
-        (RunNotFoundError(), {"type": "RUN_ERROR", "code": "run-failed"}),
+        (
+            RunNotFoundError(),
+            {
+                "type": "RUN_ERROR",
+                "code": "run-failed",
+            },
+        ),
     ],
     ids=["failed", "cancelled", "deleted"],
 )

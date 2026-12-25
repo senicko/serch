@@ -69,4 +69,10 @@ async def make_run_older(pool: AsyncConnectionPool, run_id: UUID, age: timedelta
     """
 
     async with pool.connection() as conn:
-        await conn.execute(sql, {"age": age, "run_id": run_id})
+        await conn.execute(
+            sql,
+            {
+                "age": age,
+                "run_id": run_id,
+            },
+        )
