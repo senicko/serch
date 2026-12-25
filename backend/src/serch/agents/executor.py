@@ -52,10 +52,13 @@ class RunExecutor:
         """
         Work on a run until it ends.
 
-        Does nothing if the run has ended or another worker holds it. A run that an earlier worker
-        left behind continues from its last checkpoint. If this call is cancelled, the run is
-        queued for another worker. If the event log is unavailable, the run keeps its lease until
-        that expires, and the sweeper then queues it.
+        Does nothing if the run has ended or another worker holds it. If an earlier worker left the
+        run unfinished, the work continues from the last checkpoint.
+
+        The work can also stop before the run ends, and another worker then continues it.
+
+        - If this call is cancelled, the run is queued again at once.
+        - If the event log is unavailable, the sweeper queues the run after its lease has expired.
         """
 
         run = await self.run_service.claim_run(run_id)
