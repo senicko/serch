@@ -69,7 +69,7 @@ async def run_relay(settings: Settings) -> None:
     async with AsyncConnectionPool(
         settings.database_url,
         min_size=1,
-        max_size=3,
+        max_size=settings.relay_database_pool_size,
         open=False,
         check=AsyncConnectionPool.check_connection,
     ) as pool:

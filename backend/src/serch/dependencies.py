@@ -46,7 +46,7 @@ async def open_pool(
     async with AsyncConnectionPool(
         settings.database_url,
         min_size=1,
-        max_size=10,
+        max_size=settings.app_database_pool_size,
         open=False,
         check=AsyncConnectionPool.check_connection,
     ) as pool:

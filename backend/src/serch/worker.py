@@ -29,11 +29,13 @@ async def open_run_executor() -> AsyncGenerator[RunExecutor]:
         AsyncConnectionPool(
             settings.database_url,
             min_size=1,
-            max_size=10,
+            max_size=settings.worker_database_pool_size,
             open=False,
             check=AsyncConnectionPool.check_connection,
         ) as pool,
-        open_checkpointer(settings.database_url) as checkpointer,
+        open_checkpointer(
+            settings.database_url, settings.worker_checkpoint_pool_size
+        ) as checkpointer,
         create_event_log_client(settings.redis_url) as event_log_client,
     ):
         yield RunExecutor(

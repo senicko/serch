@@ -38,7 +38,7 @@ flowchart TB
             runUow["PostgresRunUnitOfWork<br/>PostgresRunRepo, PostgresOutboxRepo"]
             eventLog["RedisEventLog"]
             checkDatabase["check_database"]
-            pool["AsyncConnectionPool<br/>1 to 10 connections"]
+            pool["AsyncConnectionPool<br/>1 to 10 connections by default"]
         end
     end
 

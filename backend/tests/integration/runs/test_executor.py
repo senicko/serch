@@ -23,7 +23,7 @@ NEVER = After("the end of the test")
 
 @pytest.fixture
 async def checkpointer(pool: AsyncConnectionPool) -> AsyncIterator[BaseCheckpointSaver]:
-    async with open_checkpointer(load_settings().database_url) as checkpointer:
+    async with open_checkpointer(load_settings().database_url, max_pool_size=4) as checkpointer:
         yield checkpointer
 
 

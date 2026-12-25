@@ -537,7 +537,7 @@ Problem details work only until the stream starts. After that the status is alre
 
 Short database queries do not get faster. The reason is the answer streams, which stay open for minutes and mostly wait. Three checks limit the price: Ruff's `ASYNC` rules find blocking calls, ty finds a forgotten `await`, and the tests fail on warnings.
 
-- A stream must not hold a database connection while it waits; the pool has only 10.
+- A stream must not hold a database connection while it waits; the pool has only 10 by default (`APP_DATABASE_POOL_SIZE`).
 - Cancelling a request rolls its transaction back and returns the connection.
 - `fastapi dev` runs the app with reloading, for development only. It finds the app through `[tool.fastapi]` in `pyproject.toml`.
 - In production, use `uvicorn serch.main:app --timeout-graceful-shutdown 5`. Without that limit, the server waits for every open answer stream before it stops, and `fastapi run` has no such option. Browsers connect again by themselves.

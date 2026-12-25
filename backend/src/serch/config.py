@@ -30,6 +30,14 @@ class Settings(BaseSettings):
     """
     is_api_reference_enabled: bool = False
     """Whether anyone who can reach the API may open `/docs` and `/openapi.json`."""
+    app_database_pool_size: int = Field(default=10, ge=1)
+    """How many Postgres connections one web process may open."""
+    worker_database_pool_size: int = Field(default=10, ge=1)
+    """How many Postgres connections one worker process may open, without those for checkpoints."""
+    worker_checkpoint_pool_size: int = Field(default=4, ge=1)
+    """How many more Postgres connections one worker process may open to save checkpoints."""
+    relay_database_pool_size: int = Field(default=3, ge=1)
+    """How many Postgres connections one relay may open to deliver messages and sweep runs."""
 
 
 class ModelSettings(BaseSettings):
