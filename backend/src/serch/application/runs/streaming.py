@@ -99,4 +99,6 @@ def list_saved_events(run: Run, end: RunEnd) -> list[RunEvent]:
     if end.events is not None:
         return end.events
 
+    # No worker saved any events, because the run was cancelled while it was queued, its worker died
+    # or it was deleted. The reader still has to learn how it ended.
     return [dump_event(build_started_event(run)), dump_event(build_last_event(run, end))]
