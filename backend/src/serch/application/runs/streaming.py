@@ -38,7 +38,8 @@ class RunStreamService:
         read from the event log as they happen.
 
         If the worker dies, the log never gets a last event. This method then waits until the run
-        has ended, closes everything that is still open and yields the last event itself.
+        has ended, closes everything that is still open and yields the last event itself. No other
+        event is missed.
 
         The last event of a deleted run is `RUN_ERROR`.
         """
@@ -67,8 +68,6 @@ class RunStreamService:
                 if events:
                     continue
 
-                # Only the last event can be missing here, because a worker adds all the others
-                # before it ends the run.
                 if end is not None:
                     for event in open_items.build_closing_events(is_discarded=False):
                         yield dump_event(event)
