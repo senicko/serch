@@ -48,7 +48,6 @@ class RunService:
                 existing_run = await uow.run_repo.find_run(user_id, run_id)
                 if existing_run is None or existing_run.chat_id != chat_id:
                     raise RunIdTakenError
-
                 return existing_run
 
             await uow.run_repo.add_message(run, "user", question)
@@ -117,7 +116,6 @@ class RunService:
         async with self.unit_of_work() as uow:
             run = await uow.run_repo.claim_run(run_id, RUN_LEASE)
             await uow.commit()
-
             return run
 
     async def renew_lease(self, run: Run) -> bool:

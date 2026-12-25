@@ -35,5 +35,4 @@ async def chat_id(project_service: ProjectService, ada_id: UUID) -> UUID:
 
     project = await project_service.create_project(ada_id, "Attention")
     chat = await project_service.create_chat(ada_id, project.id, None)
-
     return chat.id

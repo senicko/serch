@@ -42,7 +42,6 @@ class PostgresProjectRepo:
 
         async with self._connection.cursor(row_factory=class_row(Project)) as cursor:
             await cursor.execute(sql, (project_id, user_id))
-
             return await cursor.fetchone()
 
     async def rename_project(self, user_id: UUID, project_id: UUID, name: str) -> Project | None:
@@ -104,7 +103,6 @@ class PostgresChatRepo:
                 """
 
                 await cursor.execute(sql, (project_id, user_id))
-
                 return await cursor.fetchone()
 
             sql = """

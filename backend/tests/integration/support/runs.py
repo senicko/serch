@@ -16,7 +16,6 @@ async def read_run(pool: AsyncConnectionPool, run_id: UUID) -> dict[str, Any]:
 
     async with pool.connection() as conn, conn.cursor(row_factory=dict_row) as cursor:
         await cursor.execute(sql, (run_id,))
-
         return require_row(await cursor.fetchone())
 
 

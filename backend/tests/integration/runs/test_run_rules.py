@@ -25,7 +25,6 @@ async def start_and_claim(run_service: RunService, user_id: UUID, chat_id: UUID)
     started = await run_service.start_run(user_id, chat_id, uuid4(), "Why?", SINGLE)
     run = await run_service.claim_run(started.id)
     assert run is not None
-
     return run
 
 

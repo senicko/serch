@@ -40,7 +40,6 @@ async def is_cleaned_up(run_sweeper_service: RunSweeperService, pool: AsyncConne
     await run_sweeper_service.delete_unneeded_checkpoints()
     count = len(await read_checkpoint_threads(pool))
     assert count in (0, 3)
-
     return count == 0
 
 
