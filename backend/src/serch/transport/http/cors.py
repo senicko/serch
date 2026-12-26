@@ -29,7 +29,7 @@ async def block_other_origins(request: Request, settings: SettingsDep) -> None:
         )
 
 
-def allow_origin_to_read(app: FastAPI, app_origin: str) -> None:
+def setup_cors(app: FastAPI, app_origin: str) -> None:
     """Let a single origin read responses and send the session cookie."""
 
     app.add_middleware(
