@@ -122,11 +122,13 @@ def serve_run_jobs(
     open_executor: Callable[[], AbstractAsyncContextManager[RunJobExecutor]],
 ) -> None:
     """
-    Let workers of the broker take run jobs.
+    Register the function that workers call for every run job in the queue.
 
-    Each worker process opens one executor for all its jobs. Dramatiq never repeats a job, because
-    the `runs` table decides whether a run gets another attempt. A worker that is shutting down
-    still receives jobs for a moment and puts them back into the queue.
+    Call this once per process, before the worker starts. The worker opens one executor when it
+    starts, uses it for all its jobs and closes it when it shuts down.
+
+    A job that fails is logged and not retried. A job that arrives while the worker is shutting
+    down goes back to the queue.
     """
 
     job_queue = DramatiqJobQueue(broker)
