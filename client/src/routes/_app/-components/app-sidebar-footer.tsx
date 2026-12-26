@@ -1,7 +1,17 @@
-import { LogOutIcon } from "lucide-react";
+import { ChevronsUpDownIcon, LogOutIcon } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import { SidebarFooter } from "@/components/ui/sidebar";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  SidebarFooter,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+} from "@/components/ui/sidebar";
 import { Spinner } from "@/components/ui/spinner";
 import { useLogOutMutation } from "@/features/auth/hooks/use-log-out-mutation";
 import type { User } from "@/integrations/api/auth/requests";
@@ -10,7 +20,7 @@ interface AppSidebarFooterProps {
   user: User;
 }
 
-/** Shows who is logged in and lets them log out. */
+/** Shows who is logged in, with a menu for logging out. */
 export function AppSidebarFooter({ user }: AppSidebarFooterProps) {
   const { mutate, error, isPending } = useLogOutMutation();
 
@@ -21,23 +31,32 @@ export function AppSidebarFooter({ user }: AppSidebarFooterProps) {
           {error.message}
         </p>
       )}
-      <div className="flex items-center gap-2 pl-2">
-        <span
-          className="mr-auto truncate text-sm text-muted-foreground"
-          title={user.email}
-        >
-          {user.email}
-        </span>
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={isPending}
-          onClick={() => mutate()}
-        >
-          {isPending ? <Spinner /> : <LogOutIcon />}
-          Log out
-        </Button>
-      </div>
+      <SidebarMenu>
+        <SidebarMenuItem>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={<SidebarMenuButton />}
+              title={user.email}
+            >
+              <span className="mr-auto truncate">{user.email}</span>
+              {isPending ? (
+                <Spinner />
+              ) : (
+                <ChevronsUpDownIcon className="text-muted-foreground" />
+              )}
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              side="top"
+              className="p-1.5 *:data-[slot=dropdown-menu-item]:px-2.5 *:data-[slot=dropdown-menu-item]:py-1.5"
+            >
+              <DropdownMenuItem disabled={isPending} onClick={() => mutate()}>
+                <LogOutIcon />
+                Log out
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </SidebarMenuItem>
+      </SidebarMenu>
     </SidebarFooter>
   );
 }

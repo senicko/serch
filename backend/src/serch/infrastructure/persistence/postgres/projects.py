@@ -6,7 +6,7 @@ from psycopg.errors import ForeignKeyViolation
 from psycopg.rows import class_row
 
 from serch.domain.projects.errors import ProjectHasDocumentsError
-from serch.domain.projects.models import Chat, Document, Message, Project
+from serch.domain.projects.models import Chat, Document, Project
 from serch.infrastructure.persistence.postgres.unit_of_work import UnitOfWork, require_row
 
 
@@ -42,7 +42,6 @@ class PostgresProjectRepo:
 
         async with self._connection.cursor(row_factory=class_row(Project)) as cursor:
             await cursor.execute(sql, (project_id, user_id))
-
             return await cursor.fetchone()
 
     async def rename_project(self, user_id: UUID, project_id: UUID, name: str) -> Project | None:
@@ -104,7 +103,6 @@ class PostgresChatRepo:
                 """
 
                 await cursor.execute(sql, (project_id, user_id))
-
                 return await cursor.fetchone()
 
             sql = """
@@ -164,21 +162,6 @@ class PostgresChatRepo:
         cursor = await self._connection.execute(sql, (chat_id, user_id))
 
         return cursor.rowcount == 1
-
-    async def list_messages(self, user_id: UUID, chat_id: UUID) -> list[Message]:
-        sql = """
-        SELECT messages.id, messages.role, messages.content, messages.citations
-        FROM messages
-        JOIN chats ON chats.id = messages.chat_id
-        JOIN projects ON projects.id = chats.project_id
-        WHERE messages.chat_id = %s AND projects.user_id = %s
-        ORDER BY messages.created_at, messages.id
-        """
-
-        async with self._connection.cursor(row_factory=class_row(Message)) as cursor:
-            await cursor.execute(sql, (chat_id, user_id))
-
-            return await cursor.fetchall()
 
 
 class PostgresProjectUnitOfWork(UnitOfWork):

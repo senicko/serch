@@ -12,7 +12,11 @@ from serch.domain.auth.models import NewSession, User
 from tests.unit.support.problems import assert_problem
 
 USER = User(uuid4(), "ada@example.com")
-LOGIN = {"login_id": str(uuid4()), "code": "123456"}
+
+LOGIN = {
+    "login_id": str(uuid4()),
+    "code": "123456",
+}
 
 
 async def test_too_many_codes_is_reported(client: AsyncClient, auth_service: Mock) -> None:

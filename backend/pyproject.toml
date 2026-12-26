@@ -3,13 +3,20 @@ name = "serch"
 version = "0.1.0"
 requires-python = ">=3.14"
 dependencies = [
+    "ag-ui-protocol>=1.0.0",
     "aiosmtplib>=5.1.3",
-    "fastapi>=0.168.4",
+    "dramatiq[redis]>=2.2.1",
+    "fastapi>=0.168.5",
     "fastapi-cli>=0.0.35",
+    "langchain>=1.7.1",
+    "langchain-openrouter>=0.3.1",
+    "langgraph==1.3.6",
+    "langgraph-checkpoint-postgres>=3.3.0",
     "psycopg[binary,pool]>=3.3.10",
     "pydantic-settings>=2.16.4",
     "pydantic[email]>=2.14.4",
     "redis>=8.2.1",
+    "scalar-fastapi>=1.15.0",
 ]
 
 [build-system]
@@ -17,7 +24,7 @@ requires = ["uv_build>=0.13.14,<0.14"]
 build-backend = "uv_build"
 
 [tool.fastapi]
-entrypoint = "serch.main:app"
+entrypoint = "serch.cmd.server:app"
 
 [tool.ruff]
 line-length = 100
@@ -73,10 +80,10 @@ include_external_packages = true
 name = "Layers import only downwards"
 type = "layers"
 layers = [
-    "serch.main",
+    "serch.cmd.server | serch.cmd.worker | serch.cmd.relay",
     "serch.transport",
     "serch.dependencies",
-    "serch.infrastructure | serch.config",
+    "serch.agents | serch.infrastructure | serch.config",
     "serch.application",
     "serch.domain",
 ]
@@ -85,7 +92,19 @@ layers = [
 name = "Domain and application do not know the technology"
 type = "forbidden"
 source_modules = ["serch.domain", "serch.application"]
-forbidden_modules = ["aiosmtplib", "fastapi", "psycopg", "psycopg_pool", "redis", "starlette"]
+forbidden_modules = [
+    "aiosmtplib",
+    "dramatiq",
+    "fastapi",
+    "langchain",
+    "langchain_core",
+    "langchain_openrouter",
+    "langgraph",
+    "psycopg",
+    "psycopg_pool",
+    "redis",
+    "starlette",
+]
 
 [[tool.importlinter.contracts]]
 name = "Controllers receive services instead of importing them"
@@ -93,3 +112,9 @@ type = "forbidden"
 source_modules = ["serch.transport"]
 forbidden_modules = ["serch.application.*.service", "serch.infrastructure"]
 allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Domain does not know AG-UI"
+type = "forbidden"
+source_modules = ["serch.domain"]
+forbidden_modules = ["ag_ui"]

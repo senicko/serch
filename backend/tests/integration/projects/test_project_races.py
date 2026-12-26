@@ -7,18 +7,8 @@ from starlette.types import ASGIApp
 from serch.application.projects.service import ProjectService
 from serch.domain.projects.errors import ProjectNotFoundError
 from serch.infrastructure.persistence.postgres.projects import PostgresProjectUnitOfWork
+from tests.integration.support.connections import wait_until_blocked_by
 from tests.integration.support.users import create_logged_in_client
-
-
-async def wait_until_blocked_by(pool: AsyncConnectionPool, backend_pid: int) -> None:
-    """Wait until another connection needs a lock that `backend_pid` holds."""
-
-    sql = "SELECT 1 FROM pg_stat_activity WHERE %s = ANY (pg_blocking_pids(pid))"
-
-    async with asyncio.timeout(5), pool.connection() as conn:
-        while await (await conn.execute(sql, (backend_pid,))).fetchone() is None:
-            await conn.rollback()
-            await asyncio.sleep(0.01)
 
 
 async def test_chat_cannot_be_created_in_a_project_that_is_being_deleted(

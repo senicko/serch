@@ -41,6 +41,11 @@ export function isNotFoundError(error: unknown): boolean {
   return error instanceof ApiError && error.status === NOT_FOUND;
 }
 
+/** Whether the API answered and would give the same answer again. */
+export function isClientError(error: unknown): boolean {
+  return error instanceof ApiError && error.status >= 400 && error.status < 500;
+}
+
 /** Returns the message to show below the only field of a form after a request has failed. */
 export function getSingleFieldErrorMessage(error: Error): string {
   const fieldError = error instanceof ApiError ? error.errors.at(0) : undefined;

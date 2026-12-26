@@ -2,9 +2,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 
 import {
-  chatQueryOptions,
   chatsQueryOptions,
-  messagesQueryOptions,
+  removeChat,
 } from "@/integrations/api/chats/queries";
 import { deleteChat, type Chat } from "@/integrations/api/chats/requests";
 
@@ -37,8 +36,7 @@ export function useDeleteChatMutation(chat: Chat) {
         });
       }
 
-      queryClient.removeQueries(chatQueryOptions(chat.id));
-      queryClient.removeQueries(messagesQueryOptions(chat.id));
+      removeChat(queryClient, chat.id);
     },
   });
 }

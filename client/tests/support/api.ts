@@ -8,12 +8,16 @@ interface ApiRequest {
   /** Method and path, such as `GET /projects`. */
   route: string;
   body: unknown;
+  /** Aborted once the client closes the connection. */
+  signal: AbortSignal | null | undefined;
 }
 
 export const answerJson = (content: object, status = 200) =>
   Response.json(content, { status });
 
 export const answerNoContent = () => new Response(null, { status: 204 });
+
+export const answerAccepted = () => new Response(null, { status: 202 });
 
 export const answerProblem = (
   type: string,
@@ -25,6 +29,20 @@ export const answerProblem = (
 export const answerLoginRequired = () =>
   answerProblem("/problems/login-required", 401, "Log in and try again.");
 
+/** An answer that the client waits for until the test sends it. */
+export function createPendingAnswer() {
+  let send: (response: Response) => void;
+
+  const response = new Promise<Response>((resolve) => {
+    send = resolve;
+  });
+
+  return {
+    answer: () => response,
+    send: (sent: Response) => send(sent),
+  };
+}
+
 /** Replaces `fetch` with answers by route. The answers may be changed later. */
 export function stubApi(answers: Record<string, Answer>) {
   const requests: ApiRequest[] = [];
@@ -33,7 +51,7 @@ export function stubApi(answers: Record<string, Answer>) {
     const route = `${options.method} ${new URL(url).pathname}`;
     const body = options.body ? JSON.parse(String(options.body)) : undefined;
 
-    requests.push({ route, body });
+    requests.push({ route, body, signal: options.signal });
 
     return answers[route]
       ? answers[route]()

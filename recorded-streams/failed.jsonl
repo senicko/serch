@@ -1,0 +1,9 @@
+{"type": "RUN_STARTED", "threadId": "0197b5a0-0000-7000-8000-00000000c4a7", "runId": "0197b5a0-0000-7000-8000-0000000000a1", "protocolVersion": "1.0"}
+{"type": "TOOL_CALL_START", "toolCallId": "call-1", "toolCallName": "get_current_time", "parentMessageId": "m1"}
+{"type": "TOOL_CALL_ARGS", "toolCallId": "call-1", "delta": "{\"timezone\": \"Mars\"}"}
+{"type": "TOOL_CALL_END", "toolCallId": "call-1"}
+{"type": "TOOL_CALL_RESULT", "metadata": {"serch.isError": true}, "messageId": "call-1-result", "toolCallId": "call-1", "content": "Unknown time zone: Mars. Use an IANA name such as Europe/Warsaw.", "role": "tool"}
+{"type": "TEXT_MESSAGE_START", "messageId": "m2", "role": "assistant"}
+{"type": "TEXT_MESSAGE_CONTENT", "messageId": "m2", "delta": "The "}
+{"type": "TEXT_MESSAGE_END", "messageId": "m2"}
+{"type": "RUN_ERROR", "message": "The answer took too long. Ask a narrower question.", "code": "run-timed-out"}

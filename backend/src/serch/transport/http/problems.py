@@ -1,6 +1,6 @@
 from collections.abc import Mapping, Sequence
 from http import HTTPStatus
-from typing import NotRequired, TypedDict
+from typing import Any, NotRequired, TypedDict
 
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
@@ -68,6 +68,15 @@ def format_json_pointer(location: Sequence[int | str]) -> str:
     return "#" + "".join(f"/{part}" for part in parts)
 
 
+def describe_invalid_value(error: Mapping[str, Any]) -> str:
+    """Return the message of a Pydantic error, without repeating the input."""
+
+    if error["type"] == "union_tag_invalid":
+        return f"Input should be one of: {error['ctx']['expected_tags']}"
+
+    return error["msg"]
+
+
 def create_problem_response(
     details: ProblemDetails, headers: Mapping[str, str] | None = None
 ) -> Response:
@@ -113,7 +122,10 @@ def register_problem_handlers(app: FastAPI) -> None:
             "The request body is not valid",
             "Correct the listed fields and try again.",
             [
-                FieldError(detail=item["msg"], pointer=format_json_pointer(item["loc"][1:]))
+                FieldError(
+                    detail=describe_invalid_value(item),
+                    pointer=format_json_pointer(item["loc"][1:]),
+                )
                 for item in errors
             ],
         )

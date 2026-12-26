@@ -1,8 +1,8 @@
 # serch: architecture diagrams
 
-These diagrams show what is built today, how the files are arranged and why. The parts still to come, such as ingestion, agents and runs, are in [the architecture plan](architecture.md).
+These diagrams show what is built today, how the files are arranged and why. How a question is answered, by which processes and agents, is in [the overview](overview.md). The parts still to come, such as ingestion, are in [the architecture plan](architecture.md).
 
-## The system at runtime
+## The web process at runtime
 
 Arrows show who calls whom. Services reach infrastructure only through Protocols, which the arrow labels name.
 
@@ -10,9 +10,10 @@ Arrows show who calls whom. Services reach infrastructure only through Protocols
 flowchart TB
     subgraph client["Browser (React)"]
         routes["routes/<br/>pages, layouts, loaders"]
-        features["features/ auth, projects<br/>components, mutation hooks, zustand stores"]
+        features["features/ auth, projects, chat<br/>components, hooks, zustand stores"]
         query["TanStack Query<br/>cache of server state"]
         api["integrations/api<br/>requests, query options, ApiError"]
+        agent["integrations/agent<br/>RunAgent, the AG-UI client"]
     end
 
     subgraph web["Web process (FastAPI)"]
@@ -20,55 +21,67 @@ flowchart TB
             guards["CORS, origin check, problem details"]
             authRouter["auth router<br/>/auth/codes, /auth/session"]
             projectsRouter["projects router<br/>/projects, /chats"]
+            runsRouter["runs router<br/>/chats/{id}/runs, /runs"]
             health["/health"]
             currentUser["get_current_user<br/>session cookie to User"]
         end
         subgraph application["Application"]
             authService["AuthService"]
             projectService["ProjectService"]
+            runService["RunService"]
+            runStreamService["RunStreamService"]
         end
         subgraph infrastructure["Infrastructure"]
             mailer["SmtpMailer"]
             authUow["PostgresAuthUnitOfWork<br/>PostgresAuthRepo"]
             projectUow["PostgresProjectUnitOfWork<br/>PostgresProjectRepo, PostgresChatRepo"]
+            runUow["PostgresRunUnitOfWork<br/>PostgresRunRepo, PostgresOutboxRepo"]
+            eventLog["RedisEventLog"]
             checkDatabase["check_database"]
-            pool["AsyncConnectionPool<br/>1 to 10 connections"]
+            pool["AsyncConnectionPool<br/>1 to 10 connections by default"]
         end
     end
 
     smtp["SMTP server<br/>Mailpit locally"]
-    postgres[("Postgres<br/>users, login codes, sessions,<br/>projects, documents, chats, messages")]
-    redis[("Redis<br/>in Compose, not used yet")]
+    postgres[("Postgres<br/>users, login codes, sessions,<br/>projects, documents, chats, messages,<br/>runs, outbox messages")]
+    redis[("Redis<br/>one stream of events per run")]
 
     routes -->|compose| features
     routes -->|load data| query
     features -->|read and change data| query
     query -->|runs requests| api
+    features -->|ask and follow a run| agent
     api -->|"JSON over HTTP, session cookie"| guards
+    agent -->|"AG-UI over SSE, session cookie"| guards
 
     guards --> authRouter
     guards --> projectsRouter
+    guards --> runsRouter
     guards --> health
     authRouter --> currentUser
     projectsRouter --> currentUser
+    runsRouter --> currentUser
     currentUser -->|find_user| authService
     authRouter --> authService
     projectsRouter --> projectService
+    runsRouter --> runService
+    runsRouter --> runStreamService
 
     authService -->|Mailer| mailer
     authService -->|AuthUnitOfWork| authUow
     projectService -->|ProjectUnitOfWork| projectUow
+    runService -->|RunUnitOfWork| runUow
+    runStreamService -->|RunUnitOfWork| runUow
+    runStreamService -->|EventLog| eventLog
     health --> checkDatabase
 
     authUow --> pool
     projectUow --> pool
+    runUow --> pool
+    eventLog -->|read events| redis
     checkDatabase --> pool
     pool -->|SQL| postgres
     mailer -->|email with login code| smtp
-    pool ~~~ redis
-
-    classDef unused stroke-dasharray: 5 5
-    class redis unused
 ```
 
 ## The backend layers
@@ -77,18 +90,26 @@ Solid arrows are imports, and they point only downwards. Import Linter checks th
 
 ```mermaid
 flowchart TB
-    main["main.py<br/>entry point: the FastAPI app"]
+    server["cmd/server.py<br/>entry point: the FastAPI app"]
     dependencies["dependencies.py<br/>chooses the real classes, opens the pool"]
     config["config.py<br/>settings from the environment"]
     transport["transport/http<br/>validates input, picks status codes, sets cookies"]
-    infrastructure["infrastructure<br/>Postgres and SMTP"]
+    infrastructure["infrastructure<br/>Postgres, Redis, Dramatiq, SMTP and the model"]
+    processes["cmd/worker.py, cmd/relay.py<br/>entry points: connect their own classes"]
+    agents["agents<br/>LangGraph graphs, tools, executor"]
     service["application/*/service.py<br/>rules, order of steps, when to commit"]
-    ports["application/*/ports.py<br/>Protocols for repositories, units of work and email"]
+    ports["application/*/ports.py<br/>Protocols for repositories, units of work,<br/>email, the job queue and the event log"]
     domain["domain<br/>models and errors"]
 
-    main --> transport
-    main --> dependencies
-    main -->|health check| infrastructure
+    server --> transport
+    server --> dependencies
+    server -->|health check| infrastructure
+    processes --> infrastructure
+    processes --> agents
+    processes --> service
+    agents --> service
+    agents --> ports
+    agents --> domain
     transport --> dependencies
     dependencies --> config
     dependencies --> infrastructure
@@ -98,7 +119,7 @@ flowchart TB
     service --> domain
     ports --> domain
     infrastructure --> domain
-    infrastructure -.->|matches repositories, units of work, Mailer| ports
+    infrastructure -.->|matches the Protocols| ports
 ```
 
 ## The file structure
@@ -114,49 +135,57 @@ flowchart LR
     db["db/<br/>migrations, schema.sql"]
     tests["tests/"]
 
-    main["main.py<br/>entry point"]
+    cmd["cmd/<br/>entry points: server, worker, relay"]
     dependencies["dependencies.py<br/>chooses the real classes"]
     config["config.py<br/>settings"]
-    transport["transport/http/<br/>auth, projects, cors,<br/>problems, session_cookie"]
+    transport["transport/http/<br/>auth, projects, runs, cors,<br/>problems, session_cookie"]
     application["application/"]
     infrastructure["infrastructure/"]
+    agents["agents/<br/>workflows, executor, tools/, ag_ui/"]
     domain["domain/"]
 
-    applicationBlocks["auth/, projects/<br/>ports.py, service.py"]
+    applicationBlocks["auth/, projects/, runs/, outbox/<br/>ports.py, service.py"]
     email["email/<br/>smtp.py"]
-    postgres["persistence/postgres/<br/>unit_of_work, auth, projects, health"]
-    domainBlocks["auth/, projects/<br/>models.py, errors.py"]
+    llm["llm/<br/>openrouter.py"]
+    queue["queue/<br/>dramatiq.py"]
+    postgres["persistence/postgres/<br/>unit_of_work, auth, projects,<br/>runs, outbox, sweeper, health"]
+    redis["persistence/redis/<br/>event_log.py"]
+    domainBlocks["auth/, projects/, runs/<br/>models.py, errors.py"]
 
     unit["unit/<br/>mirrors src, no services needed"]
-    integration["integration/<br/>real Postgres and Mailpit"]
+    integration["integration/<br/>real Postgres, Redis and Mailpit"]
 
     backend --- src
     backend --- db
     backend --- tests
-    src --- main
+    src --- cmd
     src --- dependencies
     src --- config
     src --- transport
     src --- application
     src --- infrastructure
+    src --- agents
     src --- domain
     application --- applicationBlocks
     infrastructure --- email
+    infrastructure --- llm
+    infrastructure --- queue
     infrastructure --- postgres
+    infrastructure --- redis
     domain --- domainBlocks
     tests --- unit
     tests --- integration
 ```
 
-| Choice                                     | Why                                                                                                                                       | What it costs                                                         |
-| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| Layers first, then blocks such as `auth`   | The layer decides what a file may import, so one Import Linter contract covers every block.                                               | A change to one block touches several folders.                        |
-| `ports.py` next to `service.py`            | A service states what it needs without knowing Postgres or SMTP. Unit tests mock those Protocols.                                         | Each repository method is declared twice.                             |
-| `infrastructure/` is grouped by technology | Replacing SMTP changes `email/`, `config.py` and `dependencies.py`, but no service.                                                       | The code of one block is spread over technologies.                    |
-| One `dependencies.py`                      | It is the only place that chooses concrete classes. Routes ask for a service, and FastAPI passes the object.                              | `transport` imports it, so it depends on `infrastructure` indirectly. |
-| A small `main.py`                          | It shows the whole app at a glance: its middleware, error handling and routers. The worker and the relay will get their own entry points. | Importing it reads the settings, so tests set them first.             |
-| `db/` outside `src/`                       | dbmate applies the migrations, not the app. CI checks that they match `schema.sql`.                                                       | SQL lives in two places, migrations and repositories.                 |
-| `unit/` and `integration/` are separate    | Unit tests run on every pull request without Docker. Integration tests need real services.                                                | Locks and constraints are not tested on pull requests.                |
+| Choice                                     | Why                                                                                                                                   | What it costs                                                         |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Layers first, then blocks such as `auth`   | The layer decides what a file may import, so one Import Linter contract covers every block.                                           | A change to one block touches several folders.                        |
+| `ports.py` next to `service.py`            | A service states what it needs without knowing Postgres or SMTP. Unit tests mock those Protocols.                                     | Each repository method is declared twice.                             |
+| `infrastructure/` is grouped by technology | Replacing SMTP changes `email/`, `config.py` and `dependencies.py`, but no service.                                                   | The code of one block is spread over technologies.                    |
+| One `dependencies.py`                      | It is the only place that chooses concrete classes. Routes ask for a service, and FastAPI passes the object.                          | `transport` imports it, so it depends on `infrastructure` indirectly. |
+| A small `server.py`                        | It shows the whole app at a glance: its middleware, error handling and routers. The worker and the relay have their own entry points. | Importing it reads the settings, so tests set them first.             |
+| `db/` outside `src/`                       | dbmate applies the migrations, not the app. CI checks that they match `schema.sql`.                                                   | SQL lives in two places, migrations and repositories.                 |
+| `unit/` and `integration/` are separate    | Unit tests run on every pull request without Docker. Integration tests need real services.                                            | Locks and constraints are not tested on pull requests.                |
 
 ### Client files
 
@@ -169,15 +198,15 @@ flowchart LR
     start["main.tsx, router.tsx<br/>entry point, query and router setup"]
     routes["routes/<br/>one folder per URL"]
     features["features/"]
-    integrations["integrations/api/<br/>api.ts, http-api.ts"]
+    integrations["integrations/<br/>api/, agent/"]
     components["components/<br/>generic building blocks"]
     helpers["hooks/, lib/<br/>helpers without a subject"]
 
     login["login/"]
     app["_app/<br/>layout for logged-in users"]
     pages["index, projects/$projectId/,<br/>chats/$chatId/"]
-    featureFolders["auth/, projects/<br/>components, hooks, store"]
-    resources["auth/, projects/, chats/<br/>requests.ts, queries.ts"]
+    featureFolders["auth/, projects/, chat/<br/>components, hooks, store"]
+    resources["api/: auth/, projects/, chats/, runs/<br/>requests.ts, queries.ts"]
     ui["ui/<br/>shadcn primitives"]
 
     client --- src
@@ -196,14 +225,14 @@ flowchart LR
     components --- ui
 ```
 
-| Choice                                          | Why                                                                                                                              | What it costs                                               |
-| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| `features/` is grouped by subject               | Everything about logging in is in one folder. A feature never imports another feature, so each can change alone.                 | Code that two features need has to move to a shared folder. |
-| `routes/` only loads data and composes features | TanStack Router turns the folders into URLs, so a page is found by its address.                                                  | Reading one page means opening its features too.            |
-| All requests go through `integrations/`         | Components never call `fetch`. A cache key sits next to the request it belongs to.                                               | A new endpoint needs a request and often a query.           |
-| Chats have an API folder but no feature         | API folders follow the resources of the backend. Features follow what the user does, and chats are managed as part of a project. | The two folder lists do not match.                          |
-| `components/ui/` is separate from `components/` | shadcn files stay as they are shipped, so they are easy to update.                                                               | Two places to look for a component.                         |
-| `-components/` next to a route                  | Layout that only one page uses stays with that page. The dash tells the router to skip the folder.                               | It has to move when a second page needs it.                 |
+| Choice                                          | Why                                                                                                                                         | What it costs                                               |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `features/` is grouped by subject               | Everything about logging in is in one folder. A feature never imports another feature, so each can change alone.                            | Code that two features need has to move to a shared folder. |
+| `routes/` only loads data and composes features | TanStack Router turns the folders into URLs, so a page is found by its address.                                                             | Reading one page means opening its features too.            |
+| All requests go through `integrations/`         | Components never call `fetch`. A cache key sits next to the request it belongs to.                                                          | A new endpoint needs a request and often a query.           |
+| Features do not match the API folders           | API folders follow the resources of the backend. Features follow what the user does: `projects` manages chats, `chat` is about an open one. | You look for a chat in two features.                        |
+| `components/ui/` is separate from `components/` | shadcn files stay as they are shipped, so they are easy to update.                                                                          | Two places to look for a component.                         |
+| `-components/` next to a route                  | Layout that only one page uses stays with that page. The dash tells the router to skip the folder.                                          | It has to move when a second page needs it.                 |
 
 ## One request: create a chat
 
