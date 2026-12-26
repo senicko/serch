@@ -12,8 +12,8 @@ from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.types import StreamPart
 
 from serch.agents.ag_ui import AgUiMapper
-from serch.agents.event_recorder import EventRecorder
 from serch.agents.history import build_history
+from serch.agents.run_event_writer import RunEventWriter
 from serch.agents.workflows import WorkflowUnavailableError, build_graph
 from serch.application.runs.events import build_error_event, build_finished_event
 from serch.application.runs.ports import EventLog
@@ -89,31 +89,31 @@ class LangGraphRunExecutor:
             EventLogUnavailableError: Progress can no longer be published.
         """
 
-        recorder = await EventRecorder.open(self.event_log, run)
+        event_writer = await RunEventWriter.open(self.event_log, run)
 
         try:
-            answer = await self._answer_question(run, recorder)
+            answer = await self._answer_question(run, event_writer)
         except RunLostError, EventLogUnavailableError:
             raise
         except RunCancelledError:
-            await recorder.close_open_items(is_discarded=False)
+            await event_writer.close_open_items(is_discarded=False)
             last_event = build_finished_event(run, "cancelled")
-            await self.run_service.end_cancelled_run(run, recorder.dump_events(last_event))
+            await self.run_service.end_cancelled_run(run, event_writer.dump_events(last_event))
         except Exception as error:
             logger.exception("Run %s failed", run.id)
-            await recorder.close_open_items(is_discarded=False)
+            await event_writer.close_open_items(is_discarded=False)
             error_code = get_error_code(error)
             last_event = build_error_event(error_code)
-            await self.run_service.fail_run(run, error_code, recorder.dump_events(last_event))
+            await self.run_service.fail_run(run, error_code, event_writer.dump_events(last_event))
         else:
             last_event = build_finished_event(run, "completed")
-            await self.run_service.complete_run(run, answer, recorder.dump_events(last_event))
+            await self.run_service.complete_run(run, answer, event_writer.dump_events(last_event))
 
-        await recorder.record([last_event])
+        await event_writer.write([last_event])
         await self.event_log.expire(run.id)
         logger.info("Run %s ended", run.id)
 
-    async def _answer_question(self, run: Run, recorder: EventRecorder) -> str:
+    async def _answer_question(self, run: Run, event_writer: RunEventWriter) -> str:
         """
         Return the answer of the graph, which is stopped as soon as the run may not go on.
 
@@ -123,8 +123,8 @@ class LangGraphRunExecutor:
             RunLostError: Another worker has taken over the run.
         """
 
-        graph_task = asyncio.create_task(self._stream_graph(run, recorder))
-        lease_task = asyncio.create_task(self._hold_lease(run))
+        graph_task = asyncio.create_task(self._stream_graph(run, event_writer))
+        lease_task = asyncio.create_task(self._renew_lease_until_cancelled(run))
         tasks = (graph_task, lease_task)
 
         try:
@@ -146,7 +146,7 @@ class LangGraphRunExecutor:
 
             await asyncio.gather(*tasks, return_exceptions=True)
 
-    async def _hold_lease(self, run: Run) -> None:
+    async def _renew_lease_until_cancelled(self, run: Run) -> None:
         """
         Renew the lease again and again. Return when the user has asked to cancel the run.
 
@@ -169,9 +169,9 @@ class LangGraphRunExecutor:
 
             await asyncio.sleep(LEASE_RENEWAL_SECONDS)
 
-    async def _stream_graph(self, run: Run, recorder: EventRecorder) -> str:
+    async def _stream_graph(self, run: Run, event_writer: RunEventWriter) -> str:
         """
-        Run the graph to its end, record what it does and return the answer.
+        Run the graph to its end, publish what it does and return the answer.
 
         NUL characters are removed from the answer, because Postgres cannot store them.
 
@@ -202,7 +202,7 @@ class LangGraphRunExecutor:
         async with aclosing(cast("AsyncGenerator[StreamPart]", stream)) as parts:
             async for part in parts:
                 if part["type"] == "messages":
-                    await recorder.record(mapper.map_part(part))
+                    await event_writer.write(mapper.map_part(part))
 
         state = await graph.aget_state(config)
         answer = state.values["messages"][-1].text.replace("\0", "")

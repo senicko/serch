@@ -735,7 +735,7 @@ stream = graph.astream(
 )
 
 async for part in stream:
-    await recorder.record(mapper.map_part(part))
+    await event_writer.write(mapper.map_part(part))
 ```
 
 - **One rule makes this work:** every graph takes `messages` (the history and the new question) and ends with the answer as its last message. Anything else in its state is private to that graph.

@@ -10,7 +10,7 @@ from serch.application.runs.ports import EventLog
 from serch.domain.runs.models import Run, RunEvent
 
 
-class EventRecorder:
+class RunEventWriter:
     """Publishes the events of a claimed run, and remembers them until the run is saved."""
 
     def __init__(self, event_log: EventLog, run: Run, events: list[BaseEvent]) -> None:
@@ -34,16 +34,16 @@ class EventRecorder:
         """
 
         logged_events = await event_log.open(run)
-        recorder = cls(event_log, run, [parse_event(event) for event in logged_events])
+        event_writer = cls(event_log, run, [parse_event(event) for event in logged_events])
 
         if logged_events:
-            await recorder.close_open_items(is_discarded=True)
+            await event_writer.close_open_items(is_discarded=True)
         else:
-            await recorder.record([build_started_event(run)])
+            await event_writer.write([build_started_event(run)])
 
-        return recorder
+        return event_writer
 
-    async def record(self, events: Sequence[BaseEvent]) -> None:
+    async def write(self, events: Sequence[BaseEvent]) -> None:
         """
         Publish events to everyone who follows the run.
 
@@ -63,9 +63,9 @@ class EventRecorder:
     async def close_open_items(self, *, is_discarded: bool) -> None:
         """End every message, tool call and researcher that has begun but not ended."""
 
-        await self.record(self._open_items.build_closing_events(is_discarded=is_discarded))
+        await self.write(self._open_items.build_closing_events(is_discarded=is_discarded))
 
     def dump_events(self, last_event: BaseEvent) -> list[RunEvent]:
-        """Return everything recorded so far and `last_event`, in the form that is stored."""
+        """Return everything written so far and `last_event`, in the form that is stored."""
 
         return [dump_event(event) for event in merge_deltas([*self._events, last_event])]

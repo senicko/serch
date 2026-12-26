@@ -146,7 +146,7 @@ backend/src/serch/
     prompts.py, middleware.py, history.py
     tools/                what agents can do
     ag_ui/                LangGraph messages to AG-UI events
-    event_recorder.py     publishes events and keeps them until the run is saved
+    run_event_writer.py   publishes events and keeps them until the run is saved
   infrastructure/
     persistence/postgres/ SQL
     persistence/redis/    the event log
