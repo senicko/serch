@@ -36,7 +36,7 @@ function AppLayout() {
   }
 
   return (
-    <SidebarProvider>
+    <SidebarProvider className="**:data-[slot=sidebar-container]:duration-100 **:data-[slot=sidebar-container]:ease-in-out **:data-[slot=sidebar-gap]:duration-100 **:data-[slot=sidebar-gap]:ease-in-out">
       <AppSidebar user={user} />
       <div className="flex min-w-0 flex-1 flex-col">
         <header
