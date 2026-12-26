@@ -90,20 +90,20 @@ Solid arrows are imports, and they point only downwards. Import Linter checks th
 
 ```mermaid
 flowchart TB
-    main["main.py<br/>entry point: the FastAPI app"]
+    server["cmd/server.py<br/>entry point: the FastAPI app"]
     dependencies["dependencies.py<br/>chooses the real classes, opens the pool"]
     config["config.py<br/>settings from the environment"]
     transport["transport/http<br/>validates input, picks status codes, sets cookies"]
     infrastructure["infrastructure<br/>Postgres, Redis, Dramatiq, SMTP and the model"]
-    processes["worker.py, relay.py<br/>entry points: connect their own classes"]
+    processes["cmd/worker.py, cmd/relay.py<br/>entry points: connect their own classes"]
     agents["agents<br/>LangGraph graphs, tools, executor"]
     service["application/*/service.py<br/>rules, order of steps, when to commit"]
     ports["application/*/ports.py<br/>Protocols for repositories, units of work,<br/>email, the job queue and the event log"]
     domain["domain<br/>models and errors"]
 
-    main --> transport
-    main --> dependencies
-    main -->|health check| infrastructure
+    server --> transport
+    server --> dependencies
+    server -->|health check| infrastructure
     processes --> infrastructure
     processes --> agents
     processes --> service
@@ -135,7 +135,7 @@ flowchart LR
     db["db/<br/>migrations, schema.sql"]
     tests["tests/"]
 
-    main["main.py, worker.py, relay.py<br/>entry points"]
+    cmd["cmd/<br/>entry points: server, worker, relay"]
     dependencies["dependencies.py<br/>chooses the real classes"]
     config["config.py<br/>settings"]
     transport["transport/http/<br/>auth, projects, runs, cors,<br/>problems, session_cookie"]
@@ -158,7 +158,7 @@ flowchart LR
     backend --- src
     backend --- db
     backend --- tests
-    src --- main
+    src --- cmd
     src --- dependencies
     src --- config
     src --- transport
@@ -183,7 +183,7 @@ flowchart LR
 | `ports.py` next to `service.py`            | A service states what it needs without knowing Postgres or SMTP. Unit tests mock those Protocols.                                     | Each repository method is declared twice.                             |
 | `infrastructure/` is grouped by technology | Replacing SMTP changes `email/`, `config.py` and `dependencies.py`, but no service.                                                   | The code of one block is spread over technologies.                    |
 | One `dependencies.py`                      | It is the only place that chooses concrete classes. Routes ask for a service, and FastAPI passes the object.                          | `transport` imports it, so it depends on `infrastructure` indirectly. |
-| A small `main.py`                          | It shows the whole app at a glance: its middleware, error handling and routers. The worker and the relay have their own entry points. | Importing it reads the settings, so tests set them first.             |
+| A small `server.py`                        | It shows the whole app at a glance: its middleware, error handling and routers. The worker and the relay have their own entry points. | Importing it reads the settings, so tests set them first.             |
 | `db/` outside `src/`                       | dbmate applies the migrations, not the app. CI checks that they match `schema.sql`.                                                   | SQL lives in two places, migrations and repositories.                 |
 | `unit/` and `integration/` are separate    | Unit tests run on every pull request without Docker. Integration tests need real services.                                            | Locks and constraints are not tested on pull requests.                |
 

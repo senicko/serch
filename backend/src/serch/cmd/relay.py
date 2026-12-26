@@ -21,7 +21,7 @@ POLL_INTERVAL = timedelta(seconds=5)
 SWEEP_INTERVAL = timedelta(seconds=5)
 CHECKPOINT_CLEANUP_INTERVAL = timedelta(hours=1)
 
-logger = logging.getLogger("serch.relay")
+logger = logging.getLogger("serch.cmd.relay")
 
 
 async def run_repeatedly(

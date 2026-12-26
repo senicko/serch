@@ -12,11 +12,11 @@ from psycopg_pool import AsyncConnectionPool
 from redis.asyncio import Redis
 from starlette.types import ASGIApp
 
+from serch.cmd.server import app as serch_app
 from serch.dependencies import load_settings
 from serch.infrastructure.persistence.redis import event_log
 from serch.infrastructure.persistence.redis.event_log import create_event_log_client
 from serch.infrastructure.queue.dramatiq import create_broker
-from serch.main import app as serch_app
 from tests.support.clients import create_client
 
 ROOT = Path(__file__).parents[2]

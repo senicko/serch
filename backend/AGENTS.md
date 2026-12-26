@@ -15,7 +15,7 @@ General rules are under Naming in the root `AGENTS.md`.
 # Layers
 
 - `transport` → `application` → `domain`. `infrastructure` implements the Protocols in `application/*/ports.py`.
-- `agents` sits beside `transport` and `infrastructure`, and imports only `application` and `domain`. It uses LangGraph directly: no Protocol around graphs, checkpointers or chat models. Outside it, only `worker.py` imports LangGraph, to connect the real classes.
+- `agents` sits beside `transport` and `infrastructure`, and imports only `application` and `domain`. It uses LangGraph directly: no Protocol around graphs, checkpointers or chat models. Outside it, only `cmd/worker.py` imports LangGraph, to connect the real classes.
 - Create chat models only with `create_chat_model`. `ChatOpenRouter` alone takes a cut-off answer as complete and retries for up to an hour.
 - Every workflow is a graph that takes `messages` and ends with the answer as its last message.
 - Agent tools live in `agents/tools/`, one module per subject, and are listed in `AGENT_TOOLS`. The model reads their name, docstring and types. Raise `ToolException` only with a message meant for the model.
@@ -75,5 +75,5 @@ What to test and how is in `docs/tests.md` at the repository root. Read it first
 - Redis tests empty their database. It is number 1, or the one in `TEST_REDIS_URL`. Two test runs at once need different values of `TEST_REDIS_URL` and `TEST_DATABASE_URL`.
 - One adapter per port. No in-memory or fallback adapters, for tests either.
 - Tests are `async def` where the code is. A warning fails the test, because a forgotten `await` is only a warning.
-- `tests/support`, `tests/unit/support` and `tests/integration/support`: helpers. `conftest.py`: fixtures only, in the narrowest folder that needs them. `tests/conftest.py` also sets the test settings, because importing `serch.main` reads them.
+- `tests/support`, `tests/unit/support` and `tests/integration/support`: helpers. `conftest.py`: fixtures only, in the narrowest folder that needs them. `tests/conftest.py` also sets the test settings, because importing `serch.cmd.server` reads them.
 - Replace a dependency with `monkeypatch.setitem(app.dependency_overrides, ...)`, which undoes itself. Every test shares one `app`.

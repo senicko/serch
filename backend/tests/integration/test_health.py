@@ -2,8 +2,8 @@ import pytest
 from asgi_lifespan import LifespanManager
 from httpx2 import AsyncClient
 
+from serch.cmd.server import app
 from serch.dependencies import get_settings, load_settings
-from serch.main import app
 from tests.support.clients import create_client
 
 

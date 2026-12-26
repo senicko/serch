@@ -30,12 +30,12 @@ flowchart LR
     api -->|"events over SSE"| browser
 ```
 
-| Process | Starts from                                 | Job                                                |
-| ------- | ------------------------------------------- | -------------------------------------------------- |
-| API     | [main.py](../backend/src/serch/main.py)     | Accept questions, send events to browsers          |
-| Relay   | [relay.py](../backend/src/serch/relay.py)   | Move jobs to the queue, rescue runs that got stuck |
-| Worker  | [worker.py](../backend/src/serch/worker.py) | Run the agents                                     |
-| Client  | [main.tsx](../client/src/main.tsx)          | Show the chat                                      |
+| Process | Starts from                                     | Job                                                |
+| ------- | ----------------------------------------------- | -------------------------------------------------- |
+| API     | [server.py](../backend/src/serch/cmd/server.py) | Accept questions, send events to browsers          |
+| Relay   | [relay.py](../backend/src/serch/cmd/relay.py)   | Move jobs to the queue, rescue runs that got stuck |
+| Worker  | [worker.py](../backend/src/serch/cmd/worker.py) | Run the agents                                     |
+| Client  | [main.tsx](../client/src/main.tsx)              | Show the chat                                      |
 
 Postgres decides what is true. Redis only carries jobs and live events. If Redis loses everything, no question and no answer is lost.
 
@@ -153,7 +153,7 @@ backend/src/serch/
     queue/                Dramatiq
     llm/                  the model
   transport/http/runs.py  the four routes
-  worker.py, relay.py     entry points that connect the classes
+  cmd/                    entry points: server.py, relay.py, worker.py
 
 client/src/
   integrations/agent/     the connection to a run

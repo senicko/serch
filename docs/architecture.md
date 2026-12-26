@@ -104,16 +104,17 @@ src/serch/
   agents/            LangGraph graphs, their tools, and the executor that runs them
   config.py          settings, read once at startup
   dependencies.py    chooses the real classes for the web process
-  main.py            entry point: FastAPI
-  worker.py          entry point: Dramatiq
-  relay.py           entry point: outbox relay and sweeper
+  cmd/               entry points, one per process
+    server.py        FastAPI
+    worker.py        Dramatiq
+    relay.py         outbox relay and sweeper
 ```
 
 Imports point only downwards:
 
 ```mermaid
 flowchart LR
-    main --> transport
+    server --> transport
     transport --> dependencies
     dependencies --> infrastructure
     worker["worker, relay"] --> infrastructure & agents
@@ -238,7 +239,7 @@ A route asks for `ProjectServiceDep` and does not know how the service is built.
 The worker has no FastAPI, so it connects its classes in a plain function. Shortened:
 
 ```python
-# worker.py
+# cmd/worker.py
 @asynccontextmanager
 async def open_run_executor() -> AsyncGenerator[RunExecutor]:
     async with (
@@ -540,7 +541,7 @@ Short database queries do not get faster. The reason is the answer streams, whic
 - A stream must not hold a database connection while it waits; the pool has only 10 by default (`APP_DATABASE_POOL_SIZE`).
 - Cancelling a request rolls its transaction back and returns the connection.
 - `fastapi dev` runs the app with reloading, for development only. It finds the app through `[tool.fastapi]` in `pyproject.toml`.
-- In production, use `uvicorn serch.main:app --timeout-graceful-shutdown 5`. Without that limit, the server waits for every open answer stream before it stops, and `fastapi run` has no such option. Browsers connect again by themselves.
+- In production, use `uvicorn serch.cmd.server:app --timeout-graceful-shutdown 5`. Without that limit, the server waits for every open answer stream before it stops, and `fastapi run` has no such option. Browsers connect again by themselves.
 - The API reference at `/docs` and the `/openapi.json` file behind it are off unless `IS_API_REFERENCE_ENABLED` is true, because anyone could read them. `.env.example` turns them on for development. [Scalar](https://scalar.com/products/api-references/integrations/fastapi) draws the page; Swagger UI and ReDoc stay off. The reference does not show the shape of responses, because our routes do not declare it yet.
 
 **Read:** [Concurrency and async](https://fastapi.tiangolo.com/async/) · [Lifespan](https://fastapi.tiangolo.com/advanced/lifespan/) · [Bigger applications](https://fastapi.tiangolo.com/tutorial/bigger-applications/) · [Async connection pools](https://www.psycopg.org/psycopg3/docs/advanced/pool.html)

@@ -24,7 +24,7 @@ requires = ["uv_build>=0.13.14,<0.14"]
 build-backend = "uv_build"
 
 [tool.fastapi]
-entrypoint = "serch.main:app"
+entrypoint = "serch.cmd.server:app"
 
 [tool.ruff]
 line-length = 100
@@ -80,7 +80,7 @@ include_external_packages = true
 name = "Layers import only downwards"
 type = "layers"
 layers = [
-    "serch.main | serch.worker | serch.relay",
+    "serch.cmd.server | serch.cmd.worker | serch.cmd.relay",
     "serch.transport",
     "serch.dependencies",
     "serch.agents | serch.infrastructure | serch.config",

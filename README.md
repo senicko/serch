@@ -57,13 +57,13 @@ Then start these four processes, each in its own terminal. **All four must be ru
 2. The relay moves jobs from Postgres to the queue in Redis.
 
     ```bash
-    cd backend && uv run python -m serch.relay
+    cd backend && uv run python -m serch.cmd.relay
     ```
 
 3. The worker takes jobs from the queue and runs the agents. Each thread works on one question at a time.
 
     ```bash
-    cd backend && uv run dramatiq serch.worker --processes 1 --threads 8
+    cd backend && uv run dramatiq serch.cmd.worker --processes 1 --threads 8
     ```
 
 4. The client is the website.

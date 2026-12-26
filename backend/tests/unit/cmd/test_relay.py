@@ -1,7 +1,7 @@
 import asyncio
 from datetime import timedelta
 
-from serch.relay import run_repeatedly
+from serch.cmd.relay import run_repeatedly
 
 
 async def test_relay_stops_even_if_its_last_cleanup_fails() -> None:

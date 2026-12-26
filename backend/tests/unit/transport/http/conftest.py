@@ -9,6 +9,7 @@ from serch.application.auth.service import AuthService
 from serch.application.projects.service import ProjectService
 from serch.application.runs.service import RunService
 from serch.application.runs.streaming import RunStreamService
+from serch.cmd.server import app as serch_app
 from serch.dependencies import (
     get_auth_service,
     get_project_service,
@@ -16,7 +17,6 @@ from serch.dependencies import (
     get_run_stream_service,
 )
 from serch.domain.runs.models import Run, RunEvent
-from serch.main import app as serch_app
 from tests.support.clients import create_client
 from tests.unit.support.users import USER
 

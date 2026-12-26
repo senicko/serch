@@ -18,7 +18,7 @@ async def test_new_message_wakes_the_relay_and_sigterm_ends_it(
     first_id, second_id = uuid4(), uuid4()
     await add_jobs_to_outbox(pool, [first_id])
 
-    relay = await asyncio.create_subprocess_exec(sys.executable, "-m", "serch.relay")
+    relay = await asyncio.create_subprocess_exec(sys.executable, "-m", "serch.cmd.relay")
 
     try:
         assert await wait_until(lambda: take_queued_jobs(broker)) == [first_id]
