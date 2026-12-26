@@ -1,5 +1,6 @@
 import { useRef, useState, type KeyboardEvent, type SubmitEvent } from "react";
 import type { UseMutationResult } from "@tanstack/react-query";
+import { cn } from "cn";
 import { ArrowUpIcon, SquareIcon } from "lucide-react";
 
 import { FieldError } from "@/components/ui/field";
@@ -76,12 +77,17 @@ export function PromptForm({ activeRunId, sendMutation }: PromptFormProps) {
 
   return (
     <form ref={formRef} onSubmit={handleSubmit} className="flex flex-col gap-2">
-      <InputGroup className="bg-card">
+      {/* The input is as wide as its text, so the button wraps below once they do not fit in one line. */}
+      <InputGroup className="flex-wrap bg-card">
         <InputGroupTextarea
           ref={inputRef}
           aria-label="Question"
           placeholder="Ask a question"
-          className="max-h-48 min-h-14"
+          rows={1}
+          className={cn(
+            "max-h-48 min-h-0 w-auto max-w-full min-w-0 flex-auto",
+            text.includes("\n") && "basis-full"
+          )}
           value={text}
           readOnly={sendMutation.isPending}
           onChange={(event) => handleChange(event.target.value)}
@@ -89,7 +95,10 @@ export function PromptForm({ activeRunId, sendMutation }: PromptFormProps) {
           aria-invalid={sendMutation.isError}
           aria-describedby={error ? ERROR_ID : undefined}
         />
-        <InputGroupAddon align="block-end" className="justify-end">
+        <InputGroupAddon
+          align="inline-end"
+          className="ml-auto p-1 has-[>button]:mr-0"
+        >
           {activeRunId === undefined ? (
             <InputGroupButton
               key="send"
