@@ -50,7 +50,7 @@ export function Chat({ chatId, runs }: ChatProps) {
               <MessageScrollerContent
                 // RunAnnouncement speaks instead, because an answer grows in many small pieces.
                 aria-live="off"
-                className="mx-auto w-full max-w-4xl px-6 py-6"
+                className="mx-auto w-full max-w-3xl px-6 py-6"
               >
                 {runs.map((run) => (
                   <ChatRun key={run.id} chatId={chatId} run={run} />
@@ -62,7 +62,7 @@ export function Chat({ chatId, runs }: ChatProps) {
         </MessageScrollerProvider>
       )}
       <RunAnnouncement />
-      <div className="mx-auto w-full max-w-4xl px-6 pb-4">
+      <div className="mx-auto w-full max-w-3xl px-6 pb-4">
         <PromptForm
           activeRunId={runs.findLast(isRunActive)?.id}
           sendMutation={sendMutation}
