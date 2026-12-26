@@ -40,10 +40,11 @@ def create_event_log_client(redis_url: str) -> Redis:
 
 class RedisEventLog:
     """
-    Event log with one Redis Stream per run.
+    Event log that keeps the events of each run in its own Redis Stream.
 
-    Each append is one stream entry. The entry ID starts with the attempt that added it, and Redis
-    refuses an ID below the latest one. So an attempt cannot append once a later one opened the log.
+    Every call of `append` adds one entry to the stream. Entry IDs have the form
+    `<attempt>-<number>`, which lets Redis refuse entries from an attempt that is no longer the
+    latest one.
     """
 
     def __init__(self, client: Redis) -> None:
