@@ -106,7 +106,7 @@ export function PromptForm({ activeRunId, sendMutation }: PromptFormProps) {
               variant="default"
               size="icon-sm"
               aria-label="Send"
-              className="aria-disabled:opacity-50"
+              className="hover:bg-foreground aria-disabled:opacity-50 aria-disabled:hover:opacity-100"
               disabled={!canSend}
               focusableWhenDisabled
             >
