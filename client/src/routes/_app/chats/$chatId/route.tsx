@@ -8,6 +8,8 @@ import { chatQueryOptions } from "@/integrations/api/chats/queries";
 import { runsQueryOptions } from "@/integrations/api/runs/queries";
 import { loadMarkdownParser } from "@/lib/markdown-parser";
 
+import { PageHeader } from "../../-components/page-header";
+
 export const Route = createFileRoute("/_app/chats/$chatId")({
   loader: async ({ context: { queryClient }, params: { chatId } }) => {
     try {
@@ -33,12 +35,12 @@ function ChatPage() {
   const { data: runs } = useSuspenseQuery(runsQueryOptions(chatId));
 
   return (
-    // The chat scrolls inside the space that the header of the app leaves.
-    <main className="flex h-[calc(100svh-(--spacing(12)))] flex-col gap-4">
-      <h1 className="mx-auto w-full max-w-4xl truncate px-6 text-xl font-medium">
-        {chat.title}
-      </h1>
-      <Chat key={chatId} chatId={chatId} runs={runs} />
-    </main>
+    <>
+      <PageHeader title={chat.title} />
+      {/* The chat scrolls inside the space that the top bar leaves. */}
+      <main className="flex h-[calc(100svh-(--spacing(10)))] flex-col gap-4">
+        <Chat key={chatId} chatId={chatId} runs={runs} />
+      </main>
+    </>
   );
 }

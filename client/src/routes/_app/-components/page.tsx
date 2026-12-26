@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { PageHeader } from "./page-header";
+
 interface PageProps {
   title: string;
   /** Buttons that act on what the page shows. */
@@ -7,17 +9,14 @@ interface PageProps {
   children: ReactNode;
 }
 
-/** The layout shared by every page inside the app. */
+/** The layout shared by the pages of the app that scroll as a whole. */
 export function Page({ title, actions, children }: PageProps) {
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-col gap-8 px-6 py-8">
-      <div className="flex items-center gap-2">
-        <h1 className="mr-auto min-w-0 text-xl font-medium wrap-break-word">
-          {title}
-        </h1>
-        {actions}
-      </div>
-      {children}
-    </main>
+    <>
+      <PageHeader title={title} actions={actions} />
+      <main className="mx-auto flex w-full max-w-2xl flex-col gap-8 px-6 py-8">
+        {children}
+      </main>
+    </>
   );
 }

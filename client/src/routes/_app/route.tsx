@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   createFileRoute,
@@ -10,6 +11,7 @@ import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { currentUserQueryOptions } from "@/integrations/api/auth/queries";
 
 import { AppSidebar } from "./-components/app-sidebar";
+import { TopBarContext } from "./-components/page-header";
 
 export const Route = createFileRoute("/_app")({
   beforeLoad: async ({ context: { queryClient } }) => {
@@ -26,6 +28,7 @@ export const Route = createFileRoute("/_app")({
 });
 
 function AppLayout() {
+  const [topBar, setTopBar] = useState<HTMLElement | null>(null);
   const { data: user } = useQuery(currentUserQueryOptions());
 
   if (!user) {
@@ -36,10 +39,15 @@ function AppLayout() {
     <SidebarProvider>
       <AppSidebar user={user} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 flex h-12 shrink-0 items-center bg-background px-3">
+        <header
+          ref={setTopBar}
+          className="sticky top-0 z-10 flex h-10 shrink-0 items-center gap-2 border-b bg-background px-2"
+        >
           <SidebarTrigger />
         </header>
-        <Outlet />
+        <TopBarContext value={topBar}>
+          <Outlet />
+        </TopBarContext>
       </div>
     </SidebarProvider>
   );

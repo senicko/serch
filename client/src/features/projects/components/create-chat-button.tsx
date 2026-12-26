@@ -13,8 +13,12 @@ export function CreateChatButton({ projectId }: CreateChatButtonProps) {
 
   return (
     <div className="flex items-center gap-2">
-      {error && <FieldError>{error.message}</FieldError>}
-      <Button disabled={isPending} onClick={() => mutate(projectId)}>
+      {error && (
+        <FieldError className="line-clamp-2 text-xs">
+          {error.message}
+        </FieldError>
+      )}
+      <Button size="sm" disabled={isPending} onClick={() => mutate(projectId)}>
         {isPending && <Spinner />}
         New chat
       </Button>
