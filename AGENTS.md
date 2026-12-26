@@ -1,8 +1,10 @@
-Rules for each side are in `backend/AGENTS.md` and `client/AGENTS.md`.
+# Start here
 
-# Tests
-
-Read `docs/tests.md` before you add, change, remove or review a test. It says what is worth testing, which tests are noise and how to prove that a test works.
+- Before you work in `backend/` or `client/`, read the `AGENTS.md` in that folder.
+- Before you add, change, remove or review a test, read `docs/tests.md`. It says what is worth testing, which tests are noise and how to prove that a test works.
+- `docs/overview.md` explains the code that exists. Read it before you change runs, streaming or agents.
+- `docs/architecture.md` is a plan and includes parts that are not built. Do not treat it as a description of the code.
+- Commit each finished change after its checks pass. Push only when asked.
 
 # Naming
 
@@ -40,7 +42,7 @@ Use these names in code, docs and UI texts. Contracts and names fixed by a libra
 | question, answer | The user message that starts research, and the final reply | query, response                      |
 | run              | Work on one question, seen as one stream from start to end | job, execution                       |
 | job              | Background work delivered by the queue                     | task, run                            |
-| workflow         | A research method the user can choose, such as `planned`   | research graph, pipeline             |
+| workflow         | A research method the user can choose, such as `research`  | research graph, pipeline             |
 | graph thread     | The checkpoints of one question, over one or more runs     | thread                               |
 | interrupt        | A run ending to ask the user something                     | open question, pause                 |
 | cancel           | The user ends a run. Continuing it creates a new run       | stop, abort                          |

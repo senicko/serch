@@ -1,15 +1,15 @@
+# Check your work
+
+Run these from `client/`.
+
+- `pnpm format`, `pnpm lint` and `pnpm typecheck`.
+- `pnpm test` runs all tests once. `pnpm test <path>` runs one file.
+- `pnpm build`.
+
 # Structure
 
-| Path               | Holds                                             |
-| ------------------ | ------------------------------------------------- |
-| `components/ui/`   | shadcn primitives                                 |
-| `components/`      | Generic building blocks                           |
-| `features/<name>/` | A self-contained slice of the app, such as `auth` |
-| `hooks/`           | Hooks that shadcn primitives need                 |
-| `integrations/`    | Access to external systems, one folder per system |
-| `lib/`             | Feature-agnostic utilities                        |
-| `routes/`          | Pages and layouts as TanStack Router file routes  |
-
+- `components/` and `lib/` hold only code that knows nothing about a feature. `components/ui/` is for shadcn primitives.
+- `hooks/` holds only hooks that shadcn primitives need. Other hooks belong to a feature or a route.
 - A feature exposes what routes need to use it from `components/`, `hooks/` and `store/`. Code about its subject lives there even if only one route uses it.
 - A feature never imports from `routes/` or from another feature. Its hooks may navigate to a route.
 - `features/auth/` covers logging in and out. `features/projects/` covers managing projects, their documents and their chats as items to create, list, rename and delete.
@@ -21,8 +21,6 @@
 - Features and routes reach external systems only through `integrations/`.
 
 # Naming
-
-General rules are under Naming in the root `AGENTS.md`.
 
 | Kind                  | Pattern                  | Example                       |
 | --------------------- | ------------------------ | ----------------------------- |
@@ -43,26 +41,21 @@ General rules are under Naming in the root `AGENTS.md`.
 
 # UI
 
-- Add components with `pnpm dlx shadcn@latest add <name>`. Base UI flavor: `render`, not `asChild`.
-- Keep `components/ui/` and the theme in `index.css` as shadcn ships them, except for the colors below.
-- `--destructive` is burgundy.
-- Surfaces use three grays. `--gray-background` is for pages and the sidebar, `--gray-secondary` for hover and quiet fills, and `--gray-primary` for the selected item and borders. Use them through tokens such as `bg-background`, `bg-accent` and `bg-selected`. Cards, menus and dialogs are white.
-- Theme tokens only, no raw colors. Light theme only.
+- Add components with `pnpm exec shadcn add <name>`, which uses the locked version. Do not reinstall the `shadcn` skill with `skills add`, because our copy is edited. Base UI flavor: `render`, not `asChild`.
+- Keep `components/ui/` and the theme in `index.css` as shadcn ships them, except for our grays and the burgundy `--destructive`.
+- Theme tokens only, such as `bg-accent` and `bg-selected`. No raw colors, and no `--gray-*` variables outside `index.css`. Light theme only.
 - No `useMemo` or `useCallback`: the React Compiler handles it.
 - Render model output only with `components/markdown.tsx`.
 
 # Code style
 
 - Blank line between logical blocks and before a final `return`.
-- Always use curly braces.
 - In components and hooks, call every hook first, then declare derived values, then handlers. A value a later hook needs may stay above it.
-- JSDoc only, written as reference documentation. No narration or rationale. General rules are under Comments in the root `AGENTS.md`.
+- JSDoc is written as reference documentation, without narration or rationale. Use a `//` comment only for a reason that the code cannot show.
 
 # Tests
 
-What to test and how is in `docs/tests.md` at the repository root. Read it first.
-
-- `pnpm test` runs all tests once. Vitest in jsdom, with Testing Library.
+- Vitest in jsdom, with Testing Library.
 - Folders mirror `src/`. A test of one module has its path: `src/lib/url.ts` → `tests/lib/url.test.ts`.
 - A test of something the user does goes in its feature and is named after the action: `tests/features/projects/delete-project.test.tsx`.
 - A test of redirects or of how a page loads or fails goes in `tests/routes/`.
