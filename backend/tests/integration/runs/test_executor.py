@@ -7,7 +7,7 @@ from langgraph.checkpoint.base import BaseCheckpointSaver
 from psycopg_pool import AsyncConnectionPool
 from redis.asyncio import Redis
 
-from serch.agents.executor import RunExecutor
+from serch.agents.executor import LangGraphRunExecutor
 from serch.application.projects.service import ProjectService
 from serch.application.runs.service import RunService
 from serch.dependencies import load_settings
@@ -70,13 +70,14 @@ async def test_second_worker_continues_an_answer_where_the_first_one_stopped(
     first_model = ScriptedChatModel(script={"Why?": [ask_for_time, [text("Becau"), NEVER]]})
     second_model = ScriptedChatModel(script={"Why?": [[text("Because.")]]})
 
-    first_executor = RunExecutor(run_service, event_log, first_model, checkpointer)
+    first_executor = LangGraphRunExecutor(run_service, event_log, first_model, checkpointer)
     first_job = asyncio.create_task(first_executor.execute_run(run.id))
     await wait_for_text(event_log, run.id, "Becau")
     first_job.cancel()
     await asyncio.wait([first_job])
 
-    await RunExecutor(run_service, event_log, second_model, checkpointer).execute_run(run.id)
+    second_executor = LangGraphRunExecutor(run_service, event_log, second_model, checkpointer)
+    await second_executor.execute_run(run.id)
 
     [request] = second_model.requests
     assert [message.type for message in request] == ["system", "human", "ai", "tool"]
@@ -119,7 +120,7 @@ async def test_model_gets_the_earlier_messages_of_this_chat_only(
         "Other?": [[text("Another answer.")]],
     }
     model = ScriptedChatModel(script=script)
-    executor = RunExecutor(run_service, event_log, model, checkpointer)
+    executor = LangGraphRunExecutor(run_service, event_log, model, checkpointer)
 
     for asked_chat_id, question in (
         (chat_id, "Why?"),
@@ -147,7 +148,7 @@ async def test_nul_characters_of_a_model_do_not_prevent_an_answer(
         "Wh\0at?": [[text("Fin\0ding.")]],
     }
     model = ScriptedChatModel(script=script)
-    await RunExecutor(run_service, event_log, model, checkpointer).execute_run(run.id)
+    await LangGraphRunExecutor(run_service, event_log, model, checkpointer).execute_run(run.id)
 
     assert await read_messages(pool, chat_id) == [("user", "Why?"), ("assistant", "Because.")]
     assert (await read_run(pool, run.id))["status"] == "completed"

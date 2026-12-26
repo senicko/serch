@@ -241,13 +241,13 @@ The worker has no FastAPI, so it connects its classes in a plain function. Short
 ```python
 # cmd/worker.py
 @asynccontextmanager
-async def open_run_executor() -> AsyncGenerator[RunExecutor]:
+async def open_run_executor() -> AsyncGenerator[LangGraphRunExecutor]:
     async with (
         AsyncConnectionPool(...) as pool,
         open_checkpointer(settings.database_url) as checkpointer,
         create_event_log_client(settings.redis_url) as event_log_client,
     ):
-        yield RunExecutor(
+        yield LangGraphRunExecutor(
             run_service=RunService(lambda: PostgresRunUnitOfWork(pool)),
             event_log=RedisEventLog(event_log_client),
             model=create_chat_model(model_settings.openrouter_api_key, model_settings.model_chat),

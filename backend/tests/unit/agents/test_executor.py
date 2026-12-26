@@ -8,7 +8,7 @@ from uuid import UUID
 import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 
-from serch.agents.executor import RunExecutor
+from serch.agents.executor import LangGraphRunExecutor
 from serch.application.runs.ports import EventLog
 from serch.application.runs.service import RunService
 from serch.domain.projects.models import Message
@@ -61,9 +61,9 @@ def event_log(history: History) -> Any:
     return log
 
 
-def create_executor(run_service: Any, event_log: Any, *reply: Any) -> RunExecutor:
+def create_executor(run_service: Any, event_log: Any, *reply: Any) -> LangGraphRunExecutor:
     model = ScriptedChatModel(script={"Why?": [list(reply)]})
-    return RunExecutor(run_service, event_log, model, InMemorySaver())
+    return LangGraphRunExecutor(run_service, event_log, model, InMemorySaver())
 
 
 NEVER = After("the end of the test")
@@ -108,7 +108,7 @@ async def test_message_that_broke_off_is_closed_before_the_run_fails(
 ) -> None:
     attempts = [[text("Becau"), ConnectionError()] for _ in range(3)]
     model = ScriptedChatModel(script={"Why?": attempts})
-    await RunExecutor(run_service, event_log, model, InMemorySaver()).execute_run(RUN_ID)
+    await LangGraphRunExecutor(run_service, event_log, model, InMemorySaver()).execute_run(RUN_ID)
 
     assert history.steps[-3:] == ["TEXT_MESSAGE_END", "fail_run", "RUN_ERROR"]
     assert history.published[-1]["code"] == "run-failed"

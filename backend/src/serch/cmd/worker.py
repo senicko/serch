@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 import dramatiq
 from psycopg_pool import AsyncConnectionPool
 
-from serch.agents.executor import RunExecutor
+from serch.agents.executor import LangGraphRunExecutor
 from serch.application.runs.service import RunService
 from serch.config import ModelSettings, Settings
 from serch.infrastructure.llm.openrouter import create_chat_model
@@ -22,7 +22,7 @@ model_settings = ModelSettings()
 
 
 @asynccontextmanager
-async def open_run_executor() -> AsyncGenerator[RunExecutor]:
+async def open_run_executor() -> AsyncGenerator[LangGraphRunExecutor]:
     """Keep the connections of a worker open, and connect the classes that work on runs."""
 
     async with (
@@ -38,7 +38,7 @@ async def open_run_executor() -> AsyncGenerator[RunExecutor]:
         ) as checkpointer,
         create_event_log_client(settings.redis_url) as event_log_client,
     ):
-        yield RunExecutor(
+        yield LangGraphRunExecutor(
             run_service=RunService(lambda: PostgresRunUnitOfWork(pool)),
             event_log=RedisEventLog(event_log_client),
             model=create_chat_model(model_settings.openrouter_api_key, model_settings.model_chat),

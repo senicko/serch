@@ -40,7 +40,7 @@ class EmptyAnswerError(Exception):
 
 
 @dataclass(frozen=True)
-class RunExecutor:
+class LangGraphRunExecutor:
     """Answers the question of a run and publishes the progress."""
 
     run_service: RunService
