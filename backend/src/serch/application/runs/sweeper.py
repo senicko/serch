@@ -36,7 +36,7 @@ class RunSweeperService:
         async with self.unit_of_work() as uow:
             cancelled_ids = await uow.stalled_run_repo.cancel_abandoned_runs()
             failed_ids = await uow.stalled_run_repo.fail_abandoned_runs(MAX_ATTEMPTS)
-            stalled_ids = await uow.stalled_run_repo.mark_stalled_runs_enqueued(JOB_PATIENCE)
+            stalled_ids = await uow.stalled_run_repo.requeue_stalled_runs(JOB_PATIENCE)
 
             for run_id in stalled_ids:
                 await uow.outbox_repo.add_message(RunJob(run_id=run_id))
@@ -44,7 +44,7 @@ class RunSweeperService:
             await uow.commit()
 
         for run_id in cancelled_ids:
-            logger.info("Run %s was cancelled after its worker had died", run_id)
+            logger.info("Run %s was cancelled after it had lost its worker", run_id)
 
         for run_id in failed_ids:
             logger.error(

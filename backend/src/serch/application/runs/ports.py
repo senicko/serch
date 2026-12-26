@@ -55,7 +55,7 @@ class RunRepo(Protocol):
         Give the run to the caller for the length of `lease` and count the attempt.
 
         Returns:
-            The running run, or None if it is unknown, has ended or is leased by another worker.
+            The running run, or None if it is unknown or not queued.
         """
         ...
 
@@ -96,7 +96,7 @@ class RunRepo(Protocol):
 
     async def release_run(self, run_id: UUID, attempt: int) -> bool:
         """
-        End the lease now, so that another worker can claim the run.
+        Put the run back to queued, so that another worker can claim it.
 
         Returns:
             False if this attempt no longer holds the run. Nothing is changed then.
@@ -195,7 +195,9 @@ class StalledRunRepo(Protocol):
 
     async def cancel_abandoned_runs(self) -> list[UUID]:
         """
-        Cancel the runs whose lease has expired after the user asked to cancel them.
+        Cancel the runs that the user asked to cancel and that no worker holds.
+
+        Their lease has expired, or a stopping worker has handed them over.
 
         Returns:
             The IDs of the cancelled runs.
@@ -207,19 +209,16 @@ class StalledRunRepo(Protocol):
         End the runs whose lease has expired and that `max_attempts` workers have claimed.
 
         They get the error code `too-many-attempts`. Runs that the user asked to cancel are left
-        out, and so are runs that a stopping worker has handed over.
+        out.
 
         Returns:
             The IDs of the failed runs.
         """
         ...
 
-    async def mark_stalled_runs_enqueued(self, patience: timedelta) -> list[UUID]:
+    async def requeue_stalled_runs(self, patience: timedelta) -> list[UUID]:
         """
-        Note that new jobs are written now for the runs that need one.
-
-        A run needs a new job when its lease has expired since its last job was written, or when it
-        has waited for a worker longer than `patience`.
+        Queue the runs again whose lease has expired or that were queued longer than `patience`.
 
         Returns:
             The IDs of these runs. Each needs a job in the same transaction.

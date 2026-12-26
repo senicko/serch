@@ -134,8 +134,7 @@ class PostgresRunRepo:
         sql = """
         UPDATE runs
         SET status = 'running', attempt = attempt + 1, lease_expires_at = now() + %s
-        WHERE id = %s
-            AND (status = 'queued' OR (status = 'running' AND lease_expires_at <= now()))
+        WHERE id = %s AND status = 'queued'
         RETURNING id, chat_id, graph_thread_id, workflow, workflow_version, status, attempt
         """
 
@@ -196,7 +195,7 @@ class PostgresRunRepo:
 
     async def release_run(self, run_id: UUID, attempt: int) -> bool:
         sql = """
-        UPDATE runs SET lease_expires_at = now(), enqueued_at = now()
+        UPDATE runs SET status = 'queued', lease_expires_at = NULL, enqueued_at = now()
         WHERE id = %s AND status = 'running' AND attempt = %s
         """
 

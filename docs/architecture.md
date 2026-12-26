@@ -885,7 +885,8 @@ flowchart LR
 ```mermaid
 stateDiagram-v2
     [*] --> queued
-    queued --> running
+    queued --> running: worker claims it
+    running --> queued: worker died or handed it over
     queued --> cancelled: user cancels
     running --> completed
     running --> interrupted: waits for the user
@@ -897,7 +898,7 @@ stateDiagram-v2
     failed --> [*]
 ```
 
-`completed`, `interrupted`, `cancelled` and `failed` never change again. Continuing always creates a new run with the same `graph_thread_id`. A partial unique index allows one `queued` or `running` run per chat, because LangGraph does not lock threads.
+A run is `running` only while a worker holds its lease. If the worker dies, the run becomes `queued` again when the sweeper notices it, after about 35 seconds at most. `completed`, `interrupted`, `cancelled` and `failed` never change again. Continuing always creates a new run with the same `graph_thread_id`. A partial unique index allows one `queued` or `running` run per chat, because LangGraph does not lock threads.
 
 | What happens                                 | What we do                                                                         | Same run? |
 | -------------------------------------------- | ---------------------------------------------------------------------------------- | --------- |
@@ -909,11 +910,11 @@ stateDiagram-v2
 
 ### Claiming a run
 
-1. The worker claims a run that is `queued`, or `running` with an expired lease. In one `UPDATE` it sets a new lease and increases `attempt`.
+1. The worker claims a run that is `queued`. In one `UPDATE` it makes the run `running`, sets a lease and increases `attempt`.
 2. While it works, it renews the lease every few seconds. The same query tells it whether the user cancelled the run.
-3. On shutdown it stops the graph. Then it ends its lease and writes an outbox message in one transaction, so that another worker continues at once. A job that arrives during shutdown goes back to the queue unclaimed.
-4. If it cannot renew its lease, it stops. It may save an answer only while `attempt` is still its own.
-5. The sweeper finds runs whose lease expired, or that have been `queued` for more than five minutes, and writes a new outbox message for each. It notes the time, so a run that only waits for a free worker is not queued again on every pass. After three attempts it marks the run `failed`, unless the last worker handed the run over. If the user cancelled a run whose worker died, it marks the run `cancelled`.
+3. On shutdown it stops the graph. Then it puts the run back to `queued` and writes an outbox message in one transaction, so that another worker continues at once. A job that arrives during shutdown goes back to the queue unclaimed.
+4. If it cannot renew its lease, it stops. It may save an answer only while the run is `running` and `attempt` is still its own.
+5. The sweeper looks for runs without a worker. A run whose lease expired becomes `queued` again and gets a new outbox message, or `failed` after three attempts. A run that has been `queued` for more than five minutes also gets a new message, because its job may be lost. If the user asked to cancel a run that no worker holds, the sweeper marks it `cancelled`. Its partial answer is then not saved, because only a worker copies the events to Postgres.
 
 Dramatiq only delivers the job. Its own retries are off for runs, because our table already decides. Its recovery of dead workers is not enough: it can take many minutes and does not count attempts. Its time limit cancels a job and allows it only a second to clean up, so our own deadline stops the graph and Dramatiq's limit is set well above it.
 

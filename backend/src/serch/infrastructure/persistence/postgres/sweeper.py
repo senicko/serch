@@ -16,9 +16,8 @@ class PostgresStalledRunRepo:
     async def cancel_abandoned_runs(self) -> list[UUID]:
         sql = """
         UPDATE runs SET status = 'cancelled', lease_expires_at = NULL, ended_at = now()
-        WHERE status = 'running'
-            AND lease_expires_at <= now()
-            AND cancel_requested_at IS NOT NULL
+        WHERE cancel_requested_at IS NOT NULL
+            AND (status = 'queued' OR (status = 'running' AND lease_expires_at <= now()))
         RETURNING id
         """
 
@@ -37,7 +36,6 @@ class PostgresStalledRunRepo:
             ended_at = now()
         WHERE status = 'running'
             AND lease_expires_at <= now()
-            AND lease_expires_at > enqueued_at
             AND cancel_requested_at IS NULL
             AND attempt >= %s
         RETURNING id
@@ -48,20 +46,16 @@ class PostgresStalledRunRepo:
 
             return await cursor.fetchall()
 
-    async def mark_stalled_runs_enqueued(self, patience: timedelta) -> list[UUID]:
+    async def requeue_stalled_runs(self, patience: timedelta) -> list[UUID]:
         sql = """
-        UPDATE runs SET enqueued_at = now()
-        WHERE (status = 'queued' AND enqueued_at <= now() - %(patience)s)
-            OR (
-                status = 'running'
-                AND lease_expires_at <= now()
-                AND (enqueued_at < lease_expires_at OR enqueued_at <= now() - %(patience)s)
-            )
+        UPDATE runs SET status = 'queued', lease_expires_at = NULL, enqueued_at = now()
+        WHERE (status = 'running' AND lease_expires_at <= now())
+            OR (status = 'queued' AND enqueued_at <= now() - %s)
         RETURNING id
         """
 
         async with self._connection.cursor(row_factory=scalar_row) as cursor:
-            await cursor.execute(sql, {"patience": patience})
+            await cursor.execute(sql, (patience,))
 
             return await cursor.fetchall()
 

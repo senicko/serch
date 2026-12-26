@@ -13,7 +13,7 @@ from serch.domain.runs.errors import (
     RunLostError,
 )
 from serch.domain.runs.models import Run, Workflow
-from tests.integration.support.runs import expire_lease, read_messages, read_outbox, read_run
+from tests.integration.support.runs import read_messages, read_outbox, read_run
 
 SINGLE = Workflow("single", 1)
 EVENTS = [{"type": "RUN_STARTED"}]
@@ -70,20 +70,6 @@ async def test_run_id_of_another_chat_is_refused(
     assert await read_messages(pool, other_chat.id) == []
 
 
-async def test_only_an_expired_lease_lets_another_worker_take_over(
-    run_service: RunService, pool: AsyncConnectionPool, ada_id: UUID, chat_id: UUID
-) -> None:
-    first = await start_and_claim(run_service, ada_id, chat_id)
-    assert await run_service.claim_run(first.id) is None
-
-    await expire_lease(pool, first.id)
-    await run_service.renew_lease(first)
-    assert await run_service.claim_run(first.id) is None
-
-    await expire_lease(pool, first.id)
-    assert await run_service.claim_run(first.id) is not None
-
-
 @pytest.mark.parametrize(
     "use_run",
     [
@@ -102,7 +88,7 @@ async def test_worker_that_lost_its_run_cannot_change_it(
     use_run: Callable[[RunService, Run], Awaitable[object]],
 ) -> None:
     lost = await start_and_claim(run_service, ada_id, chat_id)
-    await expire_lease(pool, lost.id)
+    await run_service.release_run(lost)
     current = await run_service.claim_run(lost.id)
     assert current is not None
     before = await read_run(pool, lost.id)
