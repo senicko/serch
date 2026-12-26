@@ -43,7 +43,7 @@ export function createPendingAnswer() {
   };
 }
 
-/** Replaces `fetch` with answers by route. The answers may be changed later. */
+/** Replaces `fetch` with answers by route, which may be changed later. */
 export function stubApi(answers: Record<string, Answer>) {
   const requests: ApiRequest[] = [];
 

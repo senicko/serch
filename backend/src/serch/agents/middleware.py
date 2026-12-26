@@ -21,10 +21,10 @@ logger = logging.getLogger(__name__)
 
 def describe_tool_error(error: Exception, request: ToolCallRequest) -> str:
     """
-    Return what the model is told about a failed tool call.
+    Describe a failed tool call to the model.
 
-    A tool raises `ToolException` with a message for the model. Any other error is logged, and the
-    model learns only that the tool failed.
+    Returns:
+        The message of a `ToolException`, or a general message for any other error.
     """
 
     if isinstance(error, ToolException):
@@ -36,13 +36,7 @@ def describe_tool_error(error: Exception, request: ToolCallRequest) -> str:
 
 
 def create_common_middleware() -> list[AgentMiddleware[Any, None, Any]]:
-    """
-    Create the middleware of every agent.
-
-    A failed model call is repeated twice, unless repeating cannot help. If it still fails, or the
-    agent calls the model more than `MAX_MODEL_CALLS` times, running the graph raises an error. A
-    failed tool call becomes an error result that the model can react to.
-    """
+    """Create the middleware that every agent uses to handle errors and limit its model calls."""
 
     return [
         ModelRetryMiddleware(max_retries=2, on_failure="error"),
@@ -55,9 +49,11 @@ def create_tool_call_limit(
     max_calls: int, tool_name: str | None = None
 ) -> AgentMiddleware[Any, None, Any]:
     """
-    Create a limit on the calls of one tool, or of all tools together.
+    Create a limit on how often an agent can call its tools.
 
-    Calls above the limit get an error result, so the model can still answer with what it knows.
+    Args:
+        max_calls: How many calls are allowed. Any further call gets an error result.
+        tool_name: The tool to limit, or None to limit all tools together.
     """
 
     return ToolCallLimitMiddleware(tool_name=tool_name, thread_limit=max_calls)

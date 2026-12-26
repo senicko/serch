@@ -24,10 +24,7 @@ interface ChatProps {
   runs: Run[];
 }
 
-/**
- * Shows the questions and answers of a chat and asks for the next question.
- * A new question moves to the top, and its answer grows below it.
- */
+/** Shows the questions and answers of a chat and asks for the next question. */
 export function Chat({ chatId, runs }: ChatProps) {
   const sendMutation = useRunConnection(chatId, runs);
 

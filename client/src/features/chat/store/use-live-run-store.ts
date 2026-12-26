@@ -15,7 +15,7 @@ interface LiveRun {
 }
 
 interface LiveRunState {
-  /** Null until the open chat follows a run. An ended run stays until another one replaces it. */
+  /** The run that the open chat followed last, or null if there was none. */
   liveRun: LiveRun | null;
   /** Shows a run from its first event, replacing an earlier one. */
   setLiveRun(runId: string): void;

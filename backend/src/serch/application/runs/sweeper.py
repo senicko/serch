@@ -16,22 +16,12 @@ logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class RunSweeperService:
-    """
-    Repairs what workers leave behind when they die.
-
-    Several relays may sweep at the same time.
-    """
+    """Repairs what workers leave behind when they die, safely alongside other relays."""
 
     unit_of_work: Callable[[], SweeperUnitOfWork]
 
     async def sweep_runs(self) -> None:
-        """
-        End or queue again every run that is not progressing.
-
-        A run whose worker died is cancelled if the user asked for it. Otherwise it fails after its
-        third attempt, and is queued again before that. A run that has waited for a worker for five
-        minutes is also queued again, because its job may be lost.
-        """
+        """End or queue again every run that is not progressing."""
 
         async with self.unit_of_work() as uow:
             cancelled_ids = await uow.stalled_run_repo.cancel_abandoned_runs()
@@ -57,9 +47,6 @@ class RunSweeperService:
     async def delete_unneeded_checkpoints(self) -> int:
         """
         Delete one batch of checkpoints that no run will continue from.
-
-        Checkpoints are kept for seven days after the last run of their graph thread has ended.
-        Those of a deleted chat are not kept.
 
         Returns:
             The number of graph threads whose checkpoints were deleted. Zero means none is left.

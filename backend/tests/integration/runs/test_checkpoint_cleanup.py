@@ -35,7 +35,12 @@ async def run(
 
 
 async def is_cleaned_up(run_sweeper_service: RunSweeperService, pool: AsyncConnectionPool) -> bool:
-    """Clean up once. Return whether all checkpoints are gone. Fails if only a part is."""
+    """
+    Clean up once and check that either all checkpoints or none were deleted.
+
+    Returns:
+        Whether all checkpoints are gone.
+    """
 
     await run_sweeper_service.delete_unneeded_checkpoints()
     count = len(await read_checkpoint_threads(pool))

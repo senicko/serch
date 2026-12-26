@@ -10,13 +10,14 @@ from serch.domain.runs.models import Run, RunEnd, RunErrorCode, RunEvent, RunWit
 
 
 class RunRepo(Protocol):
-    """Runs and the messages they add to a chat. Never commits."""
+    """Reads and changes runs and the messages they add to a chat."""
 
     async def lock_chat(self, user_id: UUID, chat_id: UUID) -> bool:
         """
         Keep a chat from being deleted until the transaction ends.
 
-        Waits for a concurrent deletion of the chat to end. Return whether the user has such a chat.
+        Returns:
+            Whether the user has such a chat.
         """
         ...
 
@@ -113,11 +114,7 @@ class RunRepo(Protocol):
 
 
 class RunUnitOfWork(Protocol):
-    """
-    Transaction over runs, their messages and the outbox.
-
-    Changes are saved only by `commit`. Leaving the block rolls back everything else.
-    """
+    """Transaction over runs, their messages and the outbox that is rolled back unless committed."""
 
     @property
     def run_repo(self) -> RunRepo: ...
@@ -141,17 +138,12 @@ class EventLog(Protocol):
     """
     Live events of runs, in the order they happened.
 
-    A log can be read from its first event while a worker still appends to it. It is a copy for
-    readers and may be lost. Postgres keeps the events of ended runs.
-
     Every method raises `EventLogUnavailableError` if the log cannot be reached.
     """
 
     async def open(self, run: Run) -> list[RunEvent]:
         """
-        Take over the log for this attempt of the run.
-
-        Later calls of `append` by an earlier attempt are refused.
+        Take over the log for this attempt, so that earlier attempts can no longer append to it.
 
         Returns:
             The events that earlier attempts have appended.
@@ -163,9 +155,7 @@ class EventLog(Protocol):
 
     async def append(self, run: Run, events: Sequence[RunEvent]) -> None:
         """
-        Add events to the end of the log.
-
-        Does nothing if the log no longer exists, so that a log never starts in the middle.
+        Add events to the end of the log, if it still exists.
 
         Raises:
             RunLostError: A later attempt has opened the log. Nothing is added.
@@ -174,30 +164,24 @@ class EventLog(Protocol):
 
     def follow(self, run_id: UUID) -> AsyncGenerator[list[RunEvent]]:
         """
-        Yield all events from the first one, then new ones as they are appended.
+        Yield all events from the first one, then new ones until the caller stops reading.
 
-        Yields an empty list when nothing was added for a few seconds, so that the caller can check
-        whether the run is still alive. Never ends by itself.
+        Yields:
+            The next events, or an empty list if none was added for a few seconds.
         """
         ...
 
     async def expire(self, run_id: UUID) -> None:
-        """
-        Delete the log after readers had time to finish.
-
-        A worker that still appends to the log keeps it from being deleted.
-        """
+        """Delete the log after readers had time to finish, unless a worker still appends to it."""
         ...
 
 
 class StalledRunRepo(Protocol):
-    """Runs of all users that no worker is working on. Never commits."""
+    """Ends or queues again the runs of all users that no worker is working on."""
 
     async def cancel_abandoned_runs(self) -> list[UUID]:
         """
         Cancel the runs that the user asked to cancel and that no worker holds.
-
-        Their lease has expired, or a stopping worker has handed them over.
 
         Returns:
             The IDs of the cancelled runs.
@@ -206,13 +190,10 @@ class StalledRunRepo(Protocol):
 
     async def fail_abandoned_runs(self, max_attempts: int) -> list[UUID]:
         """
-        End the runs whose lease has expired and that `max_attempts` workers have claimed.
-
-        They get the error code `too-many-attempts`. Runs that the user asked to cancel are left
-        out.
+        Fail the runs whose lease has expired and that `max_attempts` workers have claimed.
 
         Returns:
-            The IDs of the failed runs.
+            The IDs of the failed runs, which never include runs that the user asked to cancel.
         """
         ...
 
@@ -227,14 +208,16 @@ class StalledRunRepo(Protocol):
 
 
 class CheckpointRepo(Protocol):
-    """Saved states of graph threads. Never commits."""
+    """Deletes the saved states of graph threads."""
 
     async def delete_unneeded_checkpoints(self, retention: timedelta, limit: int) -> int:
         """
-        Delete the checkpoints of up to `limit` graph threads that will not be continued.
+        Delete the checkpoints of graph threads that will not be continued.
 
-        These are the threads whose last run ended longer than `retention` ago, and those whose
-        chat was deleted.
+        Args:
+            retention: How long checkpoints are kept after the last run of their graph thread,
+                unless the chat is deleted.
+            limit: The largest number of graph threads to clean up.
 
         Returns:
             The number of graph threads whose checkpoints were deleted.
@@ -244,9 +227,7 @@ class CheckpointRepo(Protocol):
 
 class SweeperUnitOfWork(Protocol):
     """
-    Transaction over stalled runs, checkpoints and the outbox.
-
-    Changes are saved only by `commit`. Leaving the block rolls back everything else.
+    Transaction over stalled runs, checkpoints and the outbox that is rolled back unless committed.
     """
 
     @property

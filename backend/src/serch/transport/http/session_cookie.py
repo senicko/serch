@@ -15,7 +15,7 @@ class SessionCookie:
     """
     Whether the cookie is limited to HTTPS and to the exact host that set it.
 
-    Browsers based on WebKit refuse secure cookies on `http://localhost`.
+    This must be False on `http://localhost`, where WebKit browsers refuse secure cookies.
     """
 
     @property

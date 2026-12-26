@@ -38,9 +38,7 @@ async def open_pool(
     settings: Annotated[Settings, Depends(get_settings, scope="lifespan")],
 ) -> AsyncGenerator[AsyncConnectionPool]:
     """
-    Keep a database pool open while the app runs.
-
-    The app also starts while the database is unavailable.
+    Keep a database pool open while the app runs, even if the database is unavailable at the start.
     """
 
     async with AsyncConnectionPool(
@@ -59,11 +57,7 @@ PoolDep = Annotated[AsyncConnectionPool, Depends(open_pool, scope="lifespan")]
 async def open_redis(
     settings: Annotated[Settings, Depends(get_settings, scope="lifespan")],
 ) -> AsyncGenerator[Redis]:
-    """
-    Keep a Redis client open while the app runs.
-
-    The app also starts while Redis is unavailable.
-    """
+    """Keep a Redis client open while the app runs, even if Redis is unavailable at the start."""
 
     async with create_event_log_client(settings.redis_url) as redis:
         yield redis

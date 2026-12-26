@@ -34,7 +34,7 @@ export interface ToolCallStep extends StepFields {
   result?: string;
 }
 
-/** A researcher. It takes the place and the ID of the tool call that started it. */
+/** A researcher, in the place and with the ID of the tool call that started it. */
 export interface ResearcherStep extends StepFields {
   type: "researcher";
   subagentRunId: string;
@@ -106,7 +106,8 @@ export function getRunActivity(events: AGUIEvent[]): RunActivity {
 
 /**
  * Separates the answer from the steps that led to it.
- * The answer is the last text, unless a tool call or researcher came after it.
+ *
+ * @returns The last text as the answer, unless a tool call or researcher came after it.
  */
 export function splitAnswer(steps: Step[]): {
   steps: Step[];

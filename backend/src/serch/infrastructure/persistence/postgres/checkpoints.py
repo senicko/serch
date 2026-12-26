@@ -11,12 +11,7 @@ from psycopg_pool import AsyncConnectionPool
 async def open_checkpointer(
     database_url: str, max_pool_size: int
 ) -> AsyncGenerator[AsyncPostgresSaver]:
-    """
-    Keep a connection pool open for LangGraph, which saves the progress of graph threads with it.
-
-    The connections have the settings that `AsyncPostgresSaver` requires, and use the tables in the
-    `langgraph` schema.
-    """
+    """Open the checkpointer with which LangGraph saves the progress of graph threads."""
 
     async with AsyncConnectionPool(
         database_url,

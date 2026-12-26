@@ -38,12 +38,7 @@ never claim that you did. Say what you do not know instead of guessing.
 def build_research_graph(
     model: BaseChatModel, checkpointer: BaseCheckpointSaver | None = None
 ) -> CompiledStateGraph:
-    """
-    Build the `research` workflow, in which a coordinator can give parts of the question away.
-
-    Researchers save their steps with the checkpointer of the coordinator. After a crash, finished
-    ones do not run again and the others continue.
-    """
+    """Build the `research` workflow, in which a coordinator can give parts of the question away."""
 
     return create_agent(
         model,

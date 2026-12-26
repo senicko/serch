@@ -34,7 +34,7 @@ interface StepListProps {
   onToggle: () => void;
 }
 
-/** Shows what an agent did, one line for each step. A line opens to its details. */
+/** Shows what an agent did, with one line for each step that opens to its details. */
 export function StepList({ steps, onToggle }: StepListProps) {
   return (
     <Trace className="gap-3">
@@ -194,7 +194,7 @@ function StepTitle({ icon: Icon, status, title }: StepTitleProps) {
   );
 }
 
-/** Shows what went into or came out of a tool. JSON is indented, other text stays as it is. */
+/** Shows what went into or came out of a tool, with JSON indented. */
 function ToolText({ title, text }: { title: string; text: string }) {
   const json = formatJson(text);
 

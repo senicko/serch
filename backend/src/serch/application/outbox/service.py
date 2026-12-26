@@ -11,7 +11,7 @@ BATCH_SIZE = 100
 
 @dataclass(frozen=True)
 class OutboxService:
-    """Moves jobs from the outbox to the queue. Several relays may do this at the same time."""
+    """Moves jobs from the outbox to the queue, safely alongside other relays."""
 
     unit_of_work: Callable[[], OutboxUnitOfWork]
     job_queue: JobQueue
@@ -19,9 +19,6 @@ class OutboxService:
     async def deliver_messages(self) -> int:
         """
         Add the jobs of the oldest messages to the queue, then delete these messages.
-
-        A job is added again if its message could not be deleted. If the queue fails, the messages
-        that are left can be delivered once their claim has run out.
 
         Returns:
             How many messages were delivered. Zero means that none is waiting.

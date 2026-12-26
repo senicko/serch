@@ -43,7 +43,7 @@ def create_chunk(text: str = "", finish_reason: str | None = None, **fields: obj
 async def run_fake_openrouter(
     body: Sequence[bytes], status: int = 200
 ) -> AsyncGenerator[FakeOpenRouter]:
-    """Run the server until the block ends. It closes the connection after the last part."""
+    """Run a server that closes the connection after the last part, until the block ends."""
 
     fake = FakeOpenRouter()
     content_type = "text/event-stream" if status == 200 else "application/json"

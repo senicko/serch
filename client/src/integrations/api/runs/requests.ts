@@ -38,10 +38,10 @@ export const listRuns = (chatId: string) =>
     .request<{ runs: Run[] }>("GET", `/chats/${chatId}/runs`)
     .then((answer) => answer.runs);
 
-/** Every event of a run from the first to the last. Waits for the end of an active run. */
+/** Every event of a run from the first to the last, once the run has ended. */
 export const listRunEvents = (chatId: string, runId: string) =>
   new RunAgent({ chatId, runId }).follow();
 
-/** Asks for a run to end. The run ends a little later, which its events tell. */
+/** Asks for a run to end, without waiting until it has ended. */
 export const cancelRun = (runId: string) =>
   api.request<void>("POST", `/runs/${runId}/cancel`);

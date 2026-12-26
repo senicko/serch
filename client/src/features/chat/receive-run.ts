@@ -14,20 +14,14 @@ import { useLiveRunStore } from "./store/use-live-run-store";
 /** How long events are collected before they are shown together. */
 const SHOW_EVENTS_MS = 50;
 
-/**
- * How long the first events of a connection are collected. A connection begins with everything
- * that has happened so far, which should replace what is shown at once and not grow again.
- */
+/** How long the first events of a connection are collected before they are shown together. */
 const SHOW_FIRST_EVENTS_MS = 300;
 
 /**
- * Reads the events of a run into the live run store, a few at a time.
+ * Reads the events of a run into the live run store, and its result into the query cache.
  *
- * When the run ends, its result goes into the query cache, so that the page can change from the
- * live run to the stored one without a gap. The runs of the chat are loaded again in any case.
- *
- * @param readEvents Starts reading and resolves with all events after the last one. Its error is
- * passed on.
+ * @param readEvents Starts reading and resolves with all events after the last one.
+ * @throws The error of `readEvents`.
  */
 export async function receiveRun(
   queryClient: QueryClient,
@@ -72,10 +66,7 @@ export async function receiveRun(
   }
 }
 
-/**
- * Adds a run that the server has just accepted to the cached runs of its chat.
- * A list that is loading is dropped, because it may have been read before the run was saved.
- */
+/** Adds a run that the server has just accepted to the cached runs of its chat. */
 export function addQueuedRun(
   queryClient: QueryClient,
   chatId: string,
@@ -90,6 +81,7 @@ export function addQueuedRun(
     messages: [{ id: runId, role: "user", content: question }],
   };
 
+  // A list that is loading may have been read before the run was saved.
   void queryClient.cancelQueries(runsQueryOptions(chatId));
   queryClient.setQueryData(runsQueryOptions(chatId).queryKey, (runs = []) => [
     ...runs.filter(({ id }) => id !== runId),

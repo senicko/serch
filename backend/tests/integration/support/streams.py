@@ -13,7 +13,7 @@ from serch.domain.runs.models import RunEvent
 
 
 def parse_events(body: str) -> list[RunEvent]:
-    """Return the events of a server-sent event stream. Comments are left out."""
+    """Return the events of a server-sent event stream, without its comments."""
 
     frames = [frame for frame in body.split("\n\n") if frame and not frame.startswith(":")]
     return [json.loads(frame.removeprefix("data: ")) for frame in frames]
@@ -23,8 +23,6 @@ def parse_events(body: str) -> list[RunEvent]:
 async def open_run_stream(app: ASGIApp, client: AsyncClient, run_id: UUID) -> AsyncGenerator[None]:
     """
     Keep the event stream of a run open, as a browser does, and disconnect at the end of the block.
-
-    `AsyncClient` cannot do this, because it returns a response only when the app has finished it.
 
     Raises:
         TimeoutError: The app did not stop within a second after the disconnect.

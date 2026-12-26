@@ -50,15 +50,13 @@ class LangGraphRunExecutor:
 
     async def execute_run(self, run_id: UUID) -> None:
         """
-        Work on a run until it ends.
+        Work on a run until it ends, continuing from its last checkpoint if there is one.
 
-        Does nothing if the run has ended or another worker holds it. If an earlier worker left the
-        run unfinished, the work continues from the last checkpoint.
+        Does nothing if the run has ended or another worker holds it.
 
-        The work can also stop before the run ends, and another worker then continues it.
-
-        - If this call is cancelled, the run is queued again at once.
-        - If the event log is unavailable, the sweeper queues the run after its lease has expired.
+        Raises:
+            asyncio.CancelledError: The call was cancelled. The run is queued again for another
+                worker.
         """
 
         run = await self.run_service.claim_run(run_id)
@@ -115,7 +113,7 @@ class LangGraphRunExecutor:
 
     async def _answer_question(self, run: Run, event_writer: RunEventWriter) -> str:
         """
-        Return the answer of the graph, which is stopped as soon as the run may not go on.
+        Run the graph and return its answer.
 
         Raises:
             RunCancelledError: The user asked to cancel the run.
@@ -148,9 +146,7 @@ class LangGraphRunExecutor:
 
     async def _renew_lease_until_cancelled(self, run: Run) -> None:
         """
-        Renew the lease again and again. Return when the user has asked to cancel the run.
-
-        A renewal that fails is repeated, because the lease lasts much longer than one interval.
+        Renew the lease regularly until the user asks to cancel the run.
 
         Raises:
             RunLostError: Another worker has taken over the run.
@@ -172,8 +168,6 @@ class LangGraphRunExecutor:
     async def _stream_graph(self, run: Run, event_writer: RunEventWriter) -> str:
         """
         Run the graph to its end, publish what it does and return the answer.
-
-        NUL characters are removed from the answer, because Postgres cannot store them.
 
         Raises:
             EmptyAnswerError: The graph ended without an answer.

@@ -14,8 +14,8 @@ def merge_deltas(events: Sequence[BaseEvent]) -> list[BaseEvent]:
     """
     Join the deltas of each message, reasoning message and tool call into one event.
 
-    The joined event takes the place of the first delta. It has the metadata of all its deltas, and
-    the latest value of a key counts.
+    Returns:
+        The events in their original order, with each joined event in place of its first delta.
     """
 
     merged: list[BaseEvent] = []

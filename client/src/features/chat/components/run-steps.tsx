@@ -23,7 +23,7 @@ interface RunStepsProps {
   /** Whether the run is still waiting for its first event. */
   isQueued: boolean;
   hasAnswer: boolean;
-  /** What the user chose. Until then the steps are open while they lead to an answer. */
+  /** What the user chose, or undefined to open the steps only while they lead to an answer. */
   isOpen: boolean | undefined;
   onOpenChange: (isOpen: boolean) => void;
   /** Whether loading the steps has failed. */
@@ -31,7 +31,7 @@ interface RunStepsProps {
   onRetry: () => void;
 }
 
-/** Shows how an answer comes about, or came about. It is one line that opens to the steps. */
+/** Shows how an answer comes about, as one line that opens to the steps. */
 export function RunSteps({
   steps,
   isLive,

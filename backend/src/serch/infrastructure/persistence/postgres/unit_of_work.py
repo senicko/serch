@@ -7,11 +7,10 @@ from psycopg_pool import AsyncConnectionPool
 
 class UnitOfWork:
     """
-    A database transaction, used as an async context manager.
+    A database transaction that is rolled back unless committed, used as an async context manager.
 
-    Changes are saved only by `commit`. Leaving the block rolls back everything else.
-    Subclasses create their repositories in `__aenter__`. Instances must not be shared between
-    asyncio tasks or nested.
+    Subclasses create their repositories in `__aenter__`. Instances must not be nested or shared
+    between asyncio tasks.
     """
 
     connection: AsyncConnection

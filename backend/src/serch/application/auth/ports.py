@@ -13,7 +13,7 @@ class Mailer(Protocol):
 
 
 class AuthRepo(Protocol):
-    """Login codes, sessions and users. Never commits."""
+    """Reads and changes login codes, sessions and users."""
 
     async def lock_email(self, email: str) -> None:
         """Block other transactions that lock the same email until this one ends."""
@@ -56,11 +56,7 @@ class AuthRepo(Protocol):
 
 
 class AuthUnitOfWork(Protocol):
-    """
-    Transaction over login codes, sessions and users.
-
-    Changes are saved only by `commit`. Leaving the block rolls back everything else.
-    """
+    """Transaction over login codes, sessions and users that is rolled back unless committed."""
 
     @property
     def auth_repo(self) -> AuthRepo: ...

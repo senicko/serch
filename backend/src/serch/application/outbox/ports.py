@@ -22,22 +22,22 @@ class OutboxMessage:
 
 
 class OutboxRepo(Protocol):
-    """Jobs waiting to be added to the queue. Never commits."""
+    """Reads and changes the jobs that wait to be added to the queue."""
 
     async def add_message(self, job: RunJob) -> None:
-        """
-        Store a job that is delivered at least once after the transaction is committed.
-
-        The commit wakes the relays.
-        """
+        """Store a job that is delivered at least once after the transaction is committed."""
         ...
 
     async def claim_messages(self, limit: int, duration: timedelta) -> list[OutboxMessage]:
         """
         Reserve up to `limit` of the oldest messages for the caller.
 
-        Messages that another relay has claimed are left out until its claim runs out. So are jobs
-        of a kind that this version does not know.
+        Args:
+            limit: The largest number of messages to reserve.
+            duration: How long other relays cannot claim the messages.
+
+        Returns:
+            The messages, without those of another relay and those with an unknown kind of job.
         """
         ...
 
@@ -47,11 +47,7 @@ class OutboxRepo(Protocol):
 
 
 class OutboxUnitOfWork(Protocol):
-    """
-    Transaction over the outbox.
-
-    Changes are saved only by `commit`. Leaving the block rolls back everything else.
-    """
+    """Transaction over the outbox that is rolled back unless committed."""
 
     @property
     def outbox_repo(self) -> OutboxRepo: ...
@@ -72,5 +68,10 @@ class JobQueue(Protocol):
     """Queue from which workers take their jobs."""
 
     async def enqueue(self, job: RunJob) -> None:
-        """Add a job. If this raises, the job may or may not have been added."""
+        """
+        Add a job to the queue.
+
+        Raises:
+            Exception: The queue did not confirm the job, which may have been added anyway.
+        """
         ...

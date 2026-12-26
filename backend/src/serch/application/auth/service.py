@@ -71,9 +71,6 @@ class AuthService:
         """
         Exchange a code for a session, creating the user on first login.
 
-        Every call counts towards the attempt limit of the code. Concurrent calls for the same
-        login ID run one at a time.
-
         Returns:
             The new session, or None if the code is wrong, used, expired or out of attempts.
         """
@@ -104,7 +101,7 @@ class AuthService:
             return await uow.auth_repo.find_session_user(hash_session_token(token))
 
     async def log_out(self, token: str) -> None:
-        """Delete the session. Does nothing if it does not exist."""
+        """Delete the session, if it exists."""
 
         async with self.unit_of_work() as uow:
             await uow.auth_repo.delete_session(hash_session_token(token))

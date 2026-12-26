@@ -23,11 +23,7 @@ class Settings(BaseSettings):
     smtp_port: int
     mail_from: str
     app_origin: str = Field(pattern=r"^(https://[^/]+|http://localhost(:[0-9]+)?)$")
-    """
-    Browser origin allowed to call the API, for example `https://app.example.com`.
-
-    Plain HTTP is accepted only for `localhost`.
-    """
+    """Browser origin allowed to call the API, for example `https://app.example.com`."""
     is_api_reference_enabled: bool = False
     """Whether anyone who can reach the API may open `/docs` and `/openapi.json`."""
     app_database_pool_size: int = Field(default=10, ge=1)
@@ -43,8 +39,6 @@ class Settings(BaseSettings):
 class ModelSettings(BaseSettings):
     """
     Settings for processes that call language models, read like `Settings`.
-
-    The web process does not call models, so it runs without them.
 
     Raises:
         ValidationError: A value is missing or invalid.

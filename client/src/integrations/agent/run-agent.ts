@@ -21,18 +21,10 @@ interface RunAgentConfig {
   runId: string;
 }
 
-/**
- * Receives the events of a run in order.
- * After a lost connection they all come again, beginning with another `RUN_STARTED`.
- */
+/** Receives the events of a run in order, again from `RUN_STARTED` after a lost connection. */
 export type RunEventHandler = (event: AGUIEvent) => void;
 
-/**
- * Connects to one run and reads its events until the run ends.
- *
- * A lost connection is opened again. Every connection receives all events from the first one,
- * because the server joins the pieces of a text once the run has ended.
- */
+/** Connects to one run and reads its events until the run ends, even if the connection is lost. */
 export class RunAgent extends HttpAgent {
   readonly runId: string;
   /** Whether `disconnect` was called. */
@@ -47,11 +39,12 @@ export class RunAgent extends HttpAgent {
   }
 
   /**
-   * Starts the run with a question and follows it. Resolves with all events after the last one,
-   * or early after `disconnect`. Rejects with ApiError if the server refuses the question, and if
-   * the connection stays lost.
+   * Starts the run with a question and follows it to its end.
    *
    * @param onAccepted Called once the server has saved the question.
+   * @returns All events of the run, or those received so far after `disconnect`.
+   * @throws ApiError if the server refuses the question, or the last error if the connection stays
+   * lost.
    */
   async start(
     question: string,
@@ -77,8 +70,10 @@ export class RunAgent extends HttpAgent {
   }
 
   /**
-   * Follows an existing run from its first event. Resolves with all events after the last one, or
-   * early after `disconnect`. Rejects if the server does not know the run or the connection stays
+   * Follows an existing run from its first event to its end.
+   *
+   * @returns All events of the run, or those received so far after `disconnect`.
+   * @throws ApiError if the server does not know the run, or the last error if the connection stays
    * lost.
    */
   async follow(onEvent?: RunEventHandler): Promise<AGUIEvent[]> {
@@ -90,7 +85,7 @@ export class RunAgent extends HttpAgent {
     );
   }
 
-  /** Closes the connection. The run goes on. */
+  /** Closes the connection without ending the run. */
   disconnect(): void {
     this.isDisconnected = true;
     // Detaching first keeps the library from reporting the closed connection as a failed run.
@@ -98,7 +93,7 @@ export class RunAgent extends HttpAgent {
     this.abortRun();
   }
 
-  /** Opens the events of the run. The library calls this in `connectAgent`. */
+  /** Opens the events of the run for `connectAgent`. */
   protected override connect() {
     return transformHttpEventStream(
       runHttpRequest(() =>
@@ -155,8 +150,9 @@ export class RunAgent extends HttpAgent {
         );
   }
 
-  /** Whether another try can help. The library reports events that break the protocol as AGUIError. */
+  /** Whether another connection can succeed after this error. */
   private canReconnect(error: unknown) {
+    // The library reports events that break the protocol as AGUIError.
     return (
       this.isAccepted && !isClientError(error) && !(error instanceof AGUIError)
     );
