@@ -16,7 +16,7 @@ from serch.cmd.server import app as serch_app
 from serch.dependencies import load_settings
 from serch.infrastructure.persistence.redis import event_log
 from serch.infrastructure.persistence.redis.event_log import create_event_log_client
-from serch.infrastructure.queue.dramatiq import create_broker
+from serch.infrastructure.queue.dramatiq import create_redis_broker
 from tests.support.clients import create_client
 
 ROOT = Path(__file__).parents[2]
@@ -98,7 +98,7 @@ def short_idle_interval(monkeypatch: pytest.MonkeyPatch) -> None:
 def broker(redis_url: str) -> Iterator[RedisBroker]:
     """The job queue. Everything stored in Redis is deleted before and after the test."""
 
-    broker = create_broker(redis_url)
+    broker = create_redis_broker(redis_url)
     broker.client.flushdb()
 
     yield broker

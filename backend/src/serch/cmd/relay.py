@@ -15,7 +15,7 @@ from serch.infrastructure.persistence.postgres.outbox import (
     listen_for_outbox_messages,
 )
 from serch.infrastructure.persistence.postgres.sweeper import PostgresSweeperUnitOfWork
-from serch.infrastructure.queue.dramatiq import DramatiqJobQueue, create_broker
+from serch.infrastructure.queue.dramatiq import DramatiqJobQueue, create_redis_broker
 
 POLL_INTERVAL = timedelta(seconds=5)
 SWEEP_INTERVAL = timedelta(seconds=5)
@@ -73,7 +73,7 @@ async def run_relay(settings: Settings) -> None:
         open=False,
         check=AsyncConnectionPool.check_connection,
     ) as pool:
-        job_queue = DramatiqJobQueue(create_broker(settings.redis_url))
+        job_queue = DramatiqJobQueue(create_redis_broker(settings.redis_url))
         outbox_service = OutboxService(lambda: PostgresOutboxUnitOfWork(pool), job_queue)
         run_sweeper_service = RunSweeperService(lambda: PostgresSweeperUnitOfWork(pool))
 

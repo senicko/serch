@@ -29,7 +29,7 @@ RUN_JOB_TIME_LIMIT = timedelta(hours=1)
 logger = logging.getLogger(__name__)
 
 
-def create_broker(redis_url: str) -> RedisBroker:
+def create_redis_broker(redis_url: str) -> RedisBroker:
     """Create the connection to the queue in Redis. It is opened when it is first used."""
 
     return RedisBroker(

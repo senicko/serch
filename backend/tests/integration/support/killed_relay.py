@@ -10,7 +10,7 @@ from serch.application.outbox.ports import RunJob
 from serch.application.outbox.service import OutboxService
 from serch.config import Settings
 from serch.infrastructure.persistence.postgres.outbox import PostgresOutboxUnitOfWork
-from serch.infrastructure.queue.dramatiq import DramatiqJobQueue, create_broker
+from serch.infrastructure.queue.dramatiq import DramatiqJobQueue, create_redis_broker
 
 
 class KillingJobQueue(DramatiqJobQueue):
@@ -23,7 +23,7 @@ async def main() -> None:
     settings = Settings()
 
     async with AsyncConnectionPool(settings.database_url, open=False) as pool:
-        job_queue = KillingJobQueue(create_broker(settings.redis_url))
+        job_queue = KillingJobQueue(create_redis_broker(settings.redis_url))
         await OutboxService(lambda: PostgresOutboxUnitOfWork(pool), job_queue).deliver_messages()
 
 
