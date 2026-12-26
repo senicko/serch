@@ -1,7 +1,7 @@
-from psycopg_pool import ConnectionPool
+from psycopg_pool import AsyncConnectionPool
 
 
-def check_database(pool: ConnectionPool) -> None:
+async def check_database(pool: AsyncConnectionPool) -> None:
     """
     Run a query against the database.
 
@@ -11,5 +11,5 @@ def check_database(pool: ConnectionPool) -> None:
 
     sql = "SELECT 1"
 
-    with pool.connection(timeout=2) as connection:
-        connection.execute(sql)
+    async with pool.connection(timeout=2) as connection:
+        await connection.execute(sql)

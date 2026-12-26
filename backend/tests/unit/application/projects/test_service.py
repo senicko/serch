@@ -1,11 +1,11 @@
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from unittest.mock import Mock, create_autospec
 from uuid import uuid4
 
 import pytest
 
 from serch.application.projects.ports import ChatRepo, ProjectRepo, ProjectUnitOfWork
-from serch.application.projects.service import OwnerOnlyProjectService
+from serch.application.projects.service import ProjectService
 from serch.domain.projects.errors import ChatNotFoundError, ProjectNotFoundError
 
 USER_ID = uuid4()
@@ -26,8 +26,8 @@ def uow() -> Mock:
     uow.chat_repo.find_chat.return_value = None
     uow.chat_repo.rename_chat.return_value = None
     uow.chat_repo.delete_chat.return_value = False
-    uow.__enter__.return_value = uow
-    uow.__exit__.return_value = None
+    uow.__aenter__.return_value = uow
+    uow.__aexit__.return_value = None
 
     return uow
 
@@ -43,11 +43,11 @@ def uow() -> Mock:
         lambda service: service.list_chats(USER_ID, ID),
     ],
 )
-def test_missing_project_is_an_error_and_saves_nothing(
-    uow: Mock, use_project: Callable[[OwnerOnlyProjectService], object]
+async def test_missing_project_is_an_error_and_saves_nothing(
+    uow: Mock, use_project: Callable[[ProjectService], Awaitable[object]]
 ) -> None:
     with pytest.raises(ProjectNotFoundError):
-        use_project(OwnerOnlyProjectService(lambda: uow))
+        await use_project(ProjectService(lambda: uow))
 
     uow.commit.assert_not_called()
 
@@ -61,10 +61,10 @@ def test_missing_project_is_an_error_and_saves_nothing(
         lambda service: service.list_messages(USER_ID, ID),
     ],
 )
-def test_missing_chat_is_an_error_and_saves_nothing(
-    uow: Mock, use_chat: Callable[[OwnerOnlyProjectService], object]
+async def test_missing_chat_is_an_error_and_saves_nothing(
+    uow: Mock, use_chat: Callable[[ProjectService], Awaitable[object]]
 ) -> None:
     with pytest.raises(ChatNotFoundError):
-        use_chat(OwnerOnlyProjectService(lambda: uow))
+        await use_chat(ProjectService(lambda: uow))
 
     uow.commit.assert_not_called()

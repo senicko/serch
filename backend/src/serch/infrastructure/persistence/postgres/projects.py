@@ -1,7 +1,7 @@
 from typing import Self
 from uuid import UUID
 
-from psycopg import Connection
+from psycopg import AsyncConnection
 from psycopg.errors import ForeignKeyViolation
 from psycopg.rows import class_row
 
@@ -11,51 +11,57 @@ from serch.infrastructure.persistence.postgres.unit_of_work import UnitOfWork, r
 
 
 class PostgresProjectRepo:
-    def __init__(self, connection: Connection) -> None:
+    def __init__(self, connection: AsyncConnection) -> None:
         self._connection = connection
 
-    def add_project(self, user_id: UUID, name: str) -> Project:
+    async def add_project(self, user_id: UUID, name: str) -> Project:
         sql = """
         INSERT INTO projects (user_id, name) VALUES (%s, %s)
         RETURNING id, name, created_at
         """
 
-        with self._connection.cursor(row_factory=class_row(Project)) as cursor:
-            cursor.execute(sql, (user_id, name))
+        async with self._connection.cursor(row_factory=class_row(Project)) as cursor:
+            await cursor.execute(sql, (user_id, name))
 
-            return require_row(cursor.fetchone())
+            return require_row(await cursor.fetchone())
 
-    def list_projects(self, user_id: UUID) -> list[Project]:
+    async def list_projects(self, user_id: UUID) -> list[Project]:
         sql = """
         SELECT id, name, created_at FROM projects
         WHERE user_id = %s
         ORDER BY created_at DESC, id DESC
         """
 
-        with self._connection.cursor(row_factory=class_row(Project)) as cursor:
-            return cursor.execute(sql, (user_id,)).fetchall()
+        async with self._connection.cursor(row_factory=class_row(Project)) as cursor:
+            await cursor.execute(sql, (user_id,))
 
-    def find_project(self, user_id: UUID, project_id: UUID) -> Project | None:
+            return await cursor.fetchall()
+
+    async def find_project(self, user_id: UUID, project_id: UUID) -> Project | None:
         sql = "SELECT id, name, created_at FROM projects WHERE id = %s AND user_id = %s"
 
-        with self._connection.cursor(row_factory=class_row(Project)) as cursor:
-            return cursor.execute(sql, (project_id, user_id)).fetchone()
+        async with self._connection.cursor(row_factory=class_row(Project)) as cursor:
+            await cursor.execute(sql, (project_id, user_id))
 
-    def rename_project(self, user_id: UUID, project_id: UUID, name: str) -> Project | None:
+            return await cursor.fetchone()
+
+    async def rename_project(self, user_id: UUID, project_id: UUID, name: str) -> Project | None:
         sql = """
         UPDATE projects SET name = %s
         WHERE id = %s AND user_id = %s
         RETURNING id, name, created_at
         """
 
-        with self._connection.cursor(row_factory=class_row(Project)) as cursor:
-            return cursor.execute(sql, (name, project_id, user_id)).fetchone()
+        async with self._connection.cursor(row_factory=class_row(Project)) as cursor:
+            await cursor.execute(sql, (name, project_id, user_id))
 
-    def delete_project(self, user_id: UUID, project_id: UUID) -> bool:
+            return await cursor.fetchone()
+
+    async def delete_project(self, user_id: UUID, project_id: UUID) -> bool:
         sql = "DELETE FROM projects WHERE id = %s AND user_id = %s"
 
         try:
-            cursor = self._connection.execute(sql, (project_id, user_id))
+            cursor = await self._connection.execute(sql, (project_id, user_id))
         except ForeignKeyViolation as error:
             if error.diag.constraint_name != "documents_project_id_fkey":
                 raise
@@ -64,7 +70,7 @@ class PostgresProjectRepo:
 
         return cursor.rowcount == 1
 
-    def list_documents(self, user_id: UUID, project_id: UUID) -> list[Document]:
+    async def list_documents(self, user_id: UUID, project_id: UUID) -> list[Document]:
         sql = """
         SELECT
             documents.id,
@@ -78,16 +84,18 @@ class PostgresProjectRepo:
         ORDER BY documents.created_at DESC, documents.id DESC
         """
 
-        with self._connection.cursor(row_factory=class_row(Document)) as cursor:
-            return cursor.execute(sql, (project_id, user_id)).fetchall()
+        async with self._connection.cursor(row_factory=class_row(Document)) as cursor:
+            await cursor.execute(sql, (project_id, user_id))
+
+            return await cursor.fetchall()
 
 
 class PostgresChatRepo:
-    def __init__(self, connection: Connection) -> None:
+    def __init__(self, connection: AsyncConnection) -> None:
         self._connection = connection
 
-    def add_chat(self, user_id: UUID, project_id: UUID, title: str | None) -> Chat | None:
-        with self._connection.cursor(row_factory=class_row(Chat)) as cursor:
+    async def add_chat(self, user_id: UUID, project_id: UUID, title: str | None) -> Chat | None:
+        async with self._connection.cursor(row_factory=class_row(Chat)) as cursor:
             if title is None:
                 sql = """
                 INSERT INTO chats (project_id)
@@ -95,7 +103,9 @@ class PostgresChatRepo:
                 RETURNING id, project_id, title, created_at
                 """
 
-                return cursor.execute(sql, (project_id, user_id)).fetchone()
+                await cursor.execute(sql, (project_id, user_id))
+
+                return await cursor.fetchone()
 
             sql = """
             INSERT INTO chats (project_id, title)
@@ -103,9 +113,11 @@ class PostgresChatRepo:
             RETURNING id, project_id, title, created_at
             """
 
-            return cursor.execute(sql, (title, project_id, user_id)).fetchone()
+            await cursor.execute(sql, (title, project_id, user_id))
 
-    def list_chats(self, user_id: UUID, project_id: UUID) -> list[Chat]:
+            return await cursor.fetchone()
+
+    async def list_chats(self, user_id: UUID, project_id: UUID) -> list[Chat]:
         sql = """
         SELECT chats.id, chats.project_id, chats.title, chats.created_at
         FROM chats JOIN projects ON projects.id = chats.project_id
@@ -113,20 +125,24 @@ class PostgresChatRepo:
         ORDER BY chats.created_at DESC, chats.id DESC
         """
 
-        with self._connection.cursor(row_factory=class_row(Chat)) as cursor:
-            return cursor.execute(sql, (project_id, user_id)).fetchall()
+        async with self._connection.cursor(row_factory=class_row(Chat)) as cursor:
+            await cursor.execute(sql, (project_id, user_id))
 
-    def find_chat(self, user_id: UUID, chat_id: UUID) -> Chat | None:
+            return await cursor.fetchall()
+
+    async def find_chat(self, user_id: UUID, chat_id: UUID) -> Chat | None:
         sql = """
         SELECT chats.id, chats.project_id, chats.title, chats.created_at
         FROM chats JOIN projects ON projects.id = chats.project_id
         WHERE chats.id = %s AND projects.user_id = %s
         """
 
-        with self._connection.cursor(row_factory=class_row(Chat)) as cursor:
-            return cursor.execute(sql, (chat_id, user_id)).fetchone()
+        async with self._connection.cursor(row_factory=class_row(Chat)) as cursor:
+            await cursor.execute(sql, (chat_id, user_id))
 
-    def rename_chat(self, user_id: UUID, chat_id: UUID, title: str) -> Chat | None:
+            return await cursor.fetchone()
+
+    async def rename_chat(self, user_id: UUID, chat_id: UUID, title: str) -> Chat | None:
         sql = """
         UPDATE chats SET title = %s
         FROM projects
@@ -134,20 +150,22 @@ class PostgresChatRepo:
         RETURNING chats.id, chats.project_id, chats.title, chats.created_at
         """
 
-        with self._connection.cursor(row_factory=class_row(Chat)) as cursor:
-            return cursor.execute(sql, (title, chat_id, user_id)).fetchone()
+        async with self._connection.cursor(row_factory=class_row(Chat)) as cursor:
+            await cursor.execute(sql, (title, chat_id, user_id))
 
-    def delete_chat(self, user_id: UUID, chat_id: UUID) -> bool:
+            return await cursor.fetchone()
+
+    async def delete_chat(self, user_id: UUID, chat_id: UUID) -> bool:
         sql = """
         DELETE FROM chats USING projects
         WHERE projects.id = chats.project_id AND chats.id = %s AND projects.user_id = %s
         """
 
-        cursor = self._connection.execute(sql, (chat_id, user_id))
+        cursor = await self._connection.execute(sql, (chat_id, user_id))
 
         return cursor.rowcount == 1
 
-    def list_messages(self, user_id: UUID, chat_id: UUID) -> list[Message]:
+    async def list_messages(self, user_id: UUID, chat_id: UUID) -> list[Message]:
         sql = """
         SELECT messages.id, messages.role, messages.content, messages.citations
         FROM messages
@@ -157,16 +175,18 @@ class PostgresChatRepo:
         ORDER BY messages.created_at, messages.id
         """
 
-        with self._connection.cursor(row_factory=class_row(Message)) as cursor:
-            return cursor.execute(sql, (chat_id, user_id)).fetchall()
+        async with self._connection.cursor(row_factory=class_row(Message)) as cursor:
+            await cursor.execute(sql, (chat_id, user_id))
+
+            return await cursor.fetchall()
 
 
 class PostgresProjectUnitOfWork(UnitOfWork):
     project_repo: PostgresProjectRepo
     chat_repo: PostgresChatRepo
 
-    def __enter__(self) -> Self:
-        super().__enter__()
+    async def __aenter__(self) -> Self:
+        await super().__aenter__()
         self.project_repo = PostgresProjectRepo(self.connection)
         self.chat_repo = PostgresChatRepo(self.connection)
         return self

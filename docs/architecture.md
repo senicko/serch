@@ -25,7 +25,7 @@ One Python codebase, started as three kinds of process:
 ```mermaid
 flowchart TB
     browser["Browser"]
-    subgraph web["Web process (Flask)"]
+    subgraph web["Web process (FastAPI)"]
         routes["routes"] --> auth["auth, projects"]
         routes --> runs["runs"]
     end
@@ -95,11 +95,11 @@ src/serch/
     email/
     persistence/postgres/
   transport/         ways into the app
-    http/            Flask routes, CORS, request parsing
+    http/            FastAPI routes, CORS, request parsing
   agents/            LangGraph graphs, their tools, and the loop that runs them (later)
   config.py          settings, read once at startup
-  bootstrap.py       builds the real classes and connects them
-  web.py             entry point: Flask
+  dependencies.py    chooses the real classes for the web process
+  main.py            entry point: FastAPI
   worker.py          entry point: Dramatiq (later)
   relay.py           entry point: outbox relay and sweeper (later)
 ```
@@ -108,26 +108,30 @@ Imports point only downwards:
 
 ```mermaid
 flowchart LR
-    entry["web, worker, relay"] --> bootstrap
-    bootstrap --> transport & infrastructure & agents
-    transport & infrastructure & agents --> application
+    main --> transport
+    transport --> dependencies
+    dependencies --> infrastructure
+    worker["worker, relay"] --> infrastructure & agents
+    infrastructure & agents --> application
     application --> domain
 ```
 
 Import Linter checks this in CI. The blocks still to come (`projects`, `runs`, `ingestion`, `knowledge`) each get a folder in the layers they need. `agents` is different: it is one package beside `transport` and `infrastructure`, because it uses LangGraph directly.
 
+`transport` reaches `infrastructure` only through `dependencies.py`. A second rule stops routes from importing a service implementation or `infrastructure` themselves.
+
 | Block       | May use                                      | Must not know about       |
 | ----------- | -------------------------------------------- | ------------------------- |
-| `runs`      | Redis, projects, AG-UI event types           | Flask, LangGraph          |
+| `runs`      | Redis, projects, AG-UI event types           | FastAPI, LangGraph        |
 | `outbox`    | Postgres, `JobQueue`                         | What the jobs do          |
-| `ingestion` | knowledge, llm, projects                     | Flask, agents             |
-| `agents`    | knowledge, llm, LangGraph, AG-UI event types | Flask, Redis              |
+| `ingestion` | knowledge, llm, projects                     | FastAPI, agents           |
+| `agents`    | knowledge, llm, LangGraph, AG-UI event types | FastAPI, Redis            |
 | `knowledge` | LanceDB, Postgres, an `Embedder` it is given | OpenRouter, agents, chats |
 | `llm`       | OpenRouter                                   | everything else           |
 
 The HTTP API is not a block. It is the `transport/http` layer, and it calls services only.
 
-At runtime, `worker.py` takes a job. For a question, it calls the loop in `agents`, which claims the run through `runs`, streams the graph and publishes its events. For a document, it calls `ingestion`. `bootstrap.py` decides which concrete implementations they receive. `agents` reaches Redis only through the `EventLog` port, so it can be tested without Redis or Flask.
+At runtime, `worker.py` takes a job. For a question, it calls the loop in `agents`, which claims the run through `runs`, streams the graph and publishes its events. For a document, it calls `ingestion`. It also decides which concrete implementations they receive. `agents` reaches Redis only through the `EventLog` port, so it can be tested without Redis or FastAPI.
 
 The layer rules are in `pyproject.toml`; see [Import Linter](https://import-linter.readthedocs.io/en/stable/). Rules between blocks are added as the blocks appear. With the first agent, forbid `langgraph`, `langchain`, `deepagents`, `dramatiq` and `lancedb` in `domain` and `application`, and `ag_ui` in `domain`. `agents` may not import `infrastructure` or `transport`.
 
@@ -170,18 +174,18 @@ A **port** is a small interface describing what our code needs. An **adapter** i
 ```python
 # application/knowledge/ports.py: what we need
 class ChunkIndex(Protocol):
-    def search(self, project_id: UUID, query: str, limit: int) -> list[ChunkHit]: ...
+    async def search(self, project_id: UUID, query: str, limit: int) -> list[ChunkHit]: ...
 
 
 # infrastructure/persistence/lancedb/chunks.py: one way to provide it
 class LanceChunkIndex:
-    def __init__(self, db: DBConnection, embedder: Embedder) -> None: ...
-    def search(self, project_id: UUID, query: str, limit: int) -> list[ChunkHit]: ...
+    def __init__(self, db: AsyncConnection, embedder: Embedder) -> None: ...
+    async def search(self, project_id: UUID, query: str, limit: int) -> list[ChunkHit]: ...
 ```
 
 `LanceChunkIndex` does not inherit from `ChunkIndex`. With `Protocol`, matching methods are enough, and ty checks the match.
 
-**Decision: the application layer uses a Protocol for everything outside it.** Without one, a service would have to import infrastructure. Services have a Protocol too, so controllers can be tested with a mock service.
+**Decision: the application layer uses a Protocol for everything outside it.** Without one, a service would have to import infrastructure. Services have no Protocol. Each has one implementation, `dependencies.py` hands it to the controllers, and a test can replace it there.
 
 | Port                                           | Owned by  | Adapter       |
 | ---------------------------------------------- | --------- | ------------- |
@@ -201,7 +205,7 @@ class LanceChunkIndex:
 **No port for these:**
 
 - **Chat models.** LangChain's `BaseChatModel` already is that interface. Wrapping it again would hide useful features.
-- **Flask.** It is already an outer layer that calls our code.
+- **FastAPI.** It is already an outer layer that calls our code.
 - **AG-UI events.** They are a published standard, so `agents`, `runs` and the `EventLog` port use the `ag_ui.core` types directly. An event format of our own would need a second translation and give nothing back.
 - **LangGraph.** Graphs, checkpoints and resuming are already the right level of abstraction. LangChain agents, Deep Agents and our own graphs all become the same compiled graph, so that is the common interface. The cost: replacing LangGraph would mean rewriting `agents`. The other blocks would not change.
 
@@ -213,25 +217,40 @@ Read: [Hexagonal Architecture](https://alistair.cockburn.us/hexagonal-architectu
 
 An object receives what it needs instead of creating it. This is how the right adapter reaches the code.
 
+Each process has one place that chooses the concrete classes, called its **composition root**. In the web process it is `dependencies.py`, and FastAPI does the wiring:
+
 ```python
-# bootstrap.py: the only place that chooses concrete classes
-def build_worker(settings: Settings) -> WorkerProcess:
+# dependencies.py
+async def get_project_service(pool: PoolDep) -> ProjectService:
+    return ProjectService(lambda: PostgresProjectUnitOfWork(pool))
+
+
+ProjectServiceDep = Annotated[ProjectService, Depends(get_project_service)]
+```
+
+A route asks for `ProjectServiceDep` and does not know how the service is built. `PoolDep` has `scope="lifespan"`, so FastAPI opens one pool when the app starts and closes it when the app stops. Tests replace any of these functions through `app.dependency_overrides`.
+
+The worker has no FastAPI, so it connects its classes in a plain function:
+
+```python
+# worker.py
+async def build_worker(settings: Settings) -> WorkerProcess:
     embedder = OpenRouterEmbedder(settings.openrouter_api_key, settings.model_embedding)
-    index = LanceChunkIndex(lancedb.connect(settings.lancedb_path), embedder)
+    index = LanceChunkIndex(await lancedb.connect_async(settings.lancedb_path), embedder)
     model = build_chat_model(settings)
-    checkpointer = PostgresSaver(checkpoint_pool)
+    checkpointer = AsyncPostgresSaver(checkpoint_pool)
     event_log = RedisEventLog(settings.redis_url)
 
     return WorkerProcess(model, index, checkpointer, event_log)
 ```
 
-This single place is called the **composition root**. The web process has its own `build_web`, because it does not need agents or a parser.
+The services take plain constructor arguments and do not know about FastAPI, so both processes can use them.
 
-| Option                          | You gain                         | You pay                                     |
-| ------------------------------- | -------------------------------- | ------------------------------------------- |
-| Global objects                  | Least typing                     | Hidden dependencies, awkward tests          |
-| **Plain constructor arguments** | Visible, checked by ty, no magic | Some wiring code                            |
-| DI container library            | Less wiring in very large apps   | Another framework to learn; harder to trace |
+| Option                          | You gain                         | You pay                                                        |
+| ------------------------------- | -------------------------------- | -------------------------------------------------------------- |
+| Global objects                  | Least typing                     | Hidden dependencies, awkward tests                             |
+| **Plain constructor arguments** | Visible, checked by ty, no magic | Some wiring code, which FastAPI does for us in the web process |
+| DI container library            | Less wiring in very large apps   | Another framework to learn; harder to trace                    |
 
 **Lifetimes matter as much as wiring:**
 
@@ -241,7 +260,7 @@ This single place is called the **composition root**. The web process has its ow
 | One request or job | Database connection from the pool, current user                          |
 | One agent run      | Agent tools with `project_id` already fixed inside, the cancel signal    |
 
-Call `build_worker` _inside_ each worker process, so that connections are not copied between processes.
+Call `build_worker` _inside_ each worker process, so that connections are not copied between processes. Call it on the event loop that runs the jobs, because async connections belong to one loop. Dramatiq's `AsyncIO` middleware starts that loop when the worker starts. The web process opens its pool when FastAPI starts for the same reason.
 
 Read: [Dependency Injection](https://martinfowler.com/articles/injection.html) · [Composition Root](https://blog.ploeh.dk/2011/07/28/CompositionRoot/) · [DI in Python](https://www.cosmicpython.com/book/chapter_13_dependency_injection)
 
@@ -255,13 +274,13 @@ Read: [Dependency Injection](https://martinfowler.com/articles/injection.html) �
 | Repository (same file)                                | SQL in, typed objects out                          | Commit or make decisions       |
 
 ```python
-with self.unit_of_work() as uow:
-    uow.auth_repo.mark_login_code_used(login_id)
-    uow.auth_repo.add_session(user.id, token_hash, SESSION_LIFETIME)
-    uow.commit()
+async with self.unit_of_work() as uow:
+    await uow.auth_repo.mark_login_code_used(login_id)
+    await uow.auth_repo.add_session(user.id, token_hash, SESSION_LIFETIME)
+    await uow.commit()
 ```
 
-This follows [chapter 6 of Architecture Patterns with Python](https://www.cosmicpython.com/book/chapter_06_uow): nothing is saved without `commit()`. We differ in two ways. Services are shared between threads, so they create a new Unit of Work for each operation. Mocks test the order of steps, such as committing before sending an email. Locks, limits and constraints are always tested against real Postgres.
+This follows [chapter 6 of Architecture Patterns with Python](https://www.cosmicpython.com/book/chapter_06_uow): nothing is saved without `commit()`. We differ in two ways. Services are shared between requests, so they create a new Unit of Work for each operation. Mocks test the order of steps, such as committing before sending an email. Locks, limits and constraints are always tested against real Postgres.
 
 A Unit of Work covers only Postgres. Email, Redis and LanceDB cannot be rolled back, so they are used after the commit.
 
@@ -270,7 +289,7 @@ A Unit of Work covers only Postgres. Email, Redis and LanceDB cannot be rolled b
 | Pattern                                                                                                          | Where                                                    | Problem it solves                                          |
 | ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ---------------------------------------------------------- |
 | **Strategy**                                                                                                     | `WORKFLOWS`, a dictionary of functions that build graphs | Swap approaches and compare them with the same questions   |
-| **Factory**                                                                                                      | `create_app()`, `make_tools(project_id)`                 | Build objects with the right settings or scope             |
+| **Factory**                                                                                                      | `make_tools(project_id)`                                 | Build objects with the right settings or scope             |
 | **Pipeline**                                                                                                     | Ingestion                                                | Small steps that can be tested and retried separately      |
 | **State machine**                                                                                                | Run and document status                                  | Prevents impossible changes, such as `completed → running` |
 | **Checkpoint**                                                                                                   | LangGraph, after each step                               | A crashed run continues instead of starting again          |
@@ -305,10 +324,10 @@ sequenceDiagram
 ```
 
 ```python
-with self.unit_of_work() as uow:
-    uow.runs_repo.add_run(run)
-    uow.outbox_repo.add_message(ResearchJob(run_id=run.id))
-    uow.commit()
+async with self.unit_of_work() as uow:
+    await uow.runs_repo.add_run(run)
+    await uow.outbox_repo.add_message(ResearchJob(run_id=run.id))
+    await uow.commit()
 ```
 
 | If this happens                                                  | Then                                         |
@@ -340,7 +359,7 @@ We write this ourselves, in one table and one small loop. The alternative is Pro
 | Delete a project or document | LanceDB, files | Outbox: a job deletes the chunks and files                                                                                                              |
 | Upload a file                | Disk           | Save the file first, then the row and message. The sweeper removes files that still have no row after a day                                             |
 | Save chunks                  | LanceDB        | Fixed chunk IDs, so repeating the step replaces them. The status changes last                                                                           |
-| Finish a run                 | Redis Stream   | Postgres first. Flask sends the final event if it is missing                                                                                            |
+| Finish a run                 | Redis Stream   | Postgres first. The API sends the final event if it is missing                                                                                          |
 | Send a login code            | Email          | Sent directly after the commit. The outbox would have to store the code in plain text. If sending fails, the user sees an error and asks for a new code |
 
 ### Patterns we leave out
@@ -381,7 +400,7 @@ How to decide what is worth testing is in [the guide to writing tests](tests.md)
 
 - One uv project. [Workspaces](https://docs.astral.sh/uv/concepts/projects/workspaces/) are useful when packages need separate dependencies or releases; ours do not.
 - Ruff for formatting and linting, ty for types. ty is younger than mypy and Pyright, so expect some gaps with dynamic libraries.
-- Postgres and Redis run in Docker Compose. Flask and the worker run directly, which keeps debugging easy.
+- Postgres and Redis run in Docker Compose. The API and the worker run directly, which keeps debugging easy.
 - Settings load from environment variables into one typed object. The app refuses to start when one is missing.
 
 **Read:** [uv projects](https://docs.astral.sh/uv/guides/projects/) · [Ruff configuration](https://docs.astral.sh/ruff/configuration/) · [ty configuration](https://docs.astral.sh/ty/configuration/) · [Pydantic Settings](https://pydantic.dev/docs/validation/latest/concepts/pydantic_settings/)
@@ -415,7 +434,7 @@ DELETE /auth/session                  → 204, session deleted
 | Cookie is `HttpOnly`, `SameSite=Lax`, `Secure` and named `__Host-` | Script theft, cross-site requests, network snooping, cookies planted by another subdomain |
 | Changes are refused unless `Origin` is exactly our app             | Cross-site request forgery                                                                |
 
-We do not use Flask-Login. It keeps the user ID in a signed cookie, while a row per session lets us end one device's session immediately.
+We do not use Starlette's `SessionMiddleware`. It keeps the session in a signed cookie, while a row per session lets us end one device's session immediately.
 
 **Domains:** the client and API use separate addresses, locally and in production. Local development uses plain HTTP, so nobody has to install a certificate.
 
@@ -432,7 +451,7 @@ Plain HTTP is accepted only for `localhost`, and there the cookie is not `Secure
 
 **Email:** in development, Mailpit catches every message and delivers nothing. Tests log in with made-up addresses and read the code through Mailpit's API.
 
-**Read:** [Flask security](https://flask.palletsprojects.com/en/stable/web-security/) · [OWASP sessions](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html) · [Mailpit](https://mailpit.axllent.org/docs/)
+**Read:** [FastAPI dependencies](https://fastapi.tiangolo.com/tutorial/dependencies/) · [OWASP sessions](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html) · [Mailpit](https://mailpit.axllent.org/docs/)
 
 **Check yourself:** user A is logged in and guesses the ID of user B's project. Which line of code stops them?
 
@@ -498,9 +517,22 @@ Clients decide what to do from `type`, never from the text. Ordinary HTTP errors
 
 Problem details work only until the stream starts. After that the status is already `200`, so failures arrive as a `RUN_ERROR` event. Its `code` is as stable as a problem `type`.
 
-**Trade-off:** Flask is simple and mature, but each open SSE connection occupies a thread. FastAPI would hold many idle connections more cheaply. Flask with a threaded server is enough for the number of users we expect; the number of threads limits how many answers can stream at once. Flask's built-in server is for development only, so production needs a real one, such as Gunicorn with threads. A stream must not hold a database connection while it waits; the pool has only 10.
+**Decision: FastAPI, with async code from the route down to the database driver.**
 
-**Read:** [Application factories](https://flask.palletsprojects.com/en/stable/patterns/appfactories/) · [Blueprints](https://flask.palletsprojects.com/en/stable/blueprints/) · [Streaming](https://flask.palletsprojects.com/en/stable/patterns/streaming/)
+| Option                              | You gain                                                                | You pay                                                                               |
+| ----------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Blocking code, a thread per request | Simple code, and every library works                                    | Each open answer stream holds a thread                                                |
+| Async routes, blocking services     | Services stay simple                                                    | Service calls share FastAPI's 40 threads, and the code has two styles                 |
+| **Async everywhere**                | An idle stream costs almost nothing, and web and worker share one style | One blocking call stalls every request, and a forgotten `await` silently does nothing |
+
+Short database queries do not get faster. The reason is the answer streams, which stay open for minutes and mostly wait. Three checks limit the price: Ruff's `ASYNC` rules find blocking calls, ty finds a forgotten `await`, and the tests fail on warnings.
+
+- A stream must not hold a database connection while it waits; the pool has only 10.
+- Cancelling a request rolls its transaction back and returns the connection.
+- `fastapi dev` runs the app with reloading, for development only. `fastapi run` is for production. Both use Uvicorn and find the app through `[tool.fastapi]` in `pyproject.toml`.
+- FastAPI's `/docs` and `/openapi.json` are switched off. They would be public, and our routes do not declare the shape of their responses yet.
+
+**Read:** [Concurrency and async](https://fastapi.tiangolo.com/async/) · [Lifespan](https://fastapi.tiangolo.com/advanced/lifespan/) · [Bigger applications](https://fastapi.tiangolo.com/tutorial/bigger-applications/) · [Async connection pools](https://www.psycopg.org/psycopg3/docs/advanced/pool.html)
 
 **Check yourself:** `POST /chats/<id>/runs` stays open until the answer is complete. Why is that different from doing the work inside the request?
 
@@ -585,7 +617,7 @@ flowchart LR
 **What Docling costs**
 
 - About 1 GB installed, plus the models it downloads. Its own benchmarks show 1.2–1.5 pages per second on a fast desktop CPU, so a 20-page document takes roughly 15 seconds there.
-- Parsing keeps the CPU busy, while agent runs mostly wait for the LLM. So ingestion gets its own Dramatiq queue and worker process. Otherwise a large document could slow down runs, or stop them from renewing their leases.
+- Parsing keeps the CPU busy, while agent runs mostly wait for the LLM. So ingestion gets its own Dramatiq queue and worker process. Otherwise a large document could slow down runs, or stop them from renewing their leases. Docling's code is blocking, so the job calls it with `asyncio.to_thread`.
 - It does not extract references yet, and detailed heading levels must be switched on.
 
 Store the page and position that Docling gives for each chunk, where available, so that a citation can point to the exact place in the document.
@@ -670,9 +702,9 @@ The worker treats them all alike:
 ```python
 graph = WORKFLOWS[run.workflow](model, tools, checkpointer)
 config = {"configurable": {"thread_id": str(run.graph_thread_id)}}
-graph_input = choose_graph_input(graph, config, messages, run.answers)
+graph_input = await choose_graph_input(graph, config, messages, run.answers)
 
-chunks = graph.stream(
+chunks = graph.astream(
     graph_input,
     config,
     stream_mode=["messages", "updates"],
@@ -682,14 +714,14 @@ chunks = graph.stream(
     control=run_control,
 )
 
-for event in map_to_ag_ui_events(chunks):
-    event_log.append(run.id, event)
+async for event in map_to_ag_ui_events(chunks):
+    await event_log.append(run.id, event)
 ```
 
 - **One rule makes this work:** every graph takes `messages` (the history and the new question) and ends with the answer as its last message. Anything else in its state is private to that graph.
 - `tools` are built for each run, with `project_id` fixed inside.
 - `map_to_ag_ui_events` is the only place that knows both LangGraph's output and AG-UI. It covers what happens _inside_ a run. The loop adds the start and the end.
-- After the stream, `graph.get_state(config)` tells how it ended: open interrupts, or a final answer. A stopped graph raises `GraphDrained`.
+- After the stream, `graph.aget_state(config)` tells how it ended: open interrupts, or a final answer. A stopped graph raises `GraphDrained`.
 - Citations are chunk IDs in the answer. Our code keeps only those that the tools really returned in this run.
 
 Example: _"Tell me about A and B. How do they connect with C?"_
@@ -763,10 +795,10 @@ LangGraph saves the state of a graph in Postgres after each step. A series of th
 The worker does not need to know why a run was delivered. The checkpoints tell it:
 
 ```python
-def choose_graph_input(
+async def choose_graph_input(
     graph: CompiledStateGraph, config: RunnableConfig, messages: list[AnyMessage], answers: Answers
 ) -> dict | Command | None:
-    state = graph.get_state(config)
+    state = await graph.aget_state(config)
     if state.created_at is None:
         return {"messages": messages}
 
@@ -792,7 +824,7 @@ With `None`, a finished graph runs nothing and an interrupted one asks again. So
 **Settings**
 
 - `durability="sync"`: each step is saved before the next one starts. `exit` would save nothing in a crash. The extra writes are tiny beside an LLM call.
-- `PostgresSaver`, the synchronous version, with its own connection pool and `search_path=langgraph`.
+- `AsyncPostgresSaver`, with its own connection pool and `search_path=langgraph`.
 - dbmate owns the checkpoint tables, like all others. We copy the package's SQL into a migration and never call `setup()` in the app. An integration test compares our tables with the ones `setup()` creates, so an upgrade cannot change them unnoticed.
 - List our own state types in the serializer's allowlist. An unlisted type comes back as a plain dictionary, without an error.
 - Do not put a `run_id` in the graph's config. If it matches the last checkpoint, LangGraph ignores new input.
@@ -874,7 +906,7 @@ stateDiagram-v2
 4. If it cannot renew its lease, it stops. It may save an answer only while `attempt` is still its own.
 5. The sweeper finds runs whose lease expired, or that have been `queued` for more than five minutes, and writes a new outbox message for each. It notes the time, so a run that only waits for a free worker is not queued again on every pass. After three attempts it marks the run `failed`.
 
-Dramatiq only delivers the job. Its own retries are off for runs, because our table already decides. Its recovery of dead workers is not enough: it can take many minutes and does not count attempts. Its time limit cannot interrupt a graph reliably either, so our own deadline stops the graph and Dramatiq's limit is set well above it.
+Dramatiq only delivers the job. Its own retries are off for runs, because our table already decides. Its recovery of dead workers is not enough: it can take many minutes and does not count attempts. Its time limit cancels a job and allows it only a second to clean up, so our own deadline stops the graph and Dramatiq's limit is set well above it.
 
 **Cancelling** uses LangGraph's `RunControl.request_drain()`. It takes effect between nodes, so an LLM call that has started still finishes. The UI shows "Cancelling…" until then.
 
@@ -897,11 +929,11 @@ Citations are metadata because AG-UI attaches metadata to the message itself. A 
 
 The official client enforces the order: everything opened must be closed before `RUN_FINISHED`, nothing may follow it, and an optional field is left out rather than `null`. The Python package does not check this. So we keep a few recorded streams in the repository. A backend unit test checks that the mapper still produces them, and a client test sends them through the real client.
 
-**Decision: we write the LangGraph → AG-UI mapper ourselves**, using the types and encoder from `ag-ui-protocol`. The official `ag-ui-langgraph` merged the text of two parallel researchers into one message when we tried it, and parallel research is what this project studies. It also needs FastAPI and async code, and it saves messages forged by the browser into the checkpoint. The cost is a mapper to maintain. It reads `graph.stream(version="v2", subgraphs=True)`, where `ns` tells the researchers apart.
+**Decision: we write the LangGraph → AG-UI mapper ourselves**, using the types and encoder from `ag-ui-protocol`. The official `ag-ui-langgraph` merged the text of two parallel researchers into one message when we tried it, and parallel research is what this project studies. It also saves messages forged by the browser into the checkpoint. The cost is a mapper to maintain. It reads `graph.astream(version="v2", subgraphs=True)`, where `ns` tells the researchers apart.
 
 ### From worker to browser
 
-The worker appends each event to one Redis Stream per run. Flask reads that stream and forwards it. A run is never tied to the request that started it.
+The worker appends each event to one Redis Stream per run. The API reads that stream and forwards it. A run is never tied to the request that started it.
 
 **The connection drops or the page is reloaded.** AG-UI does not define reconnecting, so `GET /runs/<id>/events` is our own addition. It always sends the log from the first event, because an AG-UI stream may not begin in the middle. After a lost connection, the client skips the events it already has. After a reload, it starts with the stored messages and takes them all.
 
@@ -912,20 +944,20 @@ The worker appends each event to one Redis Stream per run. Flask reads that stre
 3. Send `MESSAGES_SNAPSHOT` without the unfinished messages. The half sentence disappears from the screen.
 4. Continue with new message and subagent IDs, which the mapper creates itself. Do not send `RUN_STARTED` again, unless Redis lost the log and it is empty.
 
-**The run ends.** Save the answer and the new status in one transaction, _then_ publish the last event. If the worker dies between the two, Flask notices that Postgres says the run is over and sends the final event itself. It does the same for a run cancelled while still `queued`.
+**The run ends.** Save the answer and the new status in one transaction, _then_ publish the last event. If the worker dies between the two, the API notices that Postgres says the run is over and sends the final event itself. It does the same for a run cancelled while still `queued`.
 
 **Cleaning up:** never shorten the log of an active run, because clients count events. Delete it one hour after the run ends. Later requests get a problem, and the client reads the stored messages instead.
 
-| Choice             | Decision                                             | Why                                                                                                                                                            |
-| ------------------ | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Event format       | AG-UI, not our own                                   | A specified format with a tested client; other AG-UI interfaces can be tried later                                                                             |
-| Redis delivery     | Streams, not pub/sub                                 | Streams keep events, so a reloaded page can catch up                                                                                                           |
-| Browser connection | SSE through `fetch`, not `EventSource` or WebSockets | AG-UI starts a run with a POST, which `EventSource` cannot send. Our client must reconnect by itself                                                           |
-| Job queue          | Dramatiq, not Celery or Procrastinate                | Smaller than Celery; threads suit work that mostly waits for the LLM. Procrastinate would replace the outbox, but it is looking for maintainers. See section 4 |
+| Choice             | Decision                                             | Why                                                                                                                                                                               |
+| ------------------ | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Event format       | AG-UI, not our own                                   | A specified format with a tested client; other AG-UI interfaces can be tried later                                                                                                |
+| Redis delivery     | Streams, not pub/sub                                 | Streams keep events, so a reloaded page can catch up                                                                                                                              |
+| Browser connection | SSE through `fetch`, not `EventSource` or WebSockets | AG-UI starts a run with a POST, which `EventSource` cannot send. Our client must reconnect by itself                                                                              |
+| Job queue          | Dramatiq, not Celery or Procrastinate                | Smaller than Celery, and runs async jobs, which suit work that mostly waits for the LLM. Procrastinate would replace the outbox, but it is looking for maintainers. See section 4 |
 
 **Ingestion does not use any of this.** It has no chat, and AG-UI events require one. The status is a column on the document, and the client asks for it every few seconds while something is unfinished. Ingestion jobs may use Dramatiq's retries, because each step is safe to run twice.
 
-**Tested, and not tested.** In small experiments with fake models we confirmed: continuing after a killed worker, continuing a graph thread from a second run, one loop running all three kinds of graph, the four repair steps, reconnecting, and the outbox with four relays at once and one that crashed. Not tested yet: real models, a browser with cookies and CORS, and the whole path through Flask and Redis. Versions used: LangGraph 1.3.6, `langgraph-checkpoint-postgres` 3.3.0, Deep Agents 0.7.55, Dramatiq 2.2.1, `ag-ui-protocol` 1.0.0, `@ag-ui/client` 1.0.6.
+**Tested, and not tested.** In small experiments with fake models we confirmed: continuing after a killed worker, continuing a graph thread from a second run, one loop running all three kinds of graph, the four repair steps, reconnecting, and the outbox with four relays at once and one that crashed. These experiments used the blocking versions of LangGraph and Dramatiq, so repeat them with the async ones. Not tested yet: real models, a browser with cookies and CORS, and the whole path through FastAPI and Redis. Versions used: LangGraph 1.3.6, `langgraph-checkpoint-postgres` 3.3.0, Deep Agents 0.7.55, Dramatiq 2.2.1, `ag-ui-protocol` 1.0.0, `@ag-ui/client` 1.0.6.
 
 **Read:** [AG-UI run lifecycle](https://docs.ag-ui.com/spec/1.0/events/lifecycle.md) · [AG-UI interrupts](https://docs.ag-ui.com/spec/1.0/basic/patterns/interrupt-resume.md) · [AG-UI subagents](https://docs.ag-ui.com/spec/1.0/events/subagents.md) · [Redis Streams](https://redis.io/docs/latest/develop/data-types/streams/) · [Server-sent events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events) · [Dramatiq](https://dramatiq.io/guide.html)
 
@@ -935,7 +967,7 @@ The worker appends each event to one Redis Stream per run. Flask reads that stre
 
 **Job:** project list, documents with status, chat, live agent activity and clickable citations.
 
-**Decision:** a React client in `client/`, built with Vite and TypeScript. TanStack Router handles pages, TanStack Query holds server data, and zustand holds the little state that belongs only to the browser. It costs a second toolchain, but suits live agent activity better than Flask templates. Types are written by hand for now. Once there are more endpoints, they should be generated from the backend's Pydantic models, so the two sides cannot drift apart unnoticed. Event and message types already come from `@ag-ui/core`.
+**Decision:** a React client in `client/`, built with Vite and TypeScript. TanStack Router handles pages, TanStack Query holds server data, and zustand holds the little state that belongs only to the browser. It costs a second toolchain, but suits live agent activity better than HTML templates on the server. Types are written by hand for now. Once there are more endpoints, they should be generated from the backend's Pydantic models, so the two sides cannot drift apart unnoticed. Event and message types already come from `@ag-ui/core`.
 
 **Decision: `@ag-ui/client` without a chat framework.** It reads and checks the stream and builds the messages; we build the UI with shadcn.
 
@@ -965,7 +997,7 @@ The worker appends each event to one Redis Stream per run. Flask reads that stre
 3. `runs` saves the message, a `queued` run and an outbox message in one transaction. The relay adds the job to Redis. The response stays open and forwards the run's Redis Stream.
 4. A worker claims the run and publishes `RUN_STARTED`. It builds the agent tools, fixing `project_id` inside them.
 5. The selected workflow runs its graph. Researchers call `knowledge`, which searches LanceDB and Postgres. LangGraph saves a checkpoint after each step.
-6. The mapper turns LangGraph's output into AG-UI events. They go into the Redis Stream, then through Flask to the browser.
+6. The mapper turns LangGraph's output into AG-UI events. They go into the Redis Stream, then through the API to the browser.
 7. The worker saves the answer, its citations and the status `completed` in one transaction, then publishes `RUN_FINISHED`.
 8. The browser loads the stored messages and drops the live copy.
 
@@ -998,7 +1030,7 @@ From milestone 3, keep about 15 questions with known answers for one set of docu
 - Every process stops cleanly on `SIGTERM`: it finishes or hands over its work.
 - Every failure in the tables above has an integration test that causes it.
 
-**Before the first deployment:** separate database roles for migrations and the app, HTTPS and cookies across subdomains, a limit per IP address, a production web server and mail server, tested backups of Postgres and the uploaded files, and alerts for old outbox messages and failed runs.
+**Before the first deployment:** separate database roles for migrations and the app, HTTPS and cookies across subdomains, a limit per IP address, a production mail server, tested backups of Postgres and the uploaded files, and alerts for old outbox messages and failed runs.
 
 ## 7. Still open
 

@@ -14,7 +14,7 @@ Research a collection of papers with swappable agent workflows. See [the archite
 
    ```bash
    ./scripts/migrate.sh
-   uv run flask --app serch.web:create run --port 8000 --debug
+   uv run fastapi dev
    ```
 
 3. Client, from `client/`, in a second terminal:

@@ -1,16 +1,15 @@
 from http import HTTPStatus
+from typing import Annotated, Any
 from uuid import UUID
 
-from flask import Blueprint, Response, g, make_response
-from flask.typing import ResponseReturnValue
+from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, EmailStr, Field
 
-from serch.application.auth.ports import AuthService
+from serch.dependencies import AuthServiceDep
 from serch.domain.auth.errors import TooManyLoginCodesError
 from serch.domain.auth.models import User
 from serch.transport.http.problems import Problem
-from serch.transport.http.requests import parse_body
-from serch.transport.http.session_cookie import SessionCookie
+from serch.transport.http.session_cookie import SessionCookieDep
 
 
 class RequestLoginCodeRequest(BaseModel):
@@ -22,7 +21,12 @@ class LoginRequest(BaseModel):
     code: str = Field(pattern=r"^[0-9]{6}$")
 
 
-def require_current_user(auth_service: AuthService, cookie: SessionCookie) -> User:
+router = APIRouter(prefix="/auth")
+
+
+async def get_current_user(
+    request: Request, auth_service: AuthServiceDep, cookie: SessionCookieDep
+) -> User:
     """
     Return the logged-in user.
 
@@ -30,11 +34,9 @@ def require_current_user(auth_service: AuthService, cookie: SessionCookie) -> Us
         Problem: There is no valid session.
     """
 
-    if "user" not in g:
-        token = cookie.read()
-        g.user = auth_service.find_user(token) if token else None
-
-    if g.user is None:
+    token = cookie.read(request)
+    user = await auth_service.find_user(token) if token else None
+    if user is None:
         raise Problem(
             HTTPStatus.UNAUTHORIZED,
             "login-required",
@@ -42,63 +44,61 @@ def require_current_user(auth_service: AuthService, cookie: SessionCookie) -> Us
             "Log in and try again.",
         )
 
-    return g.user
+    return user
 
 
-def create_user_response(user: User, status: int) -> Response:
-    return make_response({"user": {"id": str(user.id), "email": user.email}}, status)
+CurrentUserDep = Annotated[User, Depends(get_current_user)]
 
 
-def create_auth_blueprint(auth_service: AuthService, cookie: SessionCookie) -> Blueprint:
-    """Create the `/auth` routes."""
+def format_user(user: User) -> dict[str, Any]:
+    return {"id": str(user.id), "email": user.email}
 
-    blueprint = Blueprint("auth", __name__, url_prefix="/auth")
 
-    @blueprint.post("/codes")
-    def request_login_code() -> ResponseReturnValue:
-        body = parse_body(RequestLoginCodeRequest)
+@router.post("/codes", status_code=HTTPStatus.ACCEPTED)
+async def request_login_code(
+    body: RequestLoginCodeRequest, auth_service: AuthServiceDep
+) -> dict[str, Any]:
+    try:
+        login_id = await auth_service.request_login_code(body.email)
+    except TooManyLoginCodesError as error:
+        raise Problem(
+            HTTPStatus.TOO_MANY_REQUESTS,
+            "too-many-codes",
+            "Too many login codes requested",
+            "Try again in an hour.",
+        ) from error
 
-        try:
-            login_id = auth_service.request_login_code(body.email)
-        except TooManyLoginCodesError as error:
-            raise Problem(
-                HTTPStatus.TOO_MANY_REQUESTS,
-                "too-many-codes",
-                "Too many login codes requested",
-                "Try again in an hour.",
-            ) from error
+    return {"login_id": str(login_id)}
 
-        return {"login_id": str(login_id)}, 202
 
-    @blueprint.post("/session")
-    def log_in() -> ResponseReturnValue:
-        body = parse_body(LoginRequest)
-        session = auth_service.log_in(body.login_id, body.code)
-        if session is None:
-            raise Problem(
-                HTTPStatus.UNAUTHORIZED,
-                "invalid-code",
-                "The login code is not valid",
-                "The code is wrong, has expired or was already used. Request a new one.",
-            )
+@router.post("/session", status_code=HTTPStatus.CREATED)
+async def log_in(
+    body: LoginRequest, response: Response, auth_service: AuthServiceDep, cookie: SessionCookieDep
+) -> dict[str, Any]:
+    session = await auth_service.log_in(body.login_id, body.code)
+    if session is None:
+        raise Problem(
+            HTTPStatus.UNAUTHORIZED,
+            "invalid-code",
+            "The login code is not valid",
+            "The code is wrong, has expired or was already used. Request a new one.",
+        )
 
-        response = create_user_response(session.user, 201)
-        cookie.set(response, session)
+    cookie.set(response, session)
 
-        return response
+    return {"user": format_user(session.user)}
 
-    @blueprint.get("/session")
-    def show_session() -> ResponseReturnValue:
-        return create_user_response(require_current_user(auth_service, cookie), 200)
 
-    @blueprint.delete("/session")
-    def log_out() -> ResponseReturnValue:
-        if token := cookie.read():
-            auth_service.log_out(token)
+@router.get("/session")
+async def show_session(user: CurrentUserDep) -> dict[str, Any]:
+    return {"user": format_user(user)}
 
-        response = make_response("", 204)
-        cookie.delete(response)
 
-        return response
+@router.delete("/session", status_code=HTTPStatus.NO_CONTENT)
+async def log_out(
+    request: Request, response: Response, auth_service: AuthServiceDep, cookie: SessionCookieDep
+) -> None:
+    if token := cookie.read(request):
+        await auth_service.log_out(token)
 
-    return blueprint
+    cookie.delete(response)
