@@ -44,7 +44,13 @@ export function RunSteps({
 }: RunStepsProps) {
   const line = (
     <TraceLine status={isLive ? "running" : undefined}>
-      <TraceIcon>{isLive ? <Spinner /> : <ListTreeIcon />}</TraceIcon>
+      <TraceIcon>
+        {isLive ? (
+          <Spinner className="size-3.5" />
+        ) : (
+          <ListTreeIcon className="size-3.5" />
+        )}
+      </TraceIcon>
       <TraceTitle>{getTitle(isLive, isQueued)}</TraceTitle>
     </TraceLine>
   );
@@ -62,7 +68,7 @@ export function RunSteps({
       className={cn(isOpen === undefined && "*:data-ending-style:delay-1000")}
     >
       <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
-      <TraceCollapsibleContent keepMounted>
+      <TraceCollapsibleContent keepMounted className="mt-3">
         {steps && (
           <StepList steps={steps} onToggle={() => onOpenChange(true)} />
         )}

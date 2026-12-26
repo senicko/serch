@@ -37,7 +37,7 @@ interface StepListProps {
 /** Shows what an agent did, one line for each step. A line opens to its details. */
 export function StepList({ steps, onToggle }: StepListProps) {
   return (
-    <Trace>
+    <Trace className="gap-3">
       {steps.map((step) => {
         switch (step.type) {
           case "thinking":
@@ -187,7 +187,7 @@ function StepTitle({ icon: Icon, status, title }: StepTitleProps) {
   return (
     <TraceLine status={TRACE_STATUSES[status]}>
       <TraceIcon>
-        <Icon />
+        <Icon className="size-3.5" />
       </TraceIcon>
       <TraceTitle>{title}</TraceTitle>
     </TraceLine>
