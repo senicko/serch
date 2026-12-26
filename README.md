@@ -40,7 +40,13 @@ Every command block starts from the repository root.
 
 ### Start
 
-Start the services:
+In a Rex terminal, one script starts everything in a new tab with four panes:
+
+```bash
+./scripts/dev.sh
+```
+
+Without Rex, start the services:
 
 ```bash
 docker compose up --detach --wait
@@ -84,7 +90,7 @@ Every question costs money at [OpenRouter](https://openrouter.ai), usually well 
 
 ### After a change
 
-- The API and the client reload changed code. The relay and the worker do not, so restart them.
+- The API and the client reload changed code. The relay and the worker do not, so restart them. In their panes, press `Ctrl+C`, then the up arrow and Return.
 - After pulling, run `./backend/scripts/migrate.sh` from the repository root and `pnpm install` from `client/`.
 
 ### Stop
