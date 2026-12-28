@@ -63,7 +63,11 @@ INVALID_TEXTS = [
 
 
 async def test_every_route_requires_a_login_or_is_listed_as_public(
-    app: FastAPI, client: AsyncClient, project_service: Mock, run_service: Mock
+    app: FastAPI,
+    client: AsyncClient,
+    project_service: Mock,
+    document_service: Mock,
+    run_service: Mock,
 ) -> None:
     routes = {
         (method, route.path_format or "")
@@ -78,6 +82,7 @@ async def test_every_route_requires_a_login_or_is_listed_as_public(
                 "project_id": PROJECT.id,
                 "chat_id": CHAT.id,
                 "run_id": uuid4(),
+                "document_id": uuid4(),
             }
         )
 
@@ -91,7 +96,8 @@ async def test_every_route_requires_a_login_or_is_listed_as_public(
         )
         assert_problem(response, 401, "/problems/login-required")
 
-    assert project_service.mock_calls == run_service.mock_calls == []
+    services = (project_service, document_service, run_service)
+    assert [service.mock_calls for service in services] == [[], [], []]
 
 
 @pytest.mark.parametrize(("method", "path", "operation"), PROJECT_ROUTES)

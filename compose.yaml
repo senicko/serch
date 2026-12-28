@@ -37,6 +37,8 @@ services:
       - mini
       - -dir=/data
       - -s3.autoCreateBucket=false
+      # Browsers may upload only from the page of the client.
+      - -s3.allowedOrigins=http://localhost:5173
       - -webdav=false
       - -admin.ui=false
       - -vector=false

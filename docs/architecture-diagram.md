@@ -144,11 +144,11 @@ flowchart LR
     agents["agents/<br/>workflows, executor, tools/, ag_ui/"]
     domain["domain/"]
 
-    applicationBlocks["auth/, projects/, runs/, outbox/<br/>ports.py, service.py"]
+    applicationBlocks["auth/, projects/, documents/, runs/, outbox/<br/>ports.py, service.py"]
     email["email/<br/>smtp.py"]
     llm["llm/<br/>openrouter.py"]
     queue["queue/<br/>dramatiq.py"]
-    postgres["persistence/postgres/<br/>unit_of_work, auth, projects,<br/>runs, outbox, sweeper, health"]
+    postgres["persistence/postgres/<br/>unit_of_work, auth, projects,<br/>documents, runs, outbox, sweeper, health"]
     redis["persistence/redis/<br/>event_log.py"]
     domainBlocks["auth/, projects/, runs/<br/>models.py, errors.py"]
 

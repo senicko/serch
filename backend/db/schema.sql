@@ -107,12 +107,22 @@ CREATE TABLE public.documents (
     file_name text NOT NULL,
     size_bytes bigint NOT NULL,
     sha256 bytea NOT NULL,
-    status text DEFAULT 'queued'::text NOT NULL,
+    status text NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT documents_file_name_check CHECK ((btrim(file_name) <> ''::text)),
     CONSTRAINT documents_sha256_check CHECK ((octet_length(sha256) = 32)),
     CONSTRAINT documents_size_bytes_check CHECK ((size_bytes > 0)),
-    CONSTRAINT documents_status_check CHECK ((status = ANY (ARRAY['queued'::text, 'processing'::text, 'searchable'::text, 'complete'::text, 'failed'::text])))
+    CONSTRAINT documents_status_check CHECK ((status = ANY (ARRAY['uploading'::text, 'queued'::text, 'processing'::text, 'searchable'::text, 'complete'::text, 'failed'::text])))
+);
+
+
+--
+-- Name: file_deletions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.file_deletions (
+    key text NOT NULL,
+    delete_after timestamp with time zone NOT NULL
 );
 
 
@@ -284,6 +294,14 @@ ALTER TABLE ONLY public.documents
 
 
 --
+-- Name: file_deletions file_deletions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.file_deletions
+    ADD CONSTRAINT file_deletions_pkey PRIMARY KEY (key);
+
+
+--
 -- Name: login_codes login_codes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -380,6 +398,27 @@ CREATE INDEX chats_project_id_created_at_id_idx ON public.chats USING btree (pro
 --
 
 CREATE INDEX documents_project_id_created_at_id_idx ON public.documents USING btree (project_id, created_at DESC, id DESC);
+
+
+--
+-- Name: documents_project_id_sha256_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX documents_project_id_sha256_key ON public.documents USING btree (project_id, sha256);
+
+
+--
+-- Name: documents_uploading_created_at_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX documents_uploading_created_at_idx ON public.documents USING btree (created_at) WHERE (status = 'uploading'::text);
+
+
+--
+-- Name: file_deletions_delete_after_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX file_deletions_delete_after_idx ON public.file_deletions USING btree (delete_after);
 
 
 --

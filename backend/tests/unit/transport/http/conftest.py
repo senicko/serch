@@ -6,12 +6,14 @@ from fastapi import FastAPI
 from httpx2 import AsyncClient
 
 from serch.application.auth.service import AuthService
+from serch.application.documents.service import DocumentService
 from serch.application.projects.service import ProjectService
 from serch.application.runs.service import RunService
 from serch.application.runs.streaming import RunStreamService
 from serch.cmd.server import app as serch_app
 from serch.dependencies import (
     get_auth_service,
+    get_document_service,
     get_project_service,
     get_run_service,
     get_run_stream_service,
@@ -41,6 +43,11 @@ def project_service() -> Mock:
 
 
 @pytest.fixture
+def document_service() -> Mock:
+    return create_autospec(DocumentService, instance=True)
+
+
+@pytest.fixture
 def run_service() -> Mock:
     return create_autospec(RunService, instance=True)
 
@@ -63,6 +70,7 @@ def run_stream_service() -> Mock:
 def app(
     auth_service: Mock,
     project_service: Mock,
+    document_service: Mock,
     run_service: Mock,
     run_stream_service: Mock,
     monkeypatch: pytest.MonkeyPatch,
@@ -72,6 +80,10 @@ def app(
     monkeypatch.setitem(serch_app.dependency_overrides, get_auth_service, lambda: auth_service)
     monkeypatch.setitem(
         serch_app.dependency_overrides, get_project_service, lambda: project_service
+    )
+
+    monkeypatch.setitem(
+        serch_app.dependency_overrides, get_document_service, lambda: document_service
     )
 
     monkeypatch.setitem(serch_app.dependency_overrides, get_run_service, lambda: run_service)

@@ -7,19 +7,23 @@ from datetime import timedelta
 
 from psycopg_pool import AsyncConnectionPool
 
+from serch.application.documents.sweeper import DocumentSweeperService
 from serch.application.outbox.service import OutboxService
 from serch.application.runs.sweeper import RunSweeperService
-from serch.config import Settings
+from serch.config import FileStorageSettings, Settings
+from serch.infrastructure.persistence.postgres.documents import PostgresDocumentUnitOfWork
 from serch.infrastructure.persistence.postgres.outbox import (
     PostgresOutboxUnitOfWork,
     listen_for_outbox_messages,
 )
 from serch.infrastructure.persistence.postgres.sweeper import PostgresSweeperUnitOfWork
 from serch.infrastructure.queue.dramatiq import DramatiqJobQueue, create_redis_broker
+from serch.infrastructure.storage.s3 import open_s3_file_storage
 
 POLL_INTERVAL = timedelta(seconds=5)
 SWEEP_INTERVAL = timedelta(seconds=5)
 CHECKPOINT_CLEANUP_INTERVAL = timedelta(hours=1)
+DOCUMENT_CLEANUP_INTERVAL = timedelta(minutes=1)
 
 logger = logging.getLogger("serch.cmd.relay")
 
@@ -58,21 +62,33 @@ async def run_repeatedly(
             await asyncio.wait_for(wake_up.wait(), interval.total_seconds())
 
 
-async def run_relay(settings: Settings) -> None:
-    """Deliver outbox messages and sweep runs and checkpoints until cancelled."""
+async def run_relay(settings: Settings, storage_settings: FileStorageSettings) -> None:
+    """Deliver outbox messages and sweep runs, checkpoints and documents until cancelled."""
 
     message_added = asyncio.Event()
 
-    async with AsyncConnectionPool(
-        settings.database_url,
-        min_size=1,
-        max_size=settings.relay_database_pool_size,
-        open=False,
-        check=AsyncConnectionPool.check_connection,
-    ) as pool:
+    async with (
+        AsyncConnectionPool(
+            settings.database_url,
+            min_size=1,
+            max_size=settings.relay_database_pool_size,
+            open=False,
+            check=AsyncConnectionPool.check_connection,
+        ) as pool,
+        open_s3_file_storage(
+            storage_settings.s3_endpoint_url,
+            storage_settings.s3_region,
+            storage_settings.s3_bucket,
+            storage_settings.s3_access_key_id,
+            storage_settings.s3_secret_access_key.get_secret_value(),
+        ) as file_storage,
+    ):
         job_queue = DramatiqJobQueue(create_redis_broker(settings.redis_url))
         outbox_service = OutboxService(lambda: PostgresOutboxUnitOfWork(pool), job_queue)
         run_sweeper_service = RunSweeperService(lambda: PostgresSweeperUnitOfWork(pool))
+        document_sweeper_service = DocumentSweeperService(
+            lambda: PostgresDocumentUnitOfWork(pool), file_storage
+        )
 
         async def deliver_all_messages() -> None:
             while count := await outbox_service.deliver_messages():
@@ -81,6 +97,12 @@ async def run_relay(settings: Settings) -> None:
         async def delete_all_unneeded_checkpoints() -> None:
             while count := await run_sweeper_service.delete_unneeded_checkpoints():
                 logger.info("Graph threads whose checkpoints were deleted: %d", count)
+
+        async def delete_all_unneeded_files() -> None:
+            await document_sweeper_service.delete_abandoned_uploads()
+
+            while count := await document_sweeper_service.delete_unneeded_files():
+                logger.info("Files deleted: %d", count)
 
         async with asyncio.TaskGroup() as tasks:
             tasks.create_task(listen_for_outbox_messages(settings.database_url, message_added))
@@ -99,6 +121,11 @@ async def run_relay(settings: Settings) -> None:
                     CHECKPOINT_CLEANUP_INTERVAL,
                 )
             )
+            tasks.create_task(
+                run_repeatedly(
+                    "Deleting files", delete_all_unneeded_files, DOCUMENT_CLEANUP_INTERVAL
+                )
+            )
 
             logger.info("Relay started")
 
@@ -109,7 +136,7 @@ async def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     logging.getLogger("psycopg.pool").setLevel(logging.WARNING)
 
-    relay = asyncio.create_task(run_relay(Settings()))
+    relay = asyncio.create_task(run_relay(Settings(), FileStorageSettings()))
 
     for signal_number in (signal.SIGTERM, signal.SIGINT):
         asyncio.get_running_loop().add_signal_handler(signal_number, relay.cancel)

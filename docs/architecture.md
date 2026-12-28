@@ -14,8 +14,8 @@ Each block below has the same parts: its job, the decision, what we give up, wha
 | Runs, outbox, `relay.py`, `worker.py`, event stream | Built. A cancelled or failed run cannot be continued yet         |
 | Agents: `single` and `research`, with two tools     | Built. No knowledge tools, citations, interrupts or token counts |
 | Chat page with live answers                         | Built                                                            |
-| Documents                                           | Table, list route and page. Nothing creates them yet             |
-| File storage                                        | Built. Nothing uses it yet                                       |
+| Documents                                           | Upload, list and delete, with a client. Nothing reads them yet   |
+| File storage                                        | Built, for the uploaded files                                    |
 | Ingestion, knowledge                                | Not started                                                      |
 
 [How serch answers a question](overview.md) explains the code that exists. Start there if you want to read it.
@@ -366,14 +366,14 @@ We write this ourselves, in one table and one small loop. The alternative is Pro
 
 **Every place where two stores can disagree:**
 
-| Change                       | Second store   | How we keep them together                                                                                                                               |
-| ---------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Start a run or ingestion     | Redis queue    | Outbox                                                                                                                                                  |
-| Delete a project or document | LanceDB, S3    | Outbox: a job deletes the chunks and files                                                                                                              |
-| Upload a file                | S3             | Save the file first, then the row and message. The sweeper removes files that still have no row after a day                                             |
-| Save chunks                  | LanceDB        | Fixed chunk IDs, so repeating the step replaces them. The status changes last                                                                           |
-| Finish a run                 | Redis Stream   | Postgres first. The API sends the final event if it is missing                                                                                          |
-| Send a login code            | Email          | Sent directly after the commit. The outbox would have to store the code in plain text. If sending fails, the user sees an error and asks for a new code |
+| Change                       | Second store | How we keep them together                                                                                                                               |
+| ---------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Start a run or ingestion     | Redis queue  | Outbox                                                                                                                                                  |
+| Delete a project or document | LanceDB, S3  | Remember the files in `file_deletions` in the same transaction. The sweeper deletes them later. Chunks are still to come                                |
+| Upload a file                | S3           | The row first, as `uploading`. It becomes `queued` once the API has seen the file. The sweeper deletes rows that wait longer than a day                 |
+| Save chunks                  | LanceDB      | Fixed chunk IDs, so repeating the step replaces them. The status changes last                                                                           |
+| Finish a run                 | Redis Stream | Postgres first. The API sends the final event if it is missing                                                                                          |
+| Send a login code            | Email        | Sent directly after the commit. The outbox would have to store the code in plain text. If sending fails, the user sees an error and asks for a new code |
 
 ### Patterns we leave out
 
@@ -484,6 +484,9 @@ GET    /chats/<id>                  200 {chat}
 PATCH  /chats/<id>                  {title} → 200 {chat}
 DELETE /chats/<id>                  204
 GET    /projects/<id>/documents     200 {documents}, with ingestion status
+POST   /projects/<id>/documents     {file_name, size_bytes, sha256} → 200 {document, upload}, where to send the file
+POST   /documents/<id>/complete     202 {document}, once the file has been sent
+DELETE /documents/<id>              204
 GET    /chats/<id>/runs             200 {runs}, each with its status and messages
 POST   /chats/<id>/runs             AG-UI: ask a question → 200 + SSE stream
 GET    /runs/<id>/events            ours: the same stream again, from its first event, also after the run
@@ -495,7 +498,6 @@ Projects, chats and documents are listed newest first, runs and their messages o
 Still to come:
 
 ```text
-POST /projects/<id>/documents       upload → 202 + document_id
 POST /chats/<id>/runs               also answer an interrupt, or continue an earlier run
 GET  /chunks/<id>                   the chunk behind a citation
 ```
@@ -519,10 +521,10 @@ GET  /chunks/<id>                   the chunk behind a citation
 
 ```json
 {
-    "type": "/problems/invalid-code",
-    "title": "The login code is not valid",
-    "status": 401,
-    "detail": "The code is wrong, has expired or was already used. Request a new one."
+  "type": "/problems/invalid-code",
+  "title": "The login code is not valid",
+  "status": 401,
+  "detail": "The code is wrong, has expired or was already used. Request a new one."
 }
 ```
 
@@ -642,9 +644,19 @@ flowchart LR
 **Decision: files are in S3, not on a disk.** The API and the ingestion worker can then run on different machines. We give up the simplicity of a folder and need one more service.
 
 - **SeaweedFS** stands in for S3 on your machine and in the integration tests, because MinIO is archived. It does not copy the permissions, delays and exact errors of AWS.
-- **AWS SDK for Python v4** is the client, because it is async without a community wrapper. It is a [developer preview](https://docs.aws.amazon.com/sdk-for-python/v4/guide/choosing-sdk.html) that AWS does not support in production, so its exact version is pinned. It cannot sign links yet, so the API will send PDFs to the browser itself.
-- Files are read and written as a whole, so the upload route must limit their size.
+- **AWS SDK for Python v4** is the client, because it is async without a community wrapper. It is a [developer preview](https://docs.aws.amazon.com/sdk-for-python/v4/guide/choosing-sdk.html) that AWS does not support in production, so its exact version is pinned. It cannot sign links yet, so AWS's older `botocore` does only that. This needs no network.
+- The backend reads files as a whole, so an upload may have at most 50 MB.
 - What Docling read is stored next to the original. Chunks and embeddings can then be made again without parsing again.
+
+**Decision: the browser sends files straight to S3.** The API never holds a file in memory and stays free for other requests. We give up a single request for an upload, and must clean up uploads that are never finished.
+
+1. The browser describes the file: its name, size and SHA-256 hash. The API saves the document as `uploading` and returns a signed link that is valid for 15 minutes.
+2. The browser sends the file to the link. The size and hash are part of the signature, so S3 refuses any other file.
+3. The browser says that it is done. The API does not trust this: it reads the size and the first bytes from S3. Then it makes the document `queued`, or deletes it if the file is not a PDF.
+
+- **After a failure the browser starts again.** The same file in the same project leads to the same document. There are no resumable uploads such as tus, because S3 does not support them and papers are small.
+- **A deleted document keeps its file for 75 minutes.** Its link could still be used until then, and an upload under way would bring the file back.
+- **The bucket must accept uploads from our page.** Compose sets this for SeaweedFS. A bucket at AWS needs a CORS rule for `PUT` with the header `x-amz-checksum-sha256`.
 
 **What Docling costs**
 
@@ -1079,7 +1091,7 @@ From milestone 5, keep about 15 questions with known answers for one set of docu
 - Every process stops cleanly on `SIGTERM`: it finishes or hands over its work.
 - Every failure in the tables above has an integration test that causes it.
 
-**Before the first deployment:** a check of the file storage against a real bucket, a new look at whether the AWS SDK v4 has left its preview, separate database roles for migrations and the app, HTTPS and cookies across subdomains, a limit per IP address, a production mail server, tested backups of Postgres and the uploaded files, and alerts for old outbox messages and failed runs.
+**Before the first deployment:** a check of the file storage and the upload links against a real bucket, a new look at whether the AWS SDK v4 has left its preview, separate database roles for migrations and the app, HTTPS and cookies across subdomains, a limit per IP address, a production mail server, tested backups of Postgres and the uploaded files, and alerts for old outbox messages and failed runs.
 
 ## 7. Still open
 
