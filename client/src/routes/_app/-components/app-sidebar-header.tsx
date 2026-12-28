@@ -26,7 +26,7 @@ export function AppSidebarHeader({ user }: AppSidebarHeaderProps) {
 
   return (
     <>
-      <SidebarHeader className="h-10 shrink-0 justify-center border-b py-0">
+      <SidebarHeader className="border-b">
         <SidebarMenu>
           <SidebarMenuItem>
             <DropdownMenu>
