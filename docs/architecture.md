@@ -577,7 +577,7 @@ Short database queries do not get faster. The reason is the answer streams, whic
 OPENROUTER_API_KEY=...                       # .env only, never committed
 MODEL_CHAT=mistralai/mistral-5-flash
 MODEL_EXTRACTION=mistralai/mistral-5-flash
-MODEL_EMBEDDING=baai/bge-m3
+MODEL_EMBEDDING=mistralai/mistral-embed-2312
 ```
 
 OpenRouter listed this on 2026-12-22:
@@ -585,8 +585,7 @@ OpenRouter listed this on 2026-12-22:
 | Model                          | Role                           | Context   | Price per million tokens |
 | ------------------------------ | ------------------------------ | --------- | ------------------------ |
 | `mistralai/mistral-5-flash`    | Chat, extraction               | 1,048,576 | $0.084 in / $0.24 out    |
-| `baai/bge-m3`                  | Embeddings                     | 8,194     | $0.01 in                 |
-| `mistralai/mistral-embed-2312` | Embeddings, all-Mistral option | 8,192     | $0.10 in                 |
+| `mistralai/mistral-embed-2312` | Embeddings, 1,024 numbers each | 8,192     | $0.10 in                 |
 
 Mistral 5 Flash is listed with both tool calling and structured output, which agents and extraction need.
 
@@ -594,6 +593,8 @@ Mistral 5 Flash is listed with both tool calling and structured output, which ag
 
 - **Extracting entities and facts** produces JSON. Mistral Flash does this.
 - **Creating embeddings** produces vectors for search. This needs an embedding model; Flash is a chat model.
+
+**Decision: Mistral for every role.** One vendor handles the chats and the text of the documents, so there is one set of terms and privacy rules. We give up price and choice for embeddings: `baai/bge-m3` and `qwen/qwen3-embedding-8b` cost a tenth, and the Mistral model is from 2023. If the test questions show that search misses the right chunks, compare it with those two.
 
 **Trade-offs**
 
@@ -1073,7 +1074,6 @@ From milestone 5, keep about 15 questions with known answers for one set of docu
 
 ## 7. Still open
 
-- Embeddings: `bge-m3` (cheaper) or `mistral-embed` (all Mistral)? The test questions can decide.
 - PDF parsing: how well and how fast does Docling handle your documents? Try 3–5 of them at the start of milestone 5, before building on it.
 - Interrupts: should `planned` always show its plan for approval, or only when asked? Approval makes runs harder to compare, so comparisons need it switched off.
 - Reconnecting: AG-UI is discussing a standard ([issue 2105](https://github.com/ag-ui-protocol/ag-ui/issues/2105)). If it arrives, it may replace `GET /runs/<id>/events`.
