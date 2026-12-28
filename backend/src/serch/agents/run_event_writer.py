@@ -41,6 +41,12 @@ class RunEventWriter:
 
         return event_writer
 
+    @property
+    def events(self) -> Sequence[BaseEvent]:
+        """All events of the run so far, including those of earlier attempts."""
+
+        return self._events
+
     async def write(self, events: Sequence[BaseEvent]) -> None:
         """
         Publish events to everyone who follows the run.

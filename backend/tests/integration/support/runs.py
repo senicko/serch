@@ -3,7 +3,6 @@ from typing import Any
 from uuid import UUID
 
 from psycopg.rows import dict_row
-from psycopg.types.json import Jsonb
 from psycopg_pool import AsyncConnectionPool
 
 from serch.infrastructure.persistence.postgres.unit_of_work import require_row
@@ -44,15 +43,6 @@ async def expire_lease(pool: AsyncConnectionPool, run_id: UUID) -> None:
 
     async with pool.connection() as conn:
         await conn.execute(sql, (run_id,))
-
-
-async def set_citations(pool: AsyncConnectionPool, run_id: UUID, citations: list[str]) -> None:
-    """Add citations to the answer of a run."""
-
-    sql = "UPDATE messages SET citations = %s WHERE run_id = %s AND role = 'assistant'"
-
-    async with pool.connection() as conn:
-        await conn.execute(sql, (Jsonb(citations), run_id))
 
 
 async def make_run_older(pool: AsyncConnectionPool, run_id: UUID, age: timedelta) -> None:

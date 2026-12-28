@@ -11,7 +11,8 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.types import StreamPart
 
-from serch.agents.ag_ui import AgUiMapper
+from serch.agents.ag_ui import AgUiMapper, list_read_chunks
+from serch.agents.citations import CitationFinder
 from serch.agents.history import build_history
 from serch.agents.run_event_writer import RunEventWriter
 from serch.agents.tools import create_agent_tools
@@ -93,7 +94,7 @@ class LangGraphRunExecutor:
         event_writer = await RunEventWriter.open(self.event_log, run)
 
         try:
-            answer = await self._answer_question(run, event_writer)
+            answer, citations = await self._answer_question(run, event_writer)
         except RunLostError, EventLogUnavailableError:
             raise
         except RunCancelledError:
@@ -108,15 +109,19 @@ class LangGraphRunExecutor:
             await self.run_service.fail_run(run, error_code, event_writer.dump_events(last_event))
         else:
             last_event = build_finished_event(run, "completed")
-            await self.run_service.complete_run(run, answer, event_writer.dump_events(last_event))
+            await self.run_service.complete_run(
+                run, answer, citations, event_writer.dump_events(last_event)
+            )
 
         await event_writer.write([last_event])
         await self.event_log.expire(run.id)
         logger.info("Run %s ended", run.id)
 
-    async def _answer_question(self, run: Run, event_writer: RunEventWriter) -> str:
+    async def _answer_question(
+        self, run: Run, event_writer: RunEventWriter
+    ) -> tuple[str, list[str]]:
         """
-        Run the graph and return its answer.
+        Run the graph and return its answer with the IDs of the cited chunks.
 
         Raises:
             RunCancelledError: The user asked to cancel the run.
@@ -168,9 +173,12 @@ class LangGraphRunExecutor:
 
             await asyncio.sleep(LEASE_RENEWAL_SECONDS)
 
-    async def _stream_graph(self, run: Run, event_writer: RunEventWriter) -> str:
+    async def _stream_graph(self, run: Run, event_writer: RunEventWriter) -> tuple[str, list[str]]:
         """
-        Run the graph to its end, publish what it does and return the answer.
+        Run the graph to its end and publish what it does.
+
+        Returns:
+            The answer, and the IDs of the chunks that it cites.
 
         Raises:
             EmptyAnswerError: The graph ended without an answer.
@@ -180,13 +188,16 @@ class LangGraphRunExecutor:
         graph = build_graph(run, self.model, tools, self.checkpointer)
         config: RunnableConfig = {"configurable": {"thread_id": str(run.graph_thread_id)}}
         has_checkpoint = bool((await graph.aget_state(config)).values)
-        graph_input = None
+        messages = await self.run_service.list_messages(run)
+        graph_input = None if has_checkpoint else {"messages": build_history(messages)}
 
-        if not has_checkpoint:
-            messages = await self.run_service.list_messages(run)
-            graph_input = {"messages": build_history(messages)}
+        citation_finder = CitationFinder()
+        citation_finder.add_read_chunks(list_read_chunks(event_writer.events))
 
-        mapper = AgUiMapper()
+        for message in messages:
+            citation_finder.add_read_chunks(message.citations)
+
+        mapper = AgUiMapper(citation_finder)
 
         stream = graph.astream(
             graph_input,
@@ -207,7 +218,7 @@ class LangGraphRunExecutor:
         if not answer.strip():
             raise EmptyAnswerError
 
-        return answer
+        return answer, citation_finder.find_citations(answer)
 
 
 def get_error_code(error: Exception) -> RunErrorCode:

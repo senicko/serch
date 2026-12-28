@@ -49,7 +49,7 @@ async def test_second_question_waits_until_the_first_run_has_ended(
     assert await read_messages(pool, chat_id) == [("user", "Why?")]
     assert len(await read_outbox(pool)) == 1
 
-    await run_service.complete_run(run, "Because.", EVENTS)
+    await run_service.complete_run(run, "Because.", [], EVENTS)
     await run_service.start_run(ada_id, chat_id, uuid4(), "And?", SINGLE)
 
 
@@ -74,7 +74,7 @@ async def test_run_id_of_another_chat_is_refused(
     "use_run",
     [
         lambda service, run: service.renew_lease(run),
-        lambda service, run: service.complete_run(run, "Too late.", EVENTS),
+        lambda service, run: service.complete_run(run, "Too late.", [], EVENTS),
         lambda service, run: service.end_cancelled_run(run, EVENTS),
         lambda service, run: service.fail_run(run, "run-failed", EVENTS),
     ],
@@ -98,7 +98,7 @@ async def test_worker_that_lost_its_run_cannot_change_it(
 
     assert await read_run(pool, lost.id) == before
 
-    await run_service.complete_run(current, "Because.", EVENTS)
+    await run_service.complete_run(current, "Because.", [], EVENTS)
     assert await read_messages(pool, chat_id) == [("user", "Why?"), ("assistant", "Because.")]
 
 
@@ -120,7 +120,7 @@ async def test_completed_run_keeps_its_events(
     run_service: RunService, pool: AsyncConnectionPool, ada_id: UUID, chat_id: UUID
 ) -> None:
     run = await start_and_claim(run_service, ada_id, chat_id)
-    await run_service.complete_run(run, "Because.", EVENTS)
+    await run_service.complete_run(run, "Because.", [], EVENTS)
 
     stored = await read_run(pool, run.id)
     assert (stored["status"], stored["events"]) == ("completed", [{"type": "RUN_STARTED"}])
@@ -132,7 +132,7 @@ async def test_run_is_not_completed_if_its_answer_cannot_be_saved(
     run = await start_and_claim(run_service, ada_id, chat_id)
 
     with pytest.raises(CheckViolation):
-        await run_service.complete_run(run, "", EVENTS)
+        await run_service.complete_run(run, "", [], EVENTS)
 
     assert (await read_run(pool, run.id))["status"] == "running"
 

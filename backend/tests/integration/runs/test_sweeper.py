@@ -91,7 +91,7 @@ async def test_worker_whose_run_was_queued_again_cannot_change_it(
         await run_service.renew_lease(run)
 
     with pytest.raises(RunLostError):
-        await run_service.complete_run(run, "Too late.", [])
+        await run_service.complete_run(run, "Too late.", [], [])
 
     await run_service.release_run(run)
 

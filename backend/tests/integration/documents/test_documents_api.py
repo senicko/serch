@@ -1,8 +1,11 @@
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from httpx2 import AsyncClient
 from psycopg_pool import AsyncConnectionPool
 
+from serch.application.documents.files import CHUNKS_ADAPTER, get_chunks_key
+from serch.domain.ingestion.models import Chunk, Region
+from serch.infrastructure.storage.s3 import S3FileStorage
 from tests.integration.support.documents import (
     list_document_deletions,
     read_document_rows,
@@ -75,7 +78,63 @@ async def test_file_that_is_not_a_pdf_is_refused(
     assert await list_document_deletions(pool) == [document_id]
 
 
-async def test_other_users_cannot_add_finish_or_delete_documents(
+async def test_file_can_be_downloaded_once_it_has_arrived(
+    ada: AsyncClient, project_id: str
+) -> None:
+    started = (await start_upload(ada, project_id, PDF)).json()
+    path = f"/documents/{started['document']['id']}/file"
+    assert (await ada.get(path)).json()["type"] == "/problems/document-not-uploaded"
+
+    await upload_document(ada, project_id, PDF)
+
+    async with AsyncClient() as browser:
+        file = await browser.get((await ada.get(path)).json()["url"])
+
+    assert (file.status_code, file.content) == (200, PDF)
+
+
+async def test_chunk_is_shown_only_to_its_owner(
+    ada: AsyncClient, bob: AsyncClient, project_id: str, file_storage: S3FileStorage
+) -> None:
+    document_id = await upload_document(ada, project_id, PDF)
+    chunks = [
+        Chunk(position, ["3 Method"], f"Text {position}", [Region(4, 0.1, 0.2, 0.9, 0.3)], False)
+        for position in (0, 1)
+    ]
+    path = f"/chunks/{document_id}-1"
+    assert (await ada.get(path)).json()["type"] == "/problems/chunk-not-found"
+
+    await file_storage.save(get_chunks_key(UUID(document_id)), CHUNKS_ADAPTER.dump_json(chunks))
+
+    assert (await ada.get(path)).json() == {
+        "chunk": {
+            "id": f"{document_id}-1",
+            "document_id": document_id,
+            "file_name": "paper.pdf",
+            "headings": ["3 Method"],
+            "text": "Text 1",
+            "regions": [
+                {
+                    "page_number": 4,
+                    "left": 0.1,
+                    "top": 0.2,
+                    "right": 0.9,
+                    "bottom": 0.3,
+                }
+            ],
+        }
+    }
+
+    for unknown_id in (f"{document_id}-2", f"{document_id}", "1"):
+        response = await ada.get(f"/chunks/{unknown_id}")
+        assert response.status_code == 404
+        assert response.json()["type"] == "/problems/chunk-not-found"
+
+    foreign = await bob.get(path)
+    assert (foreign.status_code, foreign.json()["type"]) == (404, "/problems/document-not-found")
+
+
+async def test_other_users_cannot_add_finish_open_or_delete_documents(
     ada: AsyncClient, bob: AsyncClient, pool: AsyncConnectionPool, project_id: str
 ) -> None:
     await upload_document(ada, project_id, PDF)
@@ -88,7 +147,7 @@ async def test_other_users_cannot_add_finish_or_delete_documents(
     assert unknown.json()["type"] == "/problems/project-not-found"
     assert (foreign.status_code, foreign.json()) == (404, unknown.json())
 
-    for method, suffix in (("POST", "/complete"), ("DELETE", "")):
+    for method, suffix in (("POST", "/complete"), ("GET", "/file"), ("DELETE", "")):
         unknown = await bob.request(method, f"/documents/{uuid4()}{suffix}")
         foreign = await bob.request(method, f"/documents/{started['document']['id']}{suffix}")
         assert unknown.json()["type"] == "/problems/document-not-found"

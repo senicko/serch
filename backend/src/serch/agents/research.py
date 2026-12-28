@@ -23,8 +23,8 @@ that set it apart from the others.
 about certain documents, name their files.
 - A researcher sees only the question you give it. Name everything it needs, and never refer to \
 the chat or to another part.
-- Then write one answer from the findings. Keep the files and pages that they name, but do not \
-mention researchers or tools.
+- Then write one answer from the findings. Keep their citations in square brackets exactly as \
+they are, each after the statement that it belongs to. Do not mention researchers or tools.
 - If a researcher fails, answer with what you have and say what is missing.
 
 {DOCUMENT_RULES}

@@ -5,6 +5,7 @@ from ag_ui.core import BaseEvent
 from langgraph.graph.state import CompiledStateGraph
 
 from serch.agents.ag_ui import AgUiMapper
+from serch.agents.citations import CitationFinder
 from tests.unit.support.scripted_model import ScriptedChatModel
 
 CONFIG: Any = {"configurable": {"thread_id": "graph-thread"}}
@@ -39,7 +40,7 @@ async def stream_events(
         else None
     )
 
-    mapper = AgUiMapper()
+    mapper = AgUiMapper(CitationFinder())
     events: list[BaseEvent] = []
 
     parts: Any = graph.astream(

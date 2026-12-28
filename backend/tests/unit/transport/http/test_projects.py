@@ -83,6 +83,7 @@ async def test_every_route_requires_a_login_or_is_listed_as_public(
                 "chat_id": CHAT.id,
                 "run_id": uuid4(),
                 "document_id": uuid4(),
+                "chunk_id": f"{uuid4()}-1",
             }
         )
 

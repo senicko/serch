@@ -5,6 +5,7 @@ from langchain_core.messages import AIMessage, AIMessageChunk, AnyMessage, ToolM
 from langgraph.types import MessagesStreamPart
 
 from serch.agents.ag_ui import AgUiMapper
+from serch.agents.citations import CitationFinder
 
 
 def create_part(message: AnyMessage, research_call_id: str | None = None) -> MessagesStreamPart:
@@ -30,7 +31,7 @@ def describe(events: list[BaseEvent]) -> list[tuple[str, dict[str, Any] | None]]
 
 
 def test_only_the_same_agent_replaces_a_message_that_broke_off() -> None:
-    mapper = AgUiMapper()
+    mapper = AgUiMapper(CitationFinder())
     mapper.map_part(create_part(AIMessageChunk(content="Atten", id="broken"), "call-1"))
 
     other_events = mapper.map_part(
@@ -47,7 +48,7 @@ def test_only_the_same_agent_replaces_a_message_that_broke_off() -> None:
 
 
 def test_reasoning_that_goes_on_after_text_is_a_new_item() -> None:
-    mapper = AgUiMapper()
+    mapper = AgUiMapper(CitationFinder())
     chunks = [
         AIMessageChunk(content="", id="m1", additional_kwargs={"reasoning_content": "First."}),
         AIMessageChunk(content="Attention", id="m1"),
@@ -78,7 +79,7 @@ def test_model_that_does_not_stream_gives_the_same_events() -> None:
         ],
     )
 
-    events = AgUiMapper().map_part(create_part(message))
+    events = AgUiMapper(CitationFinder()).map_part(create_part(message))
     assert describe(events) == [
         ("REASONING_START", None),
         ("REASONING_MESSAGE_START", None),
@@ -98,7 +99,7 @@ def test_model_that_does_not_stream_gives_the_same_events() -> None:
 
 
 def test_researcher_that_fails_is_closed_before_its_result() -> None:
-    mapper = AgUiMapper()
+    mapper = AgUiMapper(CitationFinder())
     mapper.map_part(create_part(AIMessageChunk(content="Atten", id="m1"), "call-1"))
 
     result = ToolMessage("This tool failed.", id="m2", tool_call_id="call-1", status="error")
@@ -111,5 +112,5 @@ def test_researcher_that_fails_is_closed_before_its_result() -> None:
 
 def test_researcher_can_continue_with_the_result_of_an_earlier_attempt() -> None:
     result = ToolMessage("2026-12-24T12:00:00+00:00", id="m1", tool_call_id="call-3")
-    events = AgUiMapper().map_part(create_part(result, "call-1"))
+    events = AgUiMapper(CitationFinder()).map_part(create_part(result, "call-1"))
     assert describe(events) == [("SUBAGENT_STARTED", None), ("TOOL_CALL_RESULT", None)]

@@ -1,4 +1,5 @@
 from collections.abc import AsyncGenerator
+from dataclasses import asdict
 from http import HTTPStatus
 from typing import Annotated, Any
 from uuid import UUID
@@ -8,11 +9,15 @@ from pydantic import AfterValidator, BaseModel, Field, StringConstraints
 
 from serch.dependencies import DocumentServiceDep
 from serch.domain.files.errors import FileStorageUnavailableError
+from serch.domain.ingestion.models import Chunk
+from serch.domain.knowledge.chunk_ids import ChunkId
 from serch.domain.projects.errors import (
+    ChunkNotFoundError,
     DocumentNotFoundError,
     DocumentNotUploadedError,
     InvalidDocumentError,
 )
+from serch.domain.projects.models import Document
 from serch.transport.http.auth import CurrentUserDep
 from serch.transport.http.problems import Problem
 from serch.transport.http.projects import format_document, report_project_errors
@@ -38,8 +43,8 @@ async def report_document_errors() -> AsyncGenerator[None]:
     Turn the domain exceptions of documents into problems.
 
     Raises:
-        Problem: The document was not found, its file is missing or invalid, or the file storage
-            is unavailable.
+        Problem: The document or chunk was not found, the file is missing or invalid, or the file
+            storage is unavailable.
     """
 
     try:
@@ -50,6 +55,13 @@ async def report_document_errors() -> AsyncGenerator[None]:
             "document-not-found",
             "Document not found",
             "It may have been deleted. Choose another document.",
+        ) from error
+    except ChunkNotFoundError as error:
+        raise Problem(
+            HTTPStatus.NOT_FOUND,
+            "chunk-not-found",
+            "Chunk not found",
+            "The document does not contain this text.",
         ) from error
     except DocumentNotUploadedError as error:
         raise Problem(
@@ -69,9 +81,20 @@ async def report_document_errors() -> AsyncGenerator[None]:
         raise Problem(
             HTTPStatus.SERVICE_UNAVAILABLE,
             "file-storage-unavailable",
-            "Files cannot be stored at the moment",
+            "Files are unavailable at the moment",
             "Try again in a moment.",
         ) from error
+
+
+def format_chunk(chunk_id: ChunkId, document: Document, chunk: Chunk) -> dict[str, Any]:
+    return {
+        "id": str(chunk_id),
+        "document_id": str(document.id),
+        "file_name": document.file_name,
+        "headings": chunk.headings,
+        "text": chunk.text,
+        "regions": [asdict(region) for region in chunk.regions],
+    }
 
 
 router = APIRouter(
@@ -107,6 +130,27 @@ async def finish_upload(
 ) -> dict[str, Any]:
     document = await document_service.finish_upload(user.id, document_id)
     return {"document": format_document(document)}
+
+
+@router.get("/documents/{document_id:uuid}/file")
+async def get_file_link(
+    user: CurrentUserDep, document_service: DocumentServiceDep, document_id: UUID
+) -> dict[str, Any]:
+    return {"url": await document_service.create_download_link(user.id, document_id)}
+
+
+@router.get("/chunks/{chunk_id}")
+async def get_chunk(
+    user: CurrentUserDep, document_service: DocumentServiceDep, chunk_id: str
+) -> dict[str, Any]:
+    try:
+        parsed_id = ChunkId.parse(chunk_id)
+    except ValueError as error:
+        raise ChunkNotFoundError from error
+
+    document, chunk = await document_service.get_chunk(user.id, parsed_id)
+
+    return {"chunk": format_chunk(parsed_id, document, chunk)}
 
 
 @router.delete("/documents/{document_id:uuid}", status_code=HTTPStatus.NO_CONTENT)

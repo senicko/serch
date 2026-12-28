@@ -14,6 +14,11 @@ export interface Message {
   id: string;
   role: "user" | "assistant";
   content: string;
+  /** Left out if the message cites nothing. */
+  metadata?: {
+    /** IDs of the chunks that the message cites. */
+    "serch.citations"?: string[];
+  };
 }
 
 /** The work on one question. */

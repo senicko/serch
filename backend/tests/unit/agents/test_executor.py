@@ -86,10 +86,36 @@ async def test_answer_is_saved_before_the_run_is_reported_as_finished(
 
     endings = [step for step in history.steps if step in ("complete_run", "RUN_FINISHED")]
     assert endings == ["complete_run", "RUN_FINISHED"]
-    run, answer, stored_events = run_service.complete_run.call_args.args
+    run, answer, _, stored_events = run_service.complete_run.call_args.args
     assert (run, answer) == (RUN, "Because.")
     assert stored_events[0]["type"] == "RUN_STARTED"
     assert stored_events[-1] == history.published[-1]
+
+
+async def test_answer_after_a_crash_cites_what_earlier_attempts_and_answers_have_read(
+    run_service: Any, event_log: Any
+) -> None:
+    document = "0197b5a0-0000-7000-8000-0000a1b2c3d4"
+    result = {
+        "type": "TOOL_CALL_RESULT",
+        "messageId": "result",
+        "toolCallId": "call-1",
+        "content": "Text",
+        "role": "tool",
+        "metadata": {"serch.readChunks": [f"{document}-1"]},
+    }
+    event_log.open.return_value = [result]
+    run_service.list_messages.return_value = [
+        Message(UUID(int=3), "user", "Why?", []),
+        Message(UUID(int=4), "assistant", "So [a1b2c3d4-2].", [f"{document}-2"]),
+        Message(UUID(int=5), "user", "Really?", []),
+    ]
+    answer = "Yes [a1b2c3d4-1][a1b2c3d4-2][a1b2c3d4-3]."
+    await create_executor(run_service, event_log, text(answer)).execute_run(RUN_ID)
+
+    _, saved_answer, citations, _ = run_service.complete_run.call_args.args
+    assert saved_answer == answer
+    assert citations == [f"{document}-1", f"{document}-2"]
 
 
 async def test_cancelling_stops_a_model_that_is_still_answering(

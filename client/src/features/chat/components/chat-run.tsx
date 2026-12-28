@@ -2,7 +2,6 @@ import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CircleAlertIcon, CircleSlashIcon, UnplugIcon } from "lucide-react";
 
-import { Markdown } from "@/components/markdown";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Button } from "@/components/ui/button";
 import { Marker, MarkerContent, MarkerIcon } from "@/components/ui/marker";
@@ -13,6 +12,7 @@ import { isRunActive, type Run } from "@/integrations/api/runs/requests";
 
 import { getRunActivity, QUEUED_ACTIVITY, splitAnswer } from "../run-activity";
 import { useLiveRunStore } from "../store/use-live-run-store";
+import { CitedMarkdown } from "./cited-markdown";
 import { RunSteps } from "./run-steps";
 
 /** Lays an item out even while it is off the screen, so that the scroller knows its real height. */
@@ -52,6 +52,9 @@ export function ChatRun({ chatId, run }: ChatRunProps) {
   const question = run.messages.find(({ role }) => role === "user");
   const storedAnswer = run.messages.find(({ role }) => role === "assistant");
   const answerText = storedAnswer?.content ?? answer?.text;
+  const citations = storedAnswer
+    ? storedAnswer.metadata?.["serch.citations"]
+    : answer?.citations;
 
   const handleReconnect = () => {
     clearLiveRun();
@@ -98,7 +101,9 @@ export function ChatRun({ chatId, run }: ChatRunProps) {
               hasLoadingFailed={hasLoadingFailed}
               onRetry={refetch}
             />
-            {answerText && <Markdown markdown={answerText} />}
+            {answerText && (
+              <CitedMarkdown markdown={answerText} citations={citations} />
+            )}
             {isActive && liveRun?.isDisconnected && (
               <Marker role="alert">
                 <MarkerIcon>

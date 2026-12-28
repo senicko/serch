@@ -23,6 +23,8 @@ export interface ThinkingStep extends StepFields {
 export interface TextStep extends StepFields {
   type: "text";
   text: string;
+  /** IDs of the chunks that the text cites, known once it is complete. */
+  citations?: string[];
 }
 
 export interface ToolCallStep extends StepFields {
@@ -60,6 +62,7 @@ export const QUEUED_ACTIVITY: RunActivity = { status: "queued", steps: [] };
 
 const DISCARDED_KEY = "serch.discarded";
 const IS_ERROR_KEY = "serch.isError";
+const CITATIONS_KEY = "serch.citations";
 
 /** The status of a run by the outcome in its last event. */
 const END_STATUSES = {
@@ -194,12 +197,20 @@ function reduceOwnSteps(steps: Step[], event: AGUIEvent): Step[] {
 
     case EventType.REASONING_MESSAGE_END:
     case EventType.REASONING_END:
+      return isDiscarded(event)
+        ? removeStep(steps, event.messageId)
+        : updateStep(steps, event.messageId, (step) => ({
+            ...step,
+            status: "done",
+          }));
+
     case EventType.TEXT_MESSAGE_END:
       return isDiscarded(event)
         ? removeStep(steps, event.messageId)
         : updateStep(steps, event.messageId, (step) => ({
             ...step,
             status: "done",
+            citations: event.metadata?.[CITATIONS_KEY] as string[] | undefined,
           }));
 
     case EventType.TOOL_CALL_START:

@@ -6,6 +6,7 @@ from langchain.tools import BaseTool, ToolException, tool
 
 from serch.application.knowledge.service import KnowledgeService
 from serch.domain.ingestion.models import Chunk
+from serch.domain.knowledge.chunk_ids import ChunkId
 from serch.domain.knowledge.models import Section
 from serch.domain.projects.errors import DocumentNotFoundError
 
@@ -49,8 +50,10 @@ def create_document_tools(project_id: UUID, knowledge_service: KnowledgeService)
             [f"Sections of {outline.file_name}", *map(format_section, outline.sections)]
         )
 
-    @tool
-    async def search_documents(query: str, document_id: UUID | None = None) -> str:
+    @tool(response_format="content_and_artifact")
+    async def search_documents(
+        query: str, document_id: UUID | None = None
+    ) -> tuple[str, list[str]]:
         """
         Search the documents of the project and get the pieces of text that fit best.
 
@@ -68,15 +71,20 @@ def create_document_tools(project_id: UUID, knowledge_service: KnowledgeService)
             )
 
         if not found_chunks:
-            return "Nothing was found."
+            return "Nothing was found.", []
 
-        return "\n\n".join(
-            f"{found.file_name}, document_id {found.document_id}\n{format_chunk(found.chunk)}"
+        content = "\n\n".join(
+            f"{found.file_name}, document_id {found.document_id}\n"
+            f"{format_chunk(found.document_id, found.chunk)}"
             for found in found_chunks
         )
 
-    @tool
-    async def read_document(document_id: UUID, position: int = 0) -> str:
+        return content, [
+            str(ChunkId(found.document_id, found.chunk.position)) for found in found_chunks
+        ]
+
+    @tool(response_format="content_and_artifact")
+    async def read_document(document_id: UUID, position: int = 0) -> tuple[str, list[str]]:
         """
         Read a few pages of a document, from a position onwards.
 
@@ -102,7 +110,11 @@ def create_document_tools(project_id: UUID, knowledge_service: KnowledgeService)
             else f"The document continues at position {excerpt.next_position}."
         )
 
-        return "\n\n".join([excerpt.file_name, *map(format_chunk, excerpt.chunks), ending])
+        chunks = [format_chunk(document_id, chunk) for chunk in excerpt.chunks]
+
+        return "\n\n".join([excerpt.file_name, *chunks, ending]), [
+            str(ChunkId(document_id, chunk.position)) for chunk in excerpt.chunks
+        ]
 
     return [list_documents, get_document_outline, search_documents, read_document]
 
@@ -132,10 +144,15 @@ def format_section(section: Section) -> str:
     return f"Position {section.position}, page {section.page_number}: {headings}"
 
 
-def format_chunk(chunk: Chunk) -> str:
-    """Return the text of a chunk with its place in the document, marked as quoted text."""
+def format_chunk(document_id: UUID, chunk: Chunk) -> str:
+    """Return the text of a chunk with its ID and its place, marked as quoted text."""
+
+    short_id = ChunkId(document_id, chunk.position).short_form
 
     pages = ", ".join(map(str, chunk.page_numbers))
     headings = " > ".join(chunk.headings)
 
-    return f'<chunk position="{chunk.position}" page="{pages}">\n{headings}\n{chunk.text}\n</chunk>'
+    return (
+        f'<chunk id="{short_id}" position="{chunk.position}" page="{pages}">\n'
+        f"{headings}\n{chunk.text}\n</chunk>"
+    )

@@ -3,15 +3,21 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from serch.application.documents.files import (
+    CHUNKS_ADAPTER,
     CONTENT_DELETION_DELAY,
+    DOWNLOAD_LINK_LIFETIME,
     UPLOAD_LINK_LIFETIME,
+    get_chunks_key,
     get_original_key,
 )
 from serch.application.documents.ports import DocumentUnitOfWork
 from serch.application.files.ports import FileStorage, UploadLink
 from serch.application.outbox.ports import IngestionJob
 from serch.domain.files.errors import StoredFileNotFoundError
+from serch.domain.ingestion.models import Chunk
+from serch.domain.knowledge.chunk_ids import ChunkId
 from serch.domain.projects.errors import (
+    ChunkNotFoundError,
     DocumentNotFoundError,
     DocumentNotUploadedError,
     InvalidDocumentError,
@@ -27,7 +33,7 @@ PDF_MARKER_RANGE = 1024
 
 @dataclass(frozen=True)
 class DocumentService:
-    """Adds documents to the projects of a user and deletes them."""
+    """Adds documents to the projects of a user, shows them and deletes them."""
 
     unit_of_work: Callable[[], DocumentUnitOfWork]
     file_storage: FileStorage
@@ -102,6 +108,46 @@ class DocumentService:
                 await uow.commit()
 
         return queued_document or await self._get_document(user_id, document_id)
+
+    async def create_download_link(self, user_id: UUID, document_id: UUID) -> str:
+        """
+        Return a URL from which the file of a document can be downloaded for a few minutes.
+
+        Raises:
+            DocumentNotFoundError: The user has no such document.
+            DocumentNotUploadedError: The file has not arrived.
+        """
+
+        document = await self._get_document(user_id, document_id)
+        if document.status == "uploading":
+            raise DocumentNotUploadedError
+
+        return await self.file_storage.create_download_link(
+            get_original_key(document_id), "application/pdf", DOWNLOAD_LINK_LIFETIME
+        )
+
+    async def get_chunk(self, user_id: UUID, chunk_id: ChunkId) -> tuple[Document, Chunk]:
+        """
+        Return a chunk and the document that contains it.
+
+        Raises:
+            DocumentNotFoundError: The user has no such document.
+            ChunkNotFoundError: The document has no such chunk, or was not read yet.
+            FileStorageUnavailableError: The chunk could not be read.
+        """
+
+        document = await self._get_document(user_id, chunk_id.document_id)
+
+        try:
+            content = await self.file_storage.read(get_chunks_key(document.id))
+        except StoredFileNotFoundError as error:
+            raise ChunkNotFoundError from error
+
+        for chunk in CHUNKS_ADAPTER.validate_json(content):
+            if chunk.position == chunk_id.position:
+                return document, chunk
+
+        raise ChunkNotFoundError
 
     async def delete_document(self, user_id: UUID, document_id: UUID) -> None:
         """

@@ -16,14 +16,19 @@ from ag_ui.core import (
 )
 from langchain_core.messages import AIMessageChunk, ToolCallChunk
 
+from serch.agents.citations import CitationFinder
 from serch.application.runs.open_items import DISCARDED
 
 
 class OpenMessage:
     """Turns a message of an agent into AG-UI events while it arrives."""
 
-    def __init__(self, message_id: str, subagent_run_id: str | None) -> None:
+    def __init__(
+        self, message_id: str, subagent_run_id: str | None, citation_finder: CitationFinder
+    ) -> None:
         self.id = message_id
+        self._citation_finder = citation_finder
+        self._text = ""
         self._owner_fields: dict[str, Any] = {"subagent_run_id": subagent_run_id}
 
         self._text_fields: dict[str, Any] = {
@@ -68,7 +73,9 @@ class OpenMessage:
         events = self._close_reasoning(metadata)
 
         if self._is_text_open:
-            events.append(TextMessageEndEvent(**self._text_fields, metadata=metadata))
+            citations = self._citation_finder.find_citations(self._text)
+            text_metadata = metadata or ({"serch.citations": citations} if citations else None)
+            events.append(TextMessageEndEvent(**self._text_fields, metadata=text_metadata))
 
         for tool_call_id in self._tool_call_ids.values():
             events.append(
@@ -112,6 +119,7 @@ class OpenMessage:
             self._is_text_open = True
             events.append(TextMessageStartEvent(**self._text_fields, role="assistant"))
 
+        self._text += delta
         events.append(TextMessageContentEvent(**self._text_fields, delta=delta))
 
         return events
