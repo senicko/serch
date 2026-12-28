@@ -11,7 +11,8 @@ from serch.application.documents.sweeper import DocumentSweeperService
 from serch.application.ingestion.sweeper import IngestionSweeperService
 from serch.application.outbox.service import OutboxService
 from serch.application.runs.sweeper import RunSweeperService
-from serch.config import FileStorageSettings, Settings
+from serch.config import FileStorageSettings, KnowledgeSettings, Settings
+from serch.infrastructure.persistence.lancedb.chunks import open_lance_chunk_index
 from serch.infrastructure.persistence.postgres.documents import PostgresDocumentUnitOfWork
 from serch.infrastructure.persistence.postgres.ingestion import PostgresIngestionUnitOfWork
 from serch.infrastructure.persistence.postgres.outbox import (
@@ -64,7 +65,11 @@ async def run_repeatedly(
             await asyncio.wait_for(wake_up.wait(), interval.total_seconds())
 
 
-async def run_relay(settings: Settings, storage_settings: FileStorageSettings) -> None:
+async def run_relay(
+    settings: Settings,
+    storage_settings: FileStorageSettings,
+    knowledge_settings: KnowledgeSettings,
+) -> None:
     """Deliver outbox messages and sweep runs, checkpoints and documents until cancelled."""
 
     message_added = asyncio.Event()
@@ -84,6 +89,14 @@ async def run_relay(settings: Settings, storage_settings: FileStorageSettings) -
             storage_settings.s3_access_key_id,
             storage_settings.s3_secret_access_key.get_secret_value(),
         ) as file_storage,
+        open_lance_chunk_index(
+            knowledge_settings.model_embedding,
+            storage_settings.s3_endpoint_url,
+            storage_settings.s3_region,
+            storage_settings.s3_bucket,
+            storage_settings.s3_access_key_id,
+            storage_settings.s3_secret_access_key.get_secret_value(),
+        ) as chunk_index,
     ):
         job_queue = DramatiqJobQueue(create_redis_broker(settings.redis_url))
         outbox_service = OutboxService(lambda: PostgresOutboxUnitOfWork(pool), job_queue)
@@ -92,7 +105,7 @@ async def run_relay(settings: Settings, storage_settings: FileStorageSettings) -
             lambda: PostgresIngestionUnitOfWork(pool)
         )
         document_sweeper_service = DocumentSweeperService(
-            lambda: PostgresDocumentUnitOfWork(pool), file_storage
+            lambda: PostgresDocumentUnitOfWork(pool), file_storage, chunk_index
         )
 
         async def deliver_all_messages() -> None:
@@ -103,11 +116,11 @@ async def run_relay(settings: Settings, storage_settings: FileStorageSettings) -
             while count := await run_sweeper_service.delete_unneeded_checkpoints():
                 logger.info("Graph threads whose checkpoints were deleted: %d", count)
 
-        async def delete_all_unneeded_files() -> None:
+        async def delete_all_unneeded_content() -> None:
             await document_sweeper_service.delete_abandoned_uploads()
 
-            while count := await document_sweeper_service.delete_unneeded_files():
-                logger.info("Files deleted: %d", count)
+            while count := await document_sweeper_service.delete_unneeded_content():
+                logger.info("Documents whose files and chunks were deleted: %d", count)
 
         async with asyncio.TaskGroup() as tasks:
             tasks.create_task(listen_for_outbox_messages(settings.database_url, message_added))
@@ -133,7 +146,7 @@ async def run_relay(settings: Settings, storage_settings: FileStorageSettings) -
             )
             tasks.create_task(
                 run_repeatedly(
-                    "Deleting files", delete_all_unneeded_files, DOCUMENT_CLEANUP_INTERVAL
+                    "Deleting documents", delete_all_unneeded_content, DOCUMENT_CLEANUP_INTERVAL
                 )
             )
 
@@ -146,7 +159,7 @@ async def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     logging.getLogger("psycopg.pool").setLevel(logging.WARNING)
 
-    relay = asyncio.create_task(run_relay(Settings(), FileStorageSettings()))
+    relay = asyncio.create_task(run_relay(Settings(), FileStorageSettings(), KnowledgeSettings()))
 
     for signal_number in (signal.SIGTERM, signal.SIGINT):
         asyncio.get_running_loop().add_signal_handler(signal_number, relay.cancel)

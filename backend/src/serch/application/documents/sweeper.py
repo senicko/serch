@@ -3,14 +3,15 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import timedelta
 
-from serch.application.documents.files import FILE_DELETION_DELAY, list_document_keys
+from serch.application.documents.files import CONTENT_DELETION_DELAY, list_document_keys
 from serch.application.documents.ports import DocumentUnitOfWork
 from serch.application.files.ports import FileStorage
+from serch.application.knowledge.ports import ChunkIndex
 
 UPLOAD_PATIENCE = timedelta(days=1)
 """How long a document may wait for its file."""
 
-FILE_BATCH_SIZE = 100
+DELETION_BATCH_SIZE = 20
 
 logger = logging.getLogger(__name__)
 
@@ -21,6 +22,7 @@ class DocumentSweeperService:
 
     unit_of_work: Callable[[], DocumentUnitOfWork]
     file_storage: FileStorage
+    chunk_index: ChunkIndex
 
     async def delete_abandoned_uploads(self) -> None:
         """Delete the documents whose file never arrived."""
@@ -29,35 +31,37 @@ class DocumentSweeperService:
             document_ids = await uow.document_repo.delete_abandoned_uploads(UPLOAD_PATIENCE)
 
             for document_id in document_ids:
-                for key in list_document_keys(document_id):
-                    await uow.file_deletion_repo.add_deletion(key, FILE_DELETION_DELAY)
+                await uow.document_deletion_repo.add_deletion(document_id, CONTENT_DELETION_DELAY)
 
             await uow.commit()
 
         for document_id in document_ids:
             logger.info("Document %s was deleted, because its file never arrived", document_id)
 
-    async def delete_unneeded_files(self) -> int:
+    async def delete_unneeded_content(self) -> int:
         """
-        Delete one batch of files whose document is gone.
+        Delete the files and chunks of one batch of deleted documents.
 
         Returns:
-            The number of deleted files. Zero means none is due.
+            The number of these documents. Zero means none is due.
         """
 
         async with self.unit_of_work() as uow:
-            keys = await uow.file_deletion_repo.list_due_keys(FILE_BATCH_SIZE)
+            document_ids = await uow.document_deletion_repo.list_due_document_ids(
+                DELETION_BATCH_SIZE
+            )
 
-        deleted_keys: list[str] = []
+        if not document_ids:
+            return 0
 
-        try:
-            for key in keys:
+        await self.chunk_index.delete_chunks(document_ids)
+
+        for document_id in document_ids:
+            for key in list_document_keys(document_id):
                 await self.file_storage.delete(key)
-                deleted_keys.append(key)
-        finally:
-            if deleted_keys:
-                async with self.unit_of_work() as uow:
-                    await uow.file_deletion_repo.remove_deletions(deleted_keys)
-                    await uow.commit()
 
-        return len(deleted_keys)
+        async with self.unit_of_work() as uow:
+            await uow.document_deletion_repo.remove_deletions(document_ids)
+            await uow.commit()
+
+        return len(document_ids)

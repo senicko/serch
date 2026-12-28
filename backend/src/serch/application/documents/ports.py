@@ -41,7 +41,7 @@ class DocumentRepo(Protocol):
 
     async def delete_document(self, user_id: UUID, document_id: UUID) -> bool:
         """
-        Delete a document, but not its files.
+        Delete a document, but not its files and chunks.
 
         Returns:
             Whether the user had such a document.
@@ -58,30 +58,30 @@ class DocumentRepo(Protocol):
         ...
 
 
-class FileDeletionRepo(Protocol):
-    """Remembers which files must be deleted from the file storage."""
+class DocumentDeletionRepo(Protocol):
+    """Remembers the deleted documents whose files and chunks still exist."""
 
-    async def add_deletion(self, key: str, delay: timedelta) -> None:
-        """Remember to delete a file once the delay has passed."""
+    async def add_deletion(self, document_id: UUID, delay: timedelta) -> None:
+        """Remember to delete the content of a document once the delay has passed."""
         ...
 
-    async def list_due_keys(self, limit: int) -> list[str]:
-        """Return up to `limit` keys of files whose delay has passed, the longest waiting first."""
+    async def list_due_document_ids(self, limit: int) -> list[UUID]:
+        """Return up to `limit` documents whose delay has passed, the longest waiting first."""
         ...
 
-    async def remove_deletions(self, keys: Sequence[str]) -> None:
-        """Forget about files that have been deleted."""
+    async def remove_deletions(self, document_ids: Sequence[UUID]) -> None:
+        """Forget about documents whose content has been deleted."""
         ...
 
 
 class DocumentUnitOfWork(Protocol):
-    """Transaction over documents, their files and jobs that is rolled back unless committed."""
+    """Transaction over documents, their deletion and jobs that is rolled back unless committed."""
 
     @property
     def document_repo(self) -> DocumentRepo: ...
 
     @property
-    def file_deletion_repo(self) -> FileDeletionRepo: ...
+    def document_deletion_repo(self) -> DocumentDeletionRepo: ...
 
     @property
     def outbox_repo(self) -> OutboxRepo: ...

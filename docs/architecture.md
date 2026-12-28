@@ -6,18 +6,18 @@ Each block below has the same parts: its job, the decision, what we give up, wha
 
 **Built so far** (2026-12-24):
 
-| Part                                                | State                                                             |
-| --------------------------------------------------- | ----------------------------------------------------------------- |
-| Foundation, code checks, CI                         | Built                                                             |
-| Email login, sessions, CORS, problem details        | Built, with a client                                              |
-| Projects and chats                                  | Built, with a client                                              |
-| Runs, outbox, `relay.py`, `worker.py`, event stream | Built. A cancelled or failed run cannot be continued yet          |
-| Agents: `single` and `research`, with two tools     | Built. No knowledge tools, citations, interrupts or token counts  |
-| Chat page with live answers                         | Built                                                             |
-| Documents                                           | Upload, list, delete and reading, with a client                   |
-| File storage                                        | Built, for the uploaded files and what was read from them         |
-| Ingestion                                           | Built up to saved chunks. Embedding, search and facts are missing |
-| Knowledge                                           | Not started                                                       |
+| Part                                                | State                                                                        |
+| --------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Foundation, code checks, CI                         | Built                                                                        |
+| Email login, sessions, CORS, problem details        | Built, with a client                                                         |
+| Projects and chats                                  | Built, with a client                                                         |
+| Runs, outbox, `relay.py`, `worker.py`, event stream | Built. A cancelled or failed run cannot be continued yet                     |
+| Agents: `single` and `research`, with two tools     | Built. No knowledge tools, citations, interrupts or token counts             |
+| Chat page with live answers                         | Built                                                                        |
+| Documents                                           | Upload, list, delete and reading, with a client                              |
+| File storage                                        | Built, for the uploaded files and what was read from them                    |
+| Ingestion                                           | Built up to searchable chunks. Facts are missing                             |
+| Knowledge                                           | Search over chunks is built, but agents cannot use it yet. Facts are missing |
 
 [How serch answers a question](overview.md) explains the code that exists. Start there if you want to read it.
 
@@ -183,13 +183,13 @@ A **port** is a small interface describing what our code needs. An **adapter** i
 ```python
 # application/knowledge/ports.py: what we need
 class ChunkIndex(Protocol):
-    async def search(self, project_id: UUID, query: str, limit: int) -> list[ChunkHit]: ...
+    async def delete_chunks(self, document_ids: Sequence[UUID]) -> None: ...
 
 
 # infrastructure/persistence/lancedb/chunks.py: one way to provide it
 class LanceChunkIndex:
-    def __init__(self, db: AsyncConnection, embedder: Embedder) -> None: ...
-    async def search(self, project_id: UUID, query: str, limit: int) -> list[ChunkHit]: ...
+    def __init__(self, uri: str, storage_options: Mapping[str, str], table_name: str) -> None: ...
+    async def delete_chunks(self, document_ids: Sequence[UUID]) -> None: ...
 ```
 
 `LanceChunkIndex` does not inherit from `ChunkIndex`. With `Protocol`, matching methods are enough, and ty checks the match.
@@ -368,14 +368,14 @@ We write this ourselves, in one table and one small loop. The alternative is Pro
 
 **Every place where two stores can disagree:**
 
-| Change                       | Second store | How we keep them together                                                                                                                               |
-| ---------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Start a run or ingestion     | Redis queue  | Outbox                                                                                                                                                  |
-| Delete a project or document | LanceDB, S3  | Remember the files in `file_deletions` in the same transaction. The sweeper deletes them later. Chunks are still to come                                |
-| Upload a file                | S3           | The row first, as `uploading`. It becomes `queued` once the API has seen the file. The sweeper deletes rows that wait longer than a day                 |
-| Save chunks                  | LanceDB      | Fixed chunk IDs, so repeating the step replaces them. The status changes last                                                                           |
-| Finish a run                 | Redis Stream | Postgres first. The API sends the final event if it is missing                                                                                          |
-| Send a login code            | Email        | Sent directly after the commit. The outbox would have to store the code in plain text. If sending fails, the user sees an error and asks for a new code |
+| Change                   | Second store | How we keep them together                                                                                                                               |
+| ------------------------ | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Start a run or ingestion | Redis queue  | Outbox                                                                                                                                                  |
+| Delete a document        | LanceDB, S3  | Remember its ID in `document_deletions` in the same transaction. The sweeper deletes its files and chunks later                                         |
+| Upload a file            | S3           | The row first, as `uploading`. It becomes `queued` once the API has seen the file. The sweeper deletes rows that wait longer than a day                 |
+| Save chunks              | LanceDB      | One write replaces all chunks of the document, so it can be repeated. The status changes last                                                           |
+| Finish a run             | Redis Stream | Postgres first. The API sends the final event if it is missing                                                                                          |
+| Send a login code        | Email        | Sent directly after the commit. The outbox would have to store the code in plain text. If sending fails, the user sees an error and asks for a new code |
 
 ### Patterns we leave out
 
@@ -569,7 +569,7 @@ Short database queries do not get faster. The reason is the answer streams, whic
 - The API returns messages inside their run, in AG-UI's message format, so stored and live messages look the same to the client. AG-UI messages have no timestamp, so the API returns none. Citations are in `metadata["serch.citations"]`, which is left out when there are none.
 - Every query checks the owner through `projects.user_id`. Another user's ID and an unknown ID give the same 404, so nobody can find out which IDs exist.
 - Creating a chat locks its project with `FOR KEY SHARE`. If the project is being deleted at that moment, the user gets a 404 instead of a foreign key error.
-- A project that contains documents cannot be deleted yet (409), because their files and chunks must be deleted too. That comes with search (milestone 5).
+- A project that contains documents cannot be deleted yet (409), because their files and chunks must be deleted too. `document_deletions` makes this possible, but it is not built yet.
 
 **Read:** [psycopg basics](https://www.psycopg.org/psycopg3/docs/basic/usage.html) · [Query parameters](https://www.psycopg.org/psycopg3/docs/basic/params.html) · [Row factories](https://www.psycopg.org/psycopg3/docs/advanced/rows.html) · [LangGraph persistence](https://docs.langchain.com/oss/python/langgraph/persistence)
 
@@ -619,7 +619,7 @@ Mistral 5 Flash is listed with both tool calling and structured output, which ag
 
 - Changing the chat model is a settings change. Changing the embedding model means re-embedding every document, because vectors from different models are not comparable.
 
-**To verify when building:** OpenRouter's embeddings endpoint is documented as OpenAI-compatible, but we have not yet tested it through LangChain.
+**Embeddings use OpenRouter's own SDK,** because `langchain-openrouter` has no embeddings. We send 32 chunks per request, which is about 16,000 tokens. A failed request is repeated for 20 seconds. After that, or without credit, the document waits and is tried again five minutes later. One paper of 27 pages costs about $0.003.
 
 **Read:** [ChatOpenRouter](https://docs.langchain.com/oss/python/integrations/chat/openrouter) · [OpenRouter embeddings](https://openrouter.ai/docs/api_reference/embeddings) · [Provider selection](https://openrouter.ai/docs/guides/routing/provider-selection) · [Structured outputs](https://openrouter.ai/docs/guides/features/structured-outputs)
 
@@ -679,13 +679,14 @@ flowchart LR
 **How a document moves on**
 
 1. The worker claims a `queued` document. It becomes `processing` with a lease of one minute, which the worker renews every ten seconds.
-2. It saves the cleaned text as `parsed.json` and the chunks as `chunks.json`, next to the original. Then the document becomes `parsed`. This status is temporary: with embeddings, the document will go on to `searchable`.
-3. If the worker dies, the sweeper queues the document again. It becomes `failed` after three attempts. A file that cannot be read fails at once, with an `error_code` that the client explains.
-4. If S3 is down, the document goes back to `queued`, and the sweeper adds a new job after five minutes.
+2. It saves the cleaned text as `parsed.json` and the chunks as `chunks.json`, next to the original.
+3. It embeds the chunks, stores them in LanceDB and marks the document as `searchable`. If this fails, the next worker starts from `chunks.json` and does not parse again.
+4. If the worker dies, the sweeper queues the document again. It becomes `failed` after three attempts. A file that cannot be read fails at once, with an `error_code` that the client explains.
+5. If S3 or OpenRouter is down, the document goes back to `queued`, and the sweeper adds a new job after five minutes.
 
 Each chunk stores its pages and positions as fractions of the page size, so that a citation can point to the exact place in the document.
 
-Each step must be **safe to run twice**, because jobs can be retried. Chunk IDs are derived from the document, its version and the chunk position, so a retry replaces rows instead of duplicating them.
+Each step must be **safe to run twice**, because jobs can be retried. A chunk is identified by its document and position, and saving replaces all chunks of the document at once, so a retry leaves no duplicates and no old chunks.
 
 **Read:** [Docling](https://docling-project.github.io/docling/) · [Docling chunking](https://docling-project.github.io/docling/concepts/chunking/) · [Structured output in LangChain](https://docs.langchain.com/oss/python/langchain/structured-output)
 
@@ -699,10 +700,18 @@ Each step must be **safe to run twice**, because jobs can be retried. Chunk IDs 
 
 What the documents _say_: document → section → chunk.
 
-- One database, with one table per embedding model and a `project_id` column. We give up physical separation between projects, but get simpler maintenance.
-- Hybrid search: vectors find similar _meaning_, while full-text search finds exact terms such as `BERT-large`.
-- Set `read_consistency_interval`; otherwise the web or agent process may not notice newly ingested rows.
-- Run `optimize()` after ingesting large documents. New rows are searchable before that, only more slowly.
+**Decision: LanceDB is in S3, next to the files.** Every process can then use it without a shared disk. We tried four processes that wrote to one table in SeaweedFS at the same time, and no row was lost or doubled. We give up some speed compared to a local disk.
+
+- One table per embedding model holds the chunks of all projects. We give up physical separation between projects, but get simpler maintenance.
+- **Postgres decides what can be searched.** A search first asks Postgres for the finished documents of the project, then looks only at their chunks. A deleted or half-saved document is never found, even while its chunks still exist.
+- Hybrid search: vectors find similar _meaning_, while full-text search finds exact terms such as `BERT-large`. Both rankings are joined with reciprocal rank fusion, so a chunk that ranks high in both comes first.
+- The headings are searched together with the text, because they often name what the text only refers to. Bibliographies are left out, because they match many questions without answering them.
+- `read_consistency_interval` is zero, so every process sees new chunks at once.
+- `optimize()` runs after every document. With 20,000 chunks a search took 370 ms before it and 32 ms after it, on a Mac with SeaweedFS.
+- There is no vector index. The search compares the query with every chunk of the project, which is exact and fast enough at this size.
+- The full-text search knows the endings and stop words of English. Text in other languages is found by its meaning and by exactly the same words.
+- **Deleted text is not gone at once.** Its chunks are deleted after 75 minutes, but LanceDB keeps them in its files until a later `optimize()` rewrites them.
+- After a change of the embedding model, every document must be embedded again and the old table deleted. There is no command for this yet.
 
 ### Subject graph, in Postgres
 
@@ -1093,7 +1102,7 @@ Each milestone works on its own and teaches one main idea.
 | 7   | `parallel`, then `planned`, then `deep` workflows; the first interrupt      | Multi-agent design, Strategy, interrupts                               | All four workflows are compared on the same questions                                                             |
 | 8   | Subject graph                                                               | Extraction, entity resolution                                          | A question across documents uses graph facts                                                                      |
 
-Milestones 1 to 3 are finished. Milestone 4 is finished except for continuing a cancelled run. Milestone 5 is next.
+Milestones 1 to 3 are finished. Milestone 4 is finished except for continuing a cancelled run. Milestone 5 is finished except for the evaluation questions. Milestone 6 is next.
 
 **Decision: chat before documents.** Streaming that survives crashes is the riskiest part, so we build it early, and ingestion later uses the same outbox and worker. Until milestone 6, answers have no citations and are not based on documents.
 

@@ -4,8 +4,8 @@ from uuid import UUID
 UPLOAD_LINK_LIFETIME = timedelta(minutes=15)
 """How long the upload of a document may be started after it was announced."""
 
-FILE_DELETION_DELAY = UPLOAD_LINK_LIFETIME + timedelta(hours=1)
-"""How long a deleted document keeps its files, so that no upload or worker can bring them back."""
+CONTENT_DELETION_DELAY = UPLOAD_LINK_LIFETIME + timedelta(hours=1)
+"""How long the files and chunks of a deleted document stay, so that no job can bring them back."""
 
 
 def get_original_key(document_id: UUID) -> str:

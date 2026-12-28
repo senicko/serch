@@ -51,13 +51,13 @@ async def read_document_rows(pool: AsyncConnectionPool) -> list[tuple[Any, ...]]
         return await (await cursor.execute(sql)).fetchall()
 
 
-async def list_file_deletions(pool: AsyncConnectionPool) -> list[str]:
-    """Return the keys of the files that must be deleted."""
+async def list_document_deletions(pool: AsyncConnectionPool) -> list[str]:
+    """Return the IDs of the deleted documents whose content still exists."""
 
-    sql = "SELECT key FROM file_deletions ORDER BY key"
+    sql = "SELECT document_id::text FROM document_deletions ORDER BY delete_after"
 
     async with pool.connection() as conn, conn.cursor(row_factory=tuple_row) as cursor:
-        return [key for (key,) in await (await cursor.execute(sql)).fetchall()]
+        return [document_id for (document_id,) in await (await cursor.execute(sql)).fetchall()]
 
 
 async def read_ingestion(

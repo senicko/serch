@@ -3,10 +3,9 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from serch.application.documents.files import (
-    FILE_DELETION_DELAY,
+    CONTENT_DELETION_DELAY,
     UPLOAD_LINK_LIFETIME,
     get_original_key,
-    list_document_keys,
 )
 from serch.application.documents.ports import DocumentUnitOfWork
 from serch.application.files.ports import FileStorage, UploadLink
@@ -106,7 +105,7 @@ class DocumentService:
 
     async def delete_document(self, user_id: UUID, document_id: UUID) -> None:
         """
-        Delete a document now and its files later.
+        Delete a document now and its files and chunks later.
 
         Raises:
             DocumentNotFoundError: The user has no such document.
@@ -116,9 +115,7 @@ class DocumentService:
             if not await uow.document_repo.delete_document(user_id, document_id):
                 raise DocumentNotFoundError
 
-            for key in list_document_keys(document_id):
-                await uow.file_deletion_repo.add_deletion(key, FILE_DELETION_DELAY)
-
+            await uow.document_deletion_repo.add_deletion(document_id, CONTENT_DELETION_DELAY)
             await uow.commit()
 
     async def _get_document(self, user_id: UUID, document_id: UUID) -> Document:

@@ -60,6 +60,24 @@ class FileStorageSettings(BaseSettings):
     s3_secret_access_key: SecretStr = Field(min_length=1)
 
 
+class KnowledgeSettings(BaseSettings):
+    """
+    Settings for processes that use the chunk index, read like `Settings`.
+
+    Raises:
+        ValidationError: A value is missing or invalid.
+    """
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        extra="ignore",
+        hide_input_in_errors=True,
+    )
+
+    model_embedding: str = Field(min_length=1)
+    """OpenRouter name of the model that embeds texts. A new model needs all documents again."""
+
+
 class ModelSettings(BaseSettings):
     """
     Settings for processes that call language models, read like `Settings`.

@@ -22,7 +22,6 @@ const STATUS_LABELS: Record<Exclude<DocumentStatus, "failed">, string> = {
   uploading: "Upload not finished",
   queued: "Waiting to be read",
   processing: "Reading…",
-  parsed: "Read, not searchable yet",
   searchable: "Searchable",
   complete: "Complete",
 };

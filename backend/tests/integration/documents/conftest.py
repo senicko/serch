@@ -1,11 +1,17 @@
 from collections.abc import AsyncIterator
+from uuid import uuid4
 
+import lancedb
 import pytest
 from httpx2 import AsyncClient
 from psycopg_pool import AsyncConnectionPool
 from starlette.types import ASGIApp
 
 from serch.config import FileStorageSettings
+from serch.infrastructure.persistence.lancedb.chunks import (
+    LanceChunkIndex,
+    open_lance_chunk_index,
+)
 from serch.infrastructure.storage.s3 import S3FileStorage, open_s3_file_storage
 from tests.integration.support.users import create_logged_in_client
 
@@ -50,10 +56,9 @@ async def delete_uploaded_files(
     """Delete the files of all documents after the test."""
 
     sql = """
-    SELECT 'documents/' || id || '/' || name FROM documents
+    SELECT 'documents/' || id || '/' || name
+    FROM (SELECT id FROM documents UNION SELECT document_id FROM document_deletions) AS documents
     CROSS JOIN unnest(ARRAY['original.pdf', 'parsed.json', 'chunks.json']) AS name
-    UNION
-    SELECT key FROM file_deletions
     """
 
     yield
@@ -63,3 +68,27 @@ async def delete_uploaded_files(
 
     for (key,) in rows:
         await file_storage.delete(key)
+
+
+@pytest.fixture
+async def chunk_index() -> AsyncIterator[LanceChunkIndex]:
+    """An empty index in the test bucket, which is deleted after the test."""
+
+    settings = FileStorageSettings()
+    model = f"test-{uuid4()}"
+
+    async with open_lance_chunk_index(
+        model,
+        settings.s3_endpoint_url,
+        settings.s3_region,
+        settings.s3_bucket,
+        settings.s3_access_key_id,
+        settings.s3_secret_access_key.get_secret_value(),
+    ) as chunk_index:
+        yield chunk_index
+
+        connection = await lancedb.connect_async(
+            chunk_index._uri, storage_options=chunk_index._storage_options
+        )
+        await connection.drop_table(f"chunks-{model}", ignore_missing=True)
+        connection.close()

@@ -125,17 +125,17 @@ class PostgresDocumentRepo:
             return await cursor.fetchall()
 
 
-class PostgresFileDeletionRepo:
+class PostgresDocumentDeletionRepo:
     def __init__(self, connection: AsyncConnection) -> None:
         self._connection = connection
 
-    async def add_deletion(self, key: str, delay: timedelta) -> None:
-        sql = "INSERT INTO file_deletions (key, delete_after) VALUES (%s, now() + %s)"
-        await self._connection.execute(sql, (key, delay))
+    async def add_deletion(self, document_id: UUID, delay: timedelta) -> None:
+        sql = "INSERT INTO document_deletions (document_id, delete_after) VALUES (%s, now() + %s)"
+        await self._connection.execute(sql, (document_id, delay))
 
-    async def list_due_keys(self, limit: int) -> list[str]:
+    async def list_due_document_ids(self, limit: int) -> list[UUID]:
         sql = """
-        SELECT key FROM file_deletions
+        SELECT document_id FROM document_deletions
         WHERE delete_after <= now()
         ORDER BY delete_after
         LIMIT %s
@@ -146,19 +146,19 @@ class PostgresFileDeletionRepo:
 
             return await cursor.fetchall()
 
-    async def remove_deletions(self, keys: Sequence[str]) -> None:
-        sql = "DELETE FROM file_deletions WHERE key = ANY(%s)"
-        await self._connection.execute(sql, (list(keys),))
+    async def remove_deletions(self, document_ids: Sequence[UUID]) -> None:
+        sql = "DELETE FROM document_deletions WHERE document_id = ANY(%s)"
+        await self._connection.execute(sql, (list(document_ids),))
 
 
 class PostgresDocumentUnitOfWork(UnitOfWork):
     document_repo: PostgresDocumentRepo
-    file_deletion_repo: PostgresFileDeletionRepo
+    document_deletion_repo: PostgresDocumentDeletionRepo
     outbox_repo: PostgresOutboxRepo
 
     async def __aenter__(self) -> Self:
         await super().__aenter__()
         self.document_repo = PostgresDocumentRepo(self.connection)
-        self.file_deletion_repo = PostgresFileDeletionRepo(self.connection)
+        self.document_deletion_repo = PostgresDocumentDeletionRepo(self.connection)
         self.outbox_repo = PostgresOutboxRepo(self.connection)
         return self

@@ -10,7 +10,6 @@ export type DocumentStatus =
   | "uploading"
   | "queued"
   | "processing"
-  | "parsed"
   | "searchable"
   | "complete"
   | "failed";

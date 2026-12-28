@@ -176,7 +176,7 @@ The body of the first POST is AG-UI's `RunAgentInput`. Only the last message, th
 
 ## Limits you should know
 
-- **Researchers cannot use documents yet.** Documents are read and split into chunks, but researchers know only what the model knows. The prompts tell them so, but a model can still state wrong facts with confidence.
+- **Researchers cannot use documents yet.** Documents can be searched, but agents have no tool for it. So researchers know only what the model knows. The prompts tell them so, but a model can still state wrong facts with confidence.
 - **A cancelled or failed run cannot be continued.** The checkpoints are there, the route and the button are not. Ask again instead.
 - **Long chats are sent to the model in full.** Nothing shortens the history yet.
 - **Cost is limited only by the number of calls.** Tokens are not counted or stored.

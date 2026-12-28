@@ -98,6 +98,16 @@ CREATE TABLE public.chats (
 
 
 --
+-- Name: document_deletions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.document_deletions (
+    document_id uuid NOT NULL,
+    delete_after timestamp with time zone NOT NULL
+);
+
+
+--
 -- Name: documents; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -118,17 +128,7 @@ CREATE TABLE public.documents (
     CONSTRAINT documents_lease_check CHECK (((status = 'processing'::text) = (lease_expires_at IS NOT NULL))),
     CONSTRAINT documents_sha256_check CHECK ((octet_length(sha256) = 32)),
     CONSTRAINT documents_size_bytes_check CHECK ((size_bytes > 0)),
-    CONSTRAINT documents_status_check CHECK ((status = ANY (ARRAY['uploading'::text, 'queued'::text, 'processing'::text, 'parsed'::text, 'searchable'::text, 'complete'::text, 'failed'::text])))
-);
-
-
---
--- Name: file_deletions; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.file_deletions (
-    key text NOT NULL,
-    delete_after timestamp with time zone NOT NULL
+    CONSTRAINT documents_status_check CHECK ((status = ANY (ARRAY['uploading'::text, 'queued'::text, 'processing'::text, 'searchable'::text, 'complete'::text, 'failed'::text])))
 );
 
 
@@ -292,19 +292,19 @@ ALTER TABLE ONLY public.chats
 
 
 --
+-- Name: document_deletions document_deletions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.document_deletions
+    ADD CONSTRAINT document_deletions_pkey PRIMARY KEY (document_id);
+
+
+--
 -- Name: documents documents_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.documents
     ADD CONSTRAINT documents_pkey PRIMARY KEY (id);
-
-
---
--- Name: file_deletions file_deletions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.file_deletions
-    ADD CONSTRAINT file_deletions_pkey PRIMARY KEY (key);
 
 
 --
@@ -400,6 +400,13 @@ CREATE INDEX chats_project_id_created_at_id_idx ON public.chats USING btree (pro
 
 
 --
+-- Name: document_deletions_delete_after_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX document_deletions_delete_after_idx ON public.document_deletions USING btree (delete_after);
+
+
+--
 -- Name: documents_enqueued_at_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -432,13 +439,6 @@ CREATE UNIQUE INDEX documents_project_id_sha256_key ON public.documents USING bt
 --
 
 CREATE INDEX documents_uploading_created_at_idx ON public.documents USING btree (created_at) WHERE (status = 'uploading'::text);
-
-
---
--- Name: file_deletions_delete_after_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX file_deletions_delete_after_idx ON public.file_deletions USING btree (delete_after);
 
 
 --
