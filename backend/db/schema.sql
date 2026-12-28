@@ -109,10 +109,16 @@ CREATE TABLE public.documents (
     sha256 bytea NOT NULL,
     status text NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    attempt integer DEFAULT 0 NOT NULL,
+    lease_expires_at timestamp with time zone,
+    enqueued_at timestamp with time zone DEFAULT now() NOT NULL,
+    error_code text,
+    CONSTRAINT documents_error_code_check CHECK (((status = 'failed'::text) = (error_code IS NOT NULL))),
     CONSTRAINT documents_file_name_check CHECK ((btrim(file_name) <> ''::text)),
+    CONSTRAINT documents_lease_check CHECK (((status = 'processing'::text) = (lease_expires_at IS NOT NULL))),
     CONSTRAINT documents_sha256_check CHECK ((octet_length(sha256) = 32)),
     CONSTRAINT documents_size_bytes_check CHECK ((size_bytes > 0)),
-    CONSTRAINT documents_status_check CHECK ((status = ANY (ARRAY['uploading'::text, 'queued'::text, 'processing'::text, 'searchable'::text, 'complete'::text, 'failed'::text])))
+    CONSTRAINT documents_status_check CHECK ((status = ANY (ARRAY['uploading'::text, 'queued'::text, 'processing'::text, 'parsed'::text, 'searchable'::text, 'complete'::text, 'failed'::text])))
 );
 
 
@@ -391,6 +397,20 @@ CREATE INDEX checkpoints_thread_id_idx ON langgraph.checkpoints USING btree (thr
 --
 
 CREATE INDEX chats_project_id_created_at_id_idx ON public.chats USING btree (project_id, created_at DESC, id DESC);
+
+
+--
+-- Name: documents_enqueued_at_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX documents_enqueued_at_idx ON public.documents USING btree (enqueued_at) WHERE (status = 'queued'::text);
+
+
+--
+-- Name: documents_lease_expires_at_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX documents_lease_expires_at_idx ON public.documents USING btree (lease_expires_at) WHERE (status = 'processing'::text);
 
 
 --

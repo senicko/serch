@@ -3,7 +3,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import timedelta
 
-from serch.application.documents.files import FILE_DELETION_DELAY, get_original_key
+from serch.application.documents.files import FILE_DELETION_DELAY, list_document_keys
 from serch.application.documents.ports import DocumentUnitOfWork
 from serch.application.files.ports import FileStorage
 
@@ -29,9 +29,8 @@ class DocumentSweeperService:
             document_ids = await uow.document_repo.delete_abandoned_uploads(UPLOAD_PATIENCE)
 
             for document_id in document_ids:
-                await uow.file_deletion_repo.add_deletion(
-                    get_original_key(document_id), FILE_DELETION_DELAY
-                )
+                for key in list_document_keys(document_id):
+                    await uow.file_deletion_repo.add_deletion(key, FILE_DELETION_DELAY)
 
             await uow.commit()
 

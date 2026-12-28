@@ -72,7 +72,11 @@ async def test_file_that_is_not_a_pdf_is_refused(
     assert response.status_code == 422
     assert response.json()["type"] == "/problems/invalid-document"
     assert await list_statuses(ada, project_id) == {}
-    assert await list_file_deletions(pool) == [f"documents/{document_id}/original.pdf"]
+    assert await list_file_deletions(pool) == [
+        f"documents/{document_id}/chunks.json",
+        f"documents/{document_id}/original.pdf",
+        f"documents/{document_id}/parsed.json",
+    ]
 
 
 async def test_other_users_cannot_add_finish_or_delete_documents(

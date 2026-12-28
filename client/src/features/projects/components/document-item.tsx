@@ -3,6 +3,7 @@ import { Trash2Icon } from "lucide-react";
 
 import { DeleteDialog } from "@/components/delete-dialog";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field";
 import {
   Item,
   ItemActions,
@@ -17,14 +18,24 @@ import type {
 
 import { useDeleteDocumentMutation } from "../hooks/use-delete-document-mutation";
 
-const STATUS_LABELS: Record<DocumentStatus, string> = {
+const STATUS_LABELS: Record<Exclude<DocumentStatus, "failed">, string> = {
   uploading: "Upload not finished",
-  queued: "Queued",
-  processing: "Processing",
+  queued: "Waiting to be read",
+  processing: "Reading…",
+  parsed: "Read, not searchable yet",
   searchable: "Searchable",
   complete: "Complete",
-  failed: "Failed",
 };
+
+const FAILURE_MESSAGES: Record<string, string> = {
+  "unreadable-document":
+    "This PDF is damaged or protected by a password. Upload another copy.",
+  "no-text": "This PDF contains only images. Upload a version with text.",
+  "parsing-timed-out": "Reading this PDF took too long. Upload a shorter one.",
+};
+
+const DEFAULT_FAILURE_MESSAGE =
+  "This PDF could not be read. Delete it and upload it again.";
 
 interface DocumentItemProps {
   document: ProjectDocument;
@@ -39,7 +50,14 @@ export function DocumentItem({ document }: DocumentItemProps) {
     <Item role="listitem" variant="outline">
       <ItemContent>
         <ItemTitle title={document.file_name}>{document.file_name}</ItemTitle>
-        <ItemDescription>{STATUS_LABELS[document.status]}</ItemDescription>
+        {document.status === "failed" ? (
+          <FieldError>
+            {FAILURE_MESSAGES[document.error_code ?? ""] ??
+              DEFAULT_FAILURE_MESSAGE}
+          </FieldError>
+        ) : (
+          <ItemDescription>{STATUS_LABELS[document.status]}</ItemDescription>
+        )}
       </ItemContent>
       <ItemActions>
         <Button

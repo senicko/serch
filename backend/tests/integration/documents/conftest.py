@@ -50,7 +50,8 @@ async def delete_uploaded_files(
     """Delete the files of all documents after the test."""
 
     sql = """
-    SELECT 'documents/' || id || '/original.pdf' FROM documents
+    SELECT 'documents/' || id || '/' || name FROM documents
+    CROSS JOIN unnest(ARRAY['original.pdf', 'parsed.json', 'chunks.json']) AS name
     UNION
     SELECT key FROM file_deletions
     """

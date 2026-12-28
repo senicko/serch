@@ -8,10 +8,13 @@ from uuid import UUID
 from psycopg import AsyncConnection, OperationalError
 from psycopg.types.json import Jsonb
 
-from serch.application.outbox.ports import OutboxMessage, RunJob
+from serch.application.outbox.ports import IngestionJob, Job, OutboxMessage, RunJob
 from serch.infrastructure.persistence.postgres.unit_of_work import UnitOfWork
 
 RECONNECT_DELAY = timedelta(seconds=1)
+
+RUN_JOB_NAME = "run"
+INGESTION_JOB_NAME = "ingestion"
 
 logger = logging.getLogger(__name__)
 
@@ -20,9 +23,16 @@ class PostgresOutboxRepo:
     def __init__(self, connection: AsyncConnection) -> None:
         self._connection = connection
 
-    async def add_message(self, job: RunJob) -> None:
-        sql = "INSERT INTO outbox_messages (job_name, payload) VALUES ('run', %s)"
-        await self._connection.execute(sql, (Jsonb({"run_id": str(job.run_id)}),))
+    async def add_message(self, job: Job) -> None:
+        sql = "INSERT INTO outbox_messages (job_name, payload) VALUES (%s, %s)"
+
+        match job:
+            case RunJob(run_id):
+                message = (RUN_JOB_NAME, Jsonb({"run_id": str(run_id)}))
+            case IngestionJob(document_id):
+                message = (INGESTION_JOB_NAME, Jsonb({"document_id": str(document_id)}))
+
+        await self._connection.execute(sql, message)
 
         notify_sql = "NOTIFY outbox_messages"
         await self._connection.execute(notify_sql)
@@ -31,7 +41,7 @@ class PostgresOutboxRepo:
         sql = """
         WITH claimable AS (
             SELECT id FROM outbox_messages
-            WHERE job_name = 'run' AND (claimed_until IS NULL OR claimed_until <= now())
+            WHERE job_name = ANY(%s) AND (claimed_until IS NULL OR claimed_until <= now())
             ORDER BY created_at, id
             LIMIT %s
             FOR UPDATE SKIP LOCKED
@@ -39,19 +49,37 @@ class PostgresOutboxRepo:
         UPDATE outbox_messages SET claimed_until = now() + %s
         FROM claimable
         WHERE outbox_messages.id = claimable.id
-        RETURNING outbox_messages.id, outbox_messages.payload ->> 'run_id'
+        RETURNING outbox_messages.id, outbox_messages.job_name, outbox_messages.payload
         """
 
-        cursor = await self._connection.execute(sql, (limit, duration))
+        job_names = [RUN_JOB_NAME, INGESTION_JOB_NAME]
+        cursor = await self._connection.execute(sql, (job_names, limit, duration))
 
         return [
-            OutboxMessage(message_id, RunJob(run_id=UUID(run_id)))
-            async for message_id, run_id in cursor
+            OutboxMessage(message_id, parse_job(job_name, payload))
+            async for message_id, job_name, payload in cursor
         ]
 
     async def delete_messages(self, message_ids: Sequence[UUID]) -> None:
         sql = "DELETE FROM outbox_messages WHERE id = ANY(%s)"
         await self._connection.execute(sql, (list(message_ids),))
+
+
+def parse_job(job_name: str, payload: dict[str, str]) -> Job:
+    """
+    Return the job that a message describes.
+
+    Raises:
+        ValueError: The kind of job is unknown.
+    """
+
+    match job_name:
+        case "run":
+            return RunJob(UUID(payload["run_id"]))
+        case "ingestion":
+            return IngestionJob(UUID(payload["document_id"]))
+        case _:
+            raise ValueError(job_name)
 
 
 class PostgresOutboxUnitOfWork(UnitOfWork):

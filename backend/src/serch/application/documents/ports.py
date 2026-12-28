@@ -4,6 +4,7 @@ from types import TracebackType
 from typing import Protocol, Self
 from uuid import UUID
 
+from serch.application.outbox.ports import OutboxRepo
 from serch.domain.projects.models import Document
 
 
@@ -74,13 +75,16 @@ class FileDeletionRepo(Protocol):
 
 
 class DocumentUnitOfWork(Protocol):
-    """Transaction over documents and file deletions that is rolled back unless committed."""
+    """Transaction over documents, their files and jobs that is rolled back unless committed."""
 
     @property
     def document_repo(self) -> DocumentRepo: ...
 
     @property
     def file_deletion_repo(self) -> FileDeletionRepo: ...
+
+    @property
+    def outbox_repo(self) -> OutboxRepo: ...
 
     async def __aenter__(self) -> Self: ...
 

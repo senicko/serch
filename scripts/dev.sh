@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Start serch in a new Rex tab: API and client on top, relay and worker below.
+# Start serch in a new Rex tab: API and client on top, relay and workers below.
 # Run it in a Rex terminal. Each pane is a shell, so a stopped process can be started again there.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -38,8 +38,10 @@ rex block rename "$api" API
 client="$(split "$api" right Client "$root/client")"
 relay="$(split "$api" below Relay "$root/backend")"
 worker="$(split "$client" below Worker "$root/backend")"
+ingestion="$(split "$worker" right Ingestion "$root/backend")"
 
 start "$api" "uv run fastapi dev"
 start "$relay" "uv run python -m serch.cmd.relay"
 start "$worker" "uv run dramatiq serch.cmd.worker --processes 1 --threads 8"
+start "$ingestion" "uv run dramatiq serch.cmd.ingestion_worker --processes 1 --threads 1"
 start "$client" "pnpm dev"

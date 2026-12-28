@@ -1,9 +1,13 @@
+from datetime import timedelta
 from hashlib import sha256
 from typing import Any
+from uuid import UUID
 
 from httpx2 import AsyncClient, Response
 from psycopg.rows import tuple_row
 from psycopg_pool import AsyncConnectionPool
+
+from serch.infrastructure.persistence.postgres.unit_of_work import require_row
 
 
 async def start_upload(
@@ -54,3 +58,30 @@ async def list_file_deletions(pool: AsyncConnectionPool) -> list[str]:
 
     async with pool.connection() as conn, conn.cursor(row_factory=tuple_row) as cursor:
         return [key for (key,) in await (await cursor.execute(sql)).fetchall()]
+
+
+async def read_ingestion(
+    pool: AsyncConnectionPool, document_id: UUID
+) -> tuple[str, str | None, int]:
+    """Return the status, error code and attempt of a document."""
+
+    sql = "SELECT status, error_code, attempt FROM documents WHERE id = %s"
+
+    async with pool.connection() as conn, conn.cursor(row_factory=tuple_row) as cursor:
+        await cursor.execute(sql, (document_id,))
+        status, error_code, attempt = require_row(await cursor.fetchone())
+
+        return status, error_code, attempt
+
+
+async def age_ingestion(pool: AsyncConnectionPool, document_id: UUID, duration: timedelta) -> None:
+    """Move the times that the sweeper looks at into the past."""
+
+    sql = """
+    UPDATE documents
+    SET enqueued_at = enqueued_at - %s, lease_expires_at = lease_expires_at - %s
+    WHERE id = %s
+    """
+
+    async with pool.connection() as conn:
+        await conn.execute(sql, (duration, duration, document_id))

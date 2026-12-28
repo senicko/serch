@@ -164,6 +164,7 @@ async def test_documents_are_listed_newest_first(
         "file_name": "newest.pdf",
         "size_bytes": 1024,
         "status": "queued",
+        "error_code": None,
         "created_at": NOW.isoformat(),
     }
 

@@ -6,17 +6,18 @@ Each block below has the same parts: its job, the decision, what we give up, wha
 
 **Built so far** (2026-12-24):
 
-| Part                                                | State                                                            |
-| --------------------------------------------------- | ---------------------------------------------------------------- |
-| Foundation, code checks, CI                         | Built                                                            |
-| Email login, sessions, CORS, problem details        | Built, with a client                                             |
-| Projects and chats                                  | Built, with a client                                             |
-| Runs, outbox, `relay.py`, `worker.py`, event stream | Built. A cancelled or failed run cannot be continued yet         |
-| Agents: `single` and `research`, with two tools     | Built. No knowledge tools, citations, interrupts or token counts |
-| Chat page with live answers                         | Built                                                            |
-| Documents                                           | Upload, list and delete, with a client. Nothing reads them yet   |
-| File storage                                        | Built, for the uploaded files                                    |
-| Ingestion, knowledge                                | Not started                                                      |
+| Part                                                | State                                                             |
+| --------------------------------------------------- | ----------------------------------------------------------------- |
+| Foundation, code checks, CI                         | Built                                                             |
+| Email login, sessions, CORS, problem details        | Built, with a client                                              |
+| Projects and chats                                  | Built, with a client                                              |
+| Runs, outbox, `relay.py`, `worker.py`, event stream | Built. A cancelled or failed run cannot be continued yet          |
+| Agents: `single` and `research`, with two tools     | Built. No knowledge tools, citations, interrupts or token counts  |
+| Chat page with live answers                         | Built                                                             |
+| Documents                                           | Upload, list, delete and reading, with a client                   |
+| File storage                                        | Built, for the uploaded files and what was read from them         |
+| Ingestion                                           | Built up to saved chunks. Embedding, search and facts are missing |
+| Knowledge                                           | Not started                                                       |
 
 [How serch answers a question](overview.md) explains the code that exists. Start there if you want to read it.
 
@@ -107,7 +108,8 @@ src/serch/
   dependencies.py    chooses the real classes for the web process
   cmd/               entry points, one per process
     server.py        FastAPI
-    worker.py        Dramatiq
+    worker.py        Dramatiq, for runs
+    ingestion_worker.py  Dramatiq, for documents
     relay.py         outbox relay and sweeper
 ```
 
@@ -118,12 +120,12 @@ flowchart LR
     server --> transport
     transport --> dependencies
     dependencies --> infrastructure
-    worker["worker, relay"] --> infrastructure & agents
+    worker["workers, relay"] --> infrastructure & agents
     infrastructure & agents --> application
     application --> domain
 ```
 
-Import Linter checks this in CI. The blocks still to come (`ingestion`, `knowledge`) each get a folder in the layers they need. `agents` is different: it is one package beside `transport` and `infrastructure`, because it uses LangGraph directly.
+Import Linter checks this in CI. The block still to come, `knowledge`, gets a folder in each layer it needs. `agents` is different: it is one package beside `transport` and `infrastructure`, because it uses LangGraph directly.
 
 `transport` reaches `infrastructure` only through `dependencies.py`. A second rule stops routes from importing a service implementation or `infrastructure` themselves.
 
@@ -138,7 +140,7 @@ Import Linter checks this in CI. The blocks still to come (`ingestion`, `knowled
 
 The HTTP API is not a block. It is the `transport/http` layer, and it calls services only.
 
-At runtime, `worker.py` takes a job. For a question, it calls the executor in `agents`, which claims the run through `runs`, streams the graph and publishes its events. For a document, it calls `ingestion`. It also decides which concrete implementations they receive. `agents` reaches Redis only through the `EventLog` port, so it can be tested without Redis or FastAPI.
+At runtime, `worker.py` takes a job. For a question, it calls the executor in `agents`, which claims the run through `runs`, streams the graph and publishes its events. For a document, `ingestion_worker.py` calls `ingestion`. It also decides which concrete implementations they receive. `agents` reaches Redis only through the `EventLog` port, so it can be tested without Redis or FastAPI.
 
 The layer rules are in `pyproject.toml`; see [Import Linter](https://import-linter.readthedocs.io/en/stable/). Rules between blocks are added as the blocks appear. `domain` and `application` may not import `langgraph`, `langchain`, `deepagents`, `dramatiq` or `lancedb`, and `domain` may not import `ag_ui`. `agents` may not import `infrastructure` or `transport`.
 
@@ -567,7 +569,7 @@ Short database queries do not get faster. The reason is the answer streams, whic
 - The API returns messages inside their run, in AG-UI's message format, so stored and live messages look the same to the client. AG-UI messages have no timestamp, so the API returns none. Citations are in `metadata["serch.citations"]`, which is left out when there are none.
 - Every query checks the owner through `projects.user_id`. Another user's ID and an unknown ID give the same 404, so nobody can find out which IDs exist.
 - Creating a chat locks its project with `FOR KEY SHARE`. If the project is being deleted at that moment, the user gets a 404 instead of a foreign key error.
-- A project that contains documents cannot be deleted yet (409), because their files and chunks must be deleted too. That comes with ingestion (milestone 5).
+- A project that contains documents cannot be deleted yet (409), because their files and chunks must be deleted too. That comes with search (milestone 5).
 
 **Read:** [psycopg basics](https://www.psycopg.org/psycopg3/docs/basic/usage.html) · [Query parameters](https://www.psycopg.org/psycopg3/docs/basic/params.html) · [Row factories](https://www.psycopg.org/psycopg3/docs/advanced/rows.html) · [LangGraph persistence](https://docs.langchain.com/oss/python/langgraph/persistence)
 
@@ -660,11 +662,28 @@ flowchart LR
 
 **What Docling costs**
 
-- About 1 GB installed, plus the models it downloads. Its own benchmarks show 1.2–1.5 pages per second on a fast desktop CPU, so a 20-page document takes roughly 15 seconds there.
-- Parsing keeps the CPU busy, while agent runs mostly wait for the LLM. So ingestion gets its own Dramatiq queue and worker process. Otherwise a large document could slow down runs, or stop them from renewing their leases. Docling's code is blocking, so the job calls it with `asyncio.to_thread`.
-- It does not extract references yet, and detailed heading levels must be switched on.
+- About 1 GB installed, plus 500 MB of models that it downloads on first use. We tried one paper of 27 pages on a Mac. It took 30 seconds and up to 4 GB of memory.
+- Parsing keeps the CPU busy, while agent runs mostly wait for the LLM. So ingestion gets its own Dramatiq queue and worker process. Otherwise a large document could slow down runs, or stop them from renewing their leases.
 
-Store the page and position that Docling gives for each chunk, where available, so that a citation can point to the exact place in the document.
+**Decision: Docling runs in a process of its own,** a child of the worker. A thread cannot be stopped, but this process can be killed when a document takes longer than 15 minutes, is deleted or has to be handed over. If it crashes, the worker survives and starts a new one. We give up some simplicity, and the file and its result are copied between the processes.
+
+**What we clean up**
+
+- Labels inside figures are dropped, but captions stay. In our paper they were 48,000 pieces of text.
+- Some drawing programs hide the source code of formulas in a figure, as text that nobody can see. We drop text that is packed far too densely for its area.
+- Docling finds headings but not their levels. We take them from the numbers, so 2.1 belongs to 2. Headings without numbers stand alone.
+- Chunks of the bibliography are marked, so that search can leave them out.
+
+**What stays imperfect:** formulas are plain characters and not LaTeX, a complicated table header can be read wrongly, and scanned pages without text are refused because OCR is off.
+
+**How a document moves on**
+
+1. The worker claims a `queued` document. It becomes `processing` with a lease of one minute, which the worker renews every ten seconds.
+2. It saves the cleaned text as `parsed.json` and the chunks as `chunks.json`, next to the original. Then the document becomes `parsed`. This status is temporary: with embeddings, the document will go on to `searchable`.
+3. If the worker dies, the sweeper queues the document again. It becomes `failed` after three attempts. A file that cannot be read fails at once, with an `error_code` that the client explains.
+4. If S3 is down, the document goes back to `queued`, and the sweeper adds a new job after five minutes.
+
+Each chunk stores its pages and positions as fractions of the page size, so that a citation can point to the exact place in the document.
 
 Each step must be **safe to run twice**, because jobs can be retried. Chunk IDs are derived from the document, its version and the chunk position, so a retry replaces rows instead of duplicating them.
 
@@ -992,7 +1011,7 @@ The worker appends each event to one Redis Stream per run. The API reads that st
 | Browser connection | SSE through `fetch`, not `EventSource` or WebSockets | AG-UI starts a run with a POST, which `EventSource` cannot send. Our client must reconnect by itself                                                                              |
 | Job queue          | Dramatiq, not Celery or Procrastinate                | Smaller than Celery, and runs async jobs, which suit work that mostly waits for the LLM. Procrastinate would replace the outbox, but it is looking for maintainers. See section 4 |
 
-**Ingestion does not use any of this.** It has no chat, and AG-UI events require one. The status is a column on the document, and the client asks for it every few seconds while something is unfinished. Ingestion jobs may use Dramatiq's retries, because each step is safe to run twice.
+**Ingestion does not use any of this.** It has no chat, and AG-UI events require one. The status is a column on the document, and the client asks for it every few seconds while something is unfinished. Dramatiq's retries are off here too, because the `documents` table counts the attempts.
 
 **Tested, and not tested.** The integration tests run the relay and the worker as real processes and kill or stop them during a job, run four relays at once, and let workers race for one run. They use fake models. By hand, with the real model and a browser, we tried parallel researchers, reloading the page during an answer, killing the worker during research, cancelling, and restarting the API and the worker. Not tested: many users at once, very long chats, and a deployment with HTTPS. Versions used: LangGraph 1.3.6, `langgraph-checkpoint-postgres` 3.3.0, Dramatiq 2.2.1, `ag-ui-protocol` 1.0.0, `@ag-ui/client` 1.0.7.
 
@@ -1095,6 +1114,6 @@ From milestone 5, keep about 15 questions with known answers for one set of docu
 
 ## 7. Still open
 
-- PDF parsing: how well and how fast does Docling handle your documents? Try 3–5 of them at the start of milestone 5, before building on it.
+- PDF parsing: Docling was tried on one paper. Try two or three more, one of them with many tables, before relying on the cleanup.
 - Interrupts: should `planned` always show its plan for approval, or only when asked? Approval makes runs harder to compare, so comparisons need it switched off.
 - Reconnecting: AG-UI is discussing a standard ([issue 2105](https://github.com/ag-ui-protocol/ag-ui/issues/2105)). If it arrives, it may replace `GET /runs/<id>/events`.

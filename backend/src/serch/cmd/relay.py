@@ -8,10 +8,12 @@ from datetime import timedelta
 from psycopg_pool import AsyncConnectionPool
 
 from serch.application.documents.sweeper import DocumentSweeperService
+from serch.application.ingestion.sweeper import IngestionSweeperService
 from serch.application.outbox.service import OutboxService
 from serch.application.runs.sweeper import RunSweeperService
 from serch.config import FileStorageSettings, Settings
 from serch.infrastructure.persistence.postgres.documents import PostgresDocumentUnitOfWork
+from serch.infrastructure.persistence.postgres.ingestion import PostgresIngestionUnitOfWork
 from serch.infrastructure.persistence.postgres.outbox import (
     PostgresOutboxUnitOfWork,
     listen_for_outbox_messages,
@@ -86,6 +88,9 @@ async def run_relay(settings: Settings, storage_settings: FileStorageSettings) -
         job_queue = DramatiqJobQueue(create_redis_broker(settings.redis_url))
         outbox_service = OutboxService(lambda: PostgresOutboxUnitOfWork(pool), job_queue)
         run_sweeper_service = RunSweeperService(lambda: PostgresSweeperUnitOfWork(pool))
+        ingestion_sweeper_service = IngestionSweeperService(
+            lambda: PostgresIngestionUnitOfWork(pool)
+        )
         document_sweeper_service = DocumentSweeperService(
             lambda: PostgresDocumentUnitOfWork(pool), file_storage
         )
@@ -113,6 +118,11 @@ async def run_relay(settings: Settings, storage_settings: FileStorageSettings) -
             )
             tasks.create_task(
                 run_repeatedly("Sweeping runs", run_sweeper_service.sweep_runs, SWEEP_INTERVAL)
+            )
+            tasks.create_task(
+                run_repeatedly(
+                    "Sweeping documents", ingestion_sweeper_service.sweep_documents, SWEEP_INTERVAL
+                )
             )
             tasks.create_task(
                 run_repeatedly(

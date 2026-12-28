@@ -1,6 +1,6 @@
 # serch: architecture diagrams
 
-These diagrams show what is built today, how the files are arranged and why. How a question is answered, by which processes and agents, is in [the overview](overview.md). The parts still to come, such as ingestion, are in [the architecture plan](architecture.md).
+These diagrams show what is built today, how the files are arranged and why. How a question is answered, by which processes and agents, is in [the overview](overview.md). The parts still to come, such as search, are in [the architecture plan](architecture.md).
 
 ## The web process at runtime
 
@@ -95,7 +95,7 @@ flowchart TB
     config["config.py<br/>settings from the environment"]
     transport["transport/http<br/>validates input, picks status codes, sets cookies"]
     infrastructure["infrastructure<br/>Postgres, Redis, S3, Dramatiq, SMTP and the model"]
-    processes["cmd/worker.py, cmd/relay.py<br/>entry points: connect their own classes"]
+    processes["cmd/worker.py, cmd/ingestion_worker.py, cmd/relay.py<br/>entry points: connect their own classes"]
     agents["agents<br/>LangGraph graphs, tools, executor"]
     service["application/*/service.py<br/>rules, order of steps, when to commit"]
     ports["application/*/ports.py<br/>Protocols for repositories, units of work,<br/>email, the job queue and the event log"]
@@ -135,7 +135,7 @@ flowchart LR
     db["db/<br/>migrations, schema.sql"]
     tests["tests/"]
 
-    cmd["cmd/<br/>entry points: server, worker, relay"]
+    cmd["cmd/<br/>entry points: server, relay,<br/>worker, ingestion_worker"]
     dependencies["dependencies.py<br/>chooses the real classes"]
     config["config.py<br/>settings"]
     transport["transport/http/<br/>auth, projects, runs, cors,<br/>problems, session_cookie"]
@@ -144,11 +144,12 @@ flowchart LR
     agents["agents/<br/>workflows, executor, tools/, ag_ui/"]
     domain["domain/"]
 
-    applicationBlocks["auth/, projects/, documents/, runs/, outbox/<br/>ports.py, service.py"]
+    applicationBlocks["auth/, projects/, documents/, ingestion/,<br/>runs/, outbox/<br/>ports.py, service.py"]
     email["email/<br/>smtp.py"]
     llm["llm/<br/>openrouter.py"]
     queue["queue/<br/>dramatiq.py"]
-    postgres["persistence/postgres/<br/>unit_of_work, auth, projects,<br/>documents, runs, outbox, sweeper, health"]
+    parsing["parsing/<br/>docling.py"]
+    postgres["persistence/postgres/<br/>unit_of_work, auth, projects,<br/>documents, ingestion, runs, outbox,<br/>sweeper, health"]
     redis["persistence/redis/<br/>event_log.py"]
     domainBlocks["auth/, projects/, runs/<br/>models.py, errors.py"]
 
@@ -170,6 +171,7 @@ flowchart LR
     infrastructure --- email
     infrastructure --- llm
     infrastructure --- queue
+    infrastructure --- parsing
     infrastructure --- postgres
     infrastructure --- redis
     domain --- domainBlocks
