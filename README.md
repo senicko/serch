@@ -25,7 +25,7 @@ Every command block starts from the repository root.
 
 3. Set `SECRET_KEY` and `OPENROUTER_API_KEY` in `backend/.env`. The comments in the file say how to create them. The other values work as they are.
 
-4. Start Postgres, Redis and the local mail server, then create the database tables:
+4. Start Postgres, Redis, the file storage and the local mail server, then create the database tables:
 
     ```bash
     docker compose up --detach --wait
@@ -108,12 +108,12 @@ docker compose stop
 | A chat stays on "Starting"          | Start the relay and the worker. The question is saved, so you do not need to send it again.           |
 | No login code arrives               | Look at <http://localhost:8025>. If the page does not open, start the services.                       |
 | A process reports a missing setting | Compare `backend/.env` with `backend/.env.example`.                                                   |
-| A process cannot connect            | Run `docker compose ps`. Postgres and Redis must be healthy.                                          |
+| A process cannot connect            | Run `docker compose ps`. Every service must be healthy.                                               |
 | A table or column does not exist    | Run `./backend/scripts/migrate.sh`. If that does not help, [reset the database](#reset-the-database). |
 
 ### Reset the database
 
-This deletes all local data in Postgres and Redis. Stop the API, the relay and the worker first.
+This deletes all local data in Postgres and Redis, and all stored files. Stop the API, the relay and the worker first.
 
 ```bash
 docker compose down --volumes

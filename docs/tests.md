@@ -91,7 +91,7 @@ In the client:
 | Dependency             | In tests                                                                        |
 | ---------------------- | ------------------------------------------------------------------------------- |
 | Our own code           | Real. Backend unit tests mock the services or Protocols next to the tested code |
-| Postgres and Redis     | Real, in integration tests                                                      |
+| Postgres, Redis and S3 | Real, in integration tests. SeaweedFS stands in for S3                          |
 | Email                  | A mock or recorder at the `Mailer` port, plus a real delivery to Mailpit        |
 | Models                 | LangChain's fake chat models and fixed vectors                                  |
 | The API, in the client | `fetch` is stubbed. TanStack Query and Router are real                          |

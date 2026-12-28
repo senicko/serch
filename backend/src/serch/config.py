@@ -36,6 +36,28 @@ class Settings(BaseSettings):
     """How many Postgres connections one relay may open to deliver messages and sweep runs."""
 
 
+class FileStorageSettings(BaseSettings):
+    """
+    Settings for processes that store files in S3, read like `Settings`.
+
+    Raises:
+        ValidationError: A value is missing or invalid.
+    """
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        extra="ignore",
+        hide_input_in_errors=True,
+    )
+
+    s3_endpoint_url: str | None = None
+    """Address of a server that is compatible with S3, or None for AWS itself."""
+    s3_region: str = Field(min_length=1)
+    s3_bucket: str = Field(min_length=1)
+    s3_access_key_id: str = Field(min_length=1)
+    s3_secret_access_key: SecretStr = Field(min_length=1)
+
+
 class ModelSettings(BaseSettings):
     """
     Settings for processes that call language models, read like `Settings`.

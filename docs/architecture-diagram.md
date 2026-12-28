@@ -94,7 +94,7 @@ flowchart TB
     dependencies["dependencies.py<br/>chooses the real classes, opens the pool"]
     config["config.py<br/>settings from the environment"]
     transport["transport/http<br/>validates input, picks status codes, sets cookies"]
-    infrastructure["infrastructure<br/>Postgres, Redis, Dramatiq, SMTP and the model"]
+    infrastructure["infrastructure<br/>Postgres, Redis, S3, Dramatiq, SMTP and the model"]
     processes["cmd/worker.py, cmd/relay.py<br/>entry points: connect their own classes"]
     agents["agents<br/>LangGraph graphs, tools, executor"]
     service["application/*/service.py<br/>rules, order of steps, when to commit"]
@@ -153,7 +153,7 @@ flowchart LR
     domainBlocks["auth/, projects/, runs/<br/>models.py, errors.py"]
 
     unit["unit/<br/>mirrors src, no services needed"]
-    integration["integration/<br/>real Postgres, Redis and Mailpit"]
+    integration["integration/<br/>real Postgres, Redis, SeaweedFS and Mailpit"]
 
     backend --- src
     backend --- db
