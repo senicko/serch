@@ -117,6 +117,23 @@ class LanceChunkIndex:
             for row in fuse_rankings(rankings)[:limit]
         ]
 
+    async def read_chunks(
+        self, document_id: UUID, start: int = 0, limit: int | None = None
+    ) -> list[Chunk]:
+        table = await self._find_table()
+        if table is None:
+            return []
+
+        condition = f"{match_documents([document_id])} AND position >= {start}"
+
+        if limit is not None:
+            condition += f" AND position < {start + limit}"
+
+        rows = await table.query().where(condition).select(CHUNK_COLUMNS).to_list()
+        chunks = [CHUNK_ADAPTER.validate_python(row) for row in rows]
+
+        return sorted(chunks, key=lambda chunk: chunk.position)
+
     async def delete_chunks(self, document_ids: Sequence[UUID]) -> None:
         table = await self._find_table()
 

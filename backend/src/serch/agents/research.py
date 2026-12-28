@@ -1,3 +1,5 @@
+from collections.abc import Sequence
+
 from langchain.agents import create_agent
 from langchain.tools import BaseTool, ToolRuntime, tool
 from langchain_core.language_models import BaseChatModel
@@ -5,8 +7,7 @@ from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph.state import CompiledStateGraph
 
 from serch.agents.middleware import MAX_TOOL_CALLS, create_common_middleware, create_tool_call_limit
-from serch.agents.prompts import ANSWER_RULES, MATH_RULES
-from serch.agents.tools import AGENT_TOOLS
+from serch.agents.prompts import ANSWER_RULES, DOCUMENT_RULES, MATH_RULES
 
 MAX_RESEARCHERS = 5
 
@@ -18,31 +19,37 @@ You answer the user's question. You can give parts of it to researchers with the
 `research` for all of them in one turn, so that they run in parallel.
 - Ask each researcher one short question, in one or two sentences. Begin it with the words \
 that set it apart from the others.
-- A researcher cannot search the web or read documents, so do not ask it for sources.
+- A researcher can search and read the same documents as you, but not the web. If a part is \
+about certain documents, name their files.
 - A researcher sees only the question you give it. Name everything it needs, and never refer to \
 the chat or to another part.
-- Then write one answer from the findings. Do not mention researchers or tools.
+- Then write one answer from the findings. Keep the files and pages that they name, but do not \
+mention researchers or tools.
 - If a researcher fails, answer with what you have and say what is missing.
 
+{DOCUMENT_RULES}
 {ANSWER_RULES}"""
 
 RESEARCHER_PROMPT = f"""\
 You research one question for a coordinator, who sees only your last message.
 
 Put your findings into that message, in at most 300 words. Be precise and leave out introductions.
-Write in the language of the question. You cannot search the web or read documents, so \
-never claim that you did. Say what you do not know instead of guessing.
-{MATH_RULES}"""
+Write in the language of the question. You cannot search the web, so never claim that you did.
+Say what you do not know instead of guessing.
+{MATH_RULES}
+{DOCUMENT_RULES}"""
 
 
 def build_research_graph(
-    model: BaseChatModel, checkpointer: BaseCheckpointSaver | None = None
+    model: BaseChatModel,
+    tools: Sequence[BaseTool],
+    checkpointer: BaseCheckpointSaver | None = None,
 ) -> CompiledStateGraph:
     """Build the `research` workflow, in which a coordinator can give parts of the question away."""
 
     return create_agent(
         model,
-        tools=[*AGENT_TOOLS, create_research_tool(model)],
+        tools=[*tools, create_research_tool(model, tools)],
         system_prompt=COORDINATOR_PROMPT,
         middleware=[
             *create_common_middleware(),
@@ -53,12 +60,12 @@ def build_research_graph(
     )
 
 
-def create_research_tool(model: BaseChatModel) -> BaseTool:
+def create_research_tool(model: BaseChatModel, tools: Sequence[BaseTool]) -> BaseTool:
     """Create the tool that runs a researcher and returns its last message."""
 
     researcher = create_agent(
         model,
-        tools=AGENT_TOOLS,
+        tools=tools,
         system_prompt=RESEARCHER_PROMPT,
         middleware=[*create_common_middleware(), create_tool_call_limit(MAX_TOOL_CALLS)],
         name="researcher",

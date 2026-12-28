@@ -26,7 +26,7 @@ Run these from `backend/`.
 - Build agents with LangChain's `create_agent`, not Deep Agents. This wins over the `langchain-build-agent` skill. The reason is in `docs/overview.md`.
 - Create chat models only with `create_chat_model`. `ChatOpenRouter` alone takes a cut-off answer as complete and retries for up to an hour.
 - Every workflow is a graph that takes `messages` and ends with the answer as its last message.
-- Agent tools live in `agents/tools/`, one module per subject, and are listed in `AGENT_TOOLS`. The model reads their name, docstring and types. Raise `ToolException` only with a message meant for the model.
+- Agent tools live in `agents/tools/`, one module per subject, and are listed in `create_agent_tools`. A tool that needs the project is created with it and never asks the model for it. The model reads their name, docstring and types. Raise `ToolException` only with a message meant for the model.
 - Only `agents/ag_ui/` turns LangGraph output into AG-UI events. If its output changes on purpose, record the streams again as `tests/unit/agents/test_recorded_streams.py` says.
 - `dependencies.py` chooses the concrete classes for the web process. Routes receive them through its `*Dep` aliases, such as `AuthServiceDep`.
 - Controllers call services only. Services have no Protocol, because each has one implementation. SQL only in repositories. Repositories never commit.

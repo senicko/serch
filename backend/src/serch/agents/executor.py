@@ -14,7 +14,9 @@ from langgraph.types import StreamPart
 from serch.agents.ag_ui import AgUiMapper
 from serch.agents.history import build_history
 from serch.agents.run_event_writer import RunEventWriter
+from serch.agents.tools import create_agent_tools
 from serch.agents.workflows import WorkflowUnavailableError, build_graph
+from serch.application.knowledge.service import KnowledgeService
 from serch.application.runs.events import build_error_event, build_finished_event
 from serch.application.runs.ports import EventLog
 from serch.application.runs.service import RunService
@@ -47,6 +49,7 @@ class LangGraphRunExecutor:
     event_log: EventLog
     model: BaseChatModel
     checkpointer: BaseCheckpointSaver
+    knowledge_service: KnowledgeService
 
     async def execute_run(self, run_id: UUID) -> None:
         """
@@ -173,7 +176,8 @@ class LangGraphRunExecutor:
             EmptyAnswerError: The graph ended without an answer.
         """
 
-        graph = build_graph(run, self.model, self.checkpointer)
+        tools = create_agent_tools(run.project_id, self.knowledge_service)
+        graph = build_graph(run, self.model, tools, self.checkpointer)
         config: RunnableConfig = {"configurable": {"thread_id": str(run.graph_thread_id)}}
         has_checkpoint = bool((await graph.aget_state(config)).values)
         graph_input = None

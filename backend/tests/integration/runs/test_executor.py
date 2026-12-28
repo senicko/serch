@@ -1,5 +1,7 @@
 import asyncio
 from collections.abc import AsyncIterator
+from typing import Any
+from unittest.mock import create_autospec
 from uuid import UUID, uuid4
 
 import pytest
@@ -8,6 +10,7 @@ from psycopg_pool import AsyncConnectionPool
 from redis.asyncio import Redis
 
 from serch.agents.executor import LangGraphRunExecutor
+from serch.application.knowledge.service import KnowledgeService
 from serch.application.projects.service import ProjectService
 from serch.application.runs.service import RunService
 from serch.dependencies import load_settings
@@ -30,6 +33,16 @@ async def checkpointer(pool: AsyncConnectionPool) -> AsyncIterator[BaseCheckpoin
 @pytest.fixture
 def event_log(redis: Redis) -> RedisEventLog:
     return RedisEventLog(redis)
+
+
+@pytest.fixture
+def knowledge_service() -> Any:  # noqa: ANN401
+    """The documents that agents can read, which are none."""
+
+    knowledge_service = create_autospec(KnowledgeService, instance=True)
+    knowledge_service.list_documents.return_value = []
+
+    return knowledge_service
 
 
 async def wait_for_text(event_log: RedisEventLog, run_id: UUID, delta: str) -> None:
@@ -60,6 +73,7 @@ async def test_second_worker_continues_an_answer_where_the_first_one_stopped(
     run_service: RunService,
     event_log: RedisEventLog,
     checkpointer: BaseCheckpointSaver,
+    knowledge_service: KnowledgeService,
     pool: AsyncConnectionPool,
     redis: Redis,
     ada_id: UUID,
@@ -70,13 +84,17 @@ async def test_second_worker_continues_an_answer_where_the_first_one_stopped(
     first_model = ScriptedChatModel(script={"Why?": [ask_for_time, [text("Becau"), NEVER]]})
     second_model = ScriptedChatModel(script={"Why?": [[text("Because.")]]})
 
-    first_executor = LangGraphRunExecutor(run_service, event_log, first_model, checkpointer)
+    first_executor = LangGraphRunExecutor(
+        run_service, event_log, first_model, checkpointer, knowledge_service
+    )
     first_job = asyncio.create_task(first_executor.execute_run(run.id))
     await wait_for_text(event_log, run.id, "Becau")
     first_job.cancel()
     await asyncio.wait([first_job])
 
-    second_executor = LangGraphRunExecutor(run_service, event_log, second_model, checkpointer)
+    second_executor = LangGraphRunExecutor(
+        run_service, event_log, second_model, checkpointer, knowledge_service
+    )
     await second_executor.execute_run(run.id)
 
     [request] = second_model.requests
@@ -110,6 +128,7 @@ async def test_model_gets_the_earlier_messages_of_this_chat_only(
     project_service: ProjectService,
     event_log: RedisEventLog,
     checkpointer: BaseCheckpointSaver,
+    knowledge_service: KnowledgeService,
     ada_id: UUID,
     chat_id: UUID,
 ) -> None:
@@ -120,7 +139,7 @@ async def test_model_gets_the_earlier_messages_of_this_chat_only(
         "Other?": [[text("Another answer.")]],
     }
     model = ScriptedChatModel(script=script)
-    executor = LangGraphRunExecutor(run_service, event_log, model, checkpointer)
+    executor = LangGraphRunExecutor(run_service, event_log, model, checkpointer, knowledge_service)
 
     for asked_chat_id, question in (
         (chat_id, "Why?"),
@@ -137,6 +156,7 @@ async def test_nul_characters_of_a_model_do_not_prevent_an_answer(
     run_service: RunService,
     event_log: RedisEventLog,
     checkpointer: BaseCheckpointSaver,
+    knowledge_service: KnowledgeService,
     pool: AsyncConnectionPool,
     ada_id: UUID,
     chat_id: UUID,
@@ -148,7 +168,29 @@ async def test_nul_characters_of_a_model_do_not_prevent_an_answer(
         "Wh\0at?": [[text("Fin\0ding.")]],
     }
     model = ScriptedChatModel(script=script)
-    await LangGraphRunExecutor(run_service, event_log, model, checkpointer).execute_run(run.id)
+    await LangGraphRunExecutor(
+        run_service, event_log, model, checkpointer, knowledge_service
+    ).execute_run(run.id)
 
     assert await read_messages(pool, chat_id) == [("user", "Why?"), ("assistant", "Because.")]
     assert (await read_run(pool, run.id))["status"] == "completed"
+
+
+async def test_agents_read_the_documents_of_the_project_that_contains_the_chat(
+    run_service: RunService,
+    project_service: ProjectService,
+    event_log: RedisEventLog,
+    checkpointer: BaseCheckpointSaver,
+    knowledge_service: Any,  # noqa: ANN401
+    ada_id: UUID,
+) -> None:
+    project = await project_service.create_project(ada_id, "Memory")
+    chat = await project_service.create_chat(ada_id, project.id, None)
+    run = await run_service.start_run(ada_id, chat.id, uuid4(), "Why?", RESEARCH)
+    script = {"Why?": [[tool_call("list_documents", "call-1", "{}")], [text("Because.")]]}
+    executor = LangGraphRunExecutor(
+        run_service, event_log, ScriptedChatModel(script=script), checkpointer, knowledge_service
+    )
+    await executor.execute_run(run.id)
+
+    knowledge_service.list_documents.assert_awaited_once_with(project.id)

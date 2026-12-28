@@ -12,7 +12,7 @@ from serch.domain.runs.models import Run, RunEnd, RunEvent
 
 RUN_ID = UUID("0197b5a0-0000-7000-8000-0000000000a1")
 CHAT_ID = UUID("0197b5a0-0000-7000-8000-00000000c4a7")
-RUN = Run(RUN_ID, CHAT_ID, RUN_ID, "single", 1, "queued", 0)
+RUN = Run(RUN_ID, CHAT_ID, UUID(int=9), RUN_ID, "single", 1, "queued", 0)
 
 STARTED = {
     "type": "RUN_STARTED",

@@ -30,7 +30,7 @@ def event_log(redis: Redis) -> RedisEventLog:
 
 
 def create_run(run_id: UUID, attempt: int) -> Run:
-    return Run(run_id, uuid4(), run_id, "single", 1, "running", attempt)
+    return Run(run_id, uuid4(), uuid4(), run_id, "single", 1, "running", attempt)
 
 
 async def read_until_idle(event_log: RedisEventLog, run_id: UUID) -> list[RunEvent]:
