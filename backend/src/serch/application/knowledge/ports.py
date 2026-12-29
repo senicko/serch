@@ -62,6 +62,19 @@ class ChunkIndex(Protocol):
         """
         ...
 
+    async def read_chunks(
+        self, document_id: UUID, start: int = 0, limit: int | None = None
+    ) -> list[Chunk]:
+        """
+        Return consecutive chunks of a document in reading order, including bibliographies.
+
+        Args:
+            document_id: The document to read.
+            start: Position of the first chunk.
+            limit: The most chunks to return, or None for all.
+        """
+        ...
+
     async def delete_chunks(self, document_ids: Sequence[UUID]) -> None:
         """Delete all chunks of these documents."""
         ...
@@ -71,7 +84,7 @@ class SearchableDocumentRepo(Protocol):
     """Reads which documents can be searched."""
 
     async def list_searchable_documents(self, project_id: UUID) -> list[Document]:
-        """Return the documents of a project whose chunks are in the index."""
+        """Return the documents of a project whose chunks are in the index, sorted by name."""
         ...
 
 

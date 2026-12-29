@@ -29,6 +29,7 @@ class Run:
 
     id: UUID
     chat_id: UUID
+    project_id: UUID
     graph_thread_id: UUID
     """ID of the run that asked the question, which is this run unless it continues another one."""
 

@@ -6,18 +6,18 @@ Each block below has the same parts: its job, the decision, what we give up, wha
 
 **Built so far** (2026-12-24):
 
-| Part                                                | State                                                                        |
-| --------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Foundation, code checks, CI                         | Built                                                                        |
-| Email login, sessions, CORS, problem details        | Built, with a client                                                         |
-| Projects and chats                                  | Built, with a client                                                         |
-| Runs, outbox, `relay.py`, `worker.py`, event stream | Built. A cancelled or failed run cannot be continued yet                     |
-| Agents: `single` and `research`, with two tools     | Built. No knowledge tools, citations, interrupts or token counts             |
-| Chat page with live answers                         | Built                                                                        |
-| Documents                                           | Upload, list, delete and reading, with a client                              |
-| File storage                                        | Built, for the uploaded files and what was read from them                    |
-| Ingestion                                           | Built up to searchable chunks. Facts are missing                             |
-| Knowledge                                           | Search over chunks is built, but agents cannot use it yet. Facts are missing |
+| Part                                                | State                                                                |
+| --------------------------------------------------- | -------------------------------------------------------------------- |
+| Foundation, code checks, CI                         | Built                                                                |
+| Email login, sessions, CORS, problem details        | Built, with a client                                                 |
+| Projects and chats                                  | Built, with a client                                                 |
+| Runs, outbox, `relay.py`, `worker.py`, event stream | Built. A cancelled or failed run cannot be continued yet             |
+| Agents: `single` and `research`, with tools         | Built. No citations that can be opened, interrupts or token counts   |
+| Chat page with live answers                         | Built                                                                |
+| Documents                                           | Upload, list, delete and reading, with a client                      |
+| File storage                                        | Built, for the uploaded files and what was read from them            |
+| Ingestion                                           | Built up to searchable chunks. Facts are missing                     |
+| Knowledge                                           | Search and reading are built, and agents use them. Facts are missing |
 
 [How serch answers a question](overview.md) explains the code that exists. Start there if you want to read it.
 
@@ -694,7 +694,7 @@ Each step must be **safe to run twice**, because jobs can be retried. A chunk is
 
 ## Block 7: Knowledge
 
-**Job:** store and search both graphs. It offers a few plain functions, such as `search_chunks`, `read_chunk`, `find_entity` and `facts_about`.
+**Job:** store and search both graphs. It offers a few plain functions, such as `search_chunks`, `read_document`, `find_entity` and `facts_about`.
 
 ### Lexical graph, in LanceDB
 
@@ -733,14 +733,14 @@ Entity merges ("GPT-4" and "GPT 4") are stored as suggestions that can be undone
 
 **Job:** answer research questions using the knowledge tools.
 
-**State:** `single` and `research` are built, with two small tools for dates. [The overview](overview.md#the-agents) explains them. The agents in this table and the other workflows are still a plan.
+**State:** `single` and `research` are built, with tools for documents and dates. [The overview](overview.md#the-agents) explains them. The agents in this table and the other workflows are still a plan.
 
-| Agent               | Tools                         | Returns                         |
-| ------------------- | ----------------------------- | ------------------------------- |
-| Coordinator         | Delegation, planning          | Final answer with citations     |
-| Document researcher | `search_chunks`, `read_chunk` | Findings and chunk IDs          |
-| Graph analyst       | `find_entity`, `facts_about`  | Connections and contradictions  |
-| Citation checker    | `read_chunk`                  | Supported or unsupported claims |
+| Agent               | Tools                        | Returns                         |
+| ------------------- | ---------------------------- | ------------------------------- |
+| Coordinator         | Delegation, planning         | Final answer with citations     |
+| Document researcher | The document tools           | Findings and chunk IDs          |
+| Graph analyst       | `find_entity`, `facts_about` | Connections and contradictions  |
+| Citation checker    | `read_document`              | Supported or unsupported claims |
 
 **How the libraries relate:** LangChain supplies models, tools and a basic agent. LangGraph adds state, checkpoints and streaming. Deep Agents builds on both with planning, files and subagents. Every workflow, including Deep Agents, therefore runs on LangGraph and is resumed in the same way.
 
@@ -789,7 +789,7 @@ async for part in stream:
 ```
 
 - **One rule makes this work:** every graph takes `messages` (the history and the new question) and ends with the answer as its last message. Anything else in its state is private to that graph.
-- Tools that need the project will get it as LangChain's runtime `context`, never as an argument that the model chooses.
+- Tools that need the project are created for one run and know its project. It is never an argument that the model chooses. We tried LangChain's runtime `context` for this, but it must be a dataclass, and LangChain copies it with everything inside on every tool call.
 - `AgUiMapper` is the only place that knows both LangGraph's output and AG-UI. It covers what happens _inside_ a run. The executor adds the start and the end.
 - After the stream, the state of the graph holds the final answer. With interrupts, it will also tell which are open.
 - Citations are chunk IDs in the answer. Our code keeps only those that the tools really returned in this run.
@@ -1102,9 +1102,9 @@ Each milestone works on its own and teaches one main idea.
 | 7   | `parallel`, then `planned`, then `deep` workflows; the first interrupt      | Multi-agent design, Strategy, interrupts                               | All four workflows are compared on the same questions                                                             |
 | 8   | Subject graph                                                               | Extraction, entity resolution                                          | A question across documents uses graph facts                                                                      |
 
-Milestones 1 to 3 are finished. Milestone 4 is finished except for continuing a cancelled run. Milestone 5 is finished except for the evaluation questions. Milestone 6 is next.
+Milestones 1 to 3 are finished. Milestone 4 is finished except for continuing a cancelled run. Milestone 5 is finished except for the evaluation questions. Of milestone 6, the tools are finished and the citations are next.
 
-**Decision: chat before documents.** Streaming that survives crashes is the riskiest part, so we build it early, and ingestion later uses the same outbox and worker. Until milestone 6, answers have no citations and are not based on documents.
+**Decision: chat before documents.** Streaming that survives crashes is the riskiest part, so we build it early, and ingestion later uses the same outbox and worker. Until milestone 6 is finished, answers name files and pages only as text.
 
 The `research` workflow, in which the agent itself decides to start researchers, came before milestone 4. The chat page therefore had real tool calls and researchers to show. Without search tools they know only what the model knows, so this proves the streaming and the display, not better answers.
 

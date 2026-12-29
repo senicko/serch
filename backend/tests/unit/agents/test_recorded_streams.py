@@ -6,6 +6,7 @@ import pytest
 from ag_ui.core import BaseEvent
 from langgraph.checkpoint.memory import InMemorySaver
 
+from serch.agents.tools.dates import get_current_time
 from serch.agents.workflows import build_graph
 from serch.application.runs.events import (
     build_error_event,
@@ -28,6 +29,7 @@ from tests.unit.support.scripted_model import (
 RUN = Run(
     id=UUID("0197b5a0-0000-7000-8000-0000000000a1"),
     chat_id=UUID("0197b5a0-0000-7000-8000-00000000c4a7"),
+    project_id=UUID("0197b5a0-0000-7000-8000-0000000000b0"),
     graph_thread_id=UUID("0197b5a0-0000-7000-8000-0000000000a1"),
     workflow="research",
     workflow_version=1,
@@ -46,7 +48,7 @@ def fix_current_time(monkeypatch: pytest.MonkeyPatch) -> None:
 async def record(model: ScriptedChatModel, stop_after: str | None = None) -> list[BaseEvent]:
     """Return the events of a run up to its last event, which is missing."""
 
-    graph = build_graph(RUN, model, InMemorySaver())
+    graph = build_graph(RUN, model, [get_current_time], InMemorySaver())
     events = [build_started_event(RUN), *await stream_events(graph, model, QUESTION, stop_after)]
 
     open_items = OpenItems()

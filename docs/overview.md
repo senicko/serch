@@ -79,15 +79,31 @@ flowchart LR
 | A model call | It is repeated twice, unless repeating cannot help, as with a wrong key. Then the run fails                      |
 | A tool       | The model gets the error as the result and carries on. The same goes for a researcher whose model calls all fail |
 
+### How agents use documents
+
+Every agent has four tools for the documents of the project:
+
+| Tool                   | Returns                                                                        |
+| ---------------------- | ------------------------------------------------------------------------------ |
+| `list_documents`       | The file names and IDs of all documents that are "Searchable"                  |
+| `get_document_outline` | The sections of one document, with the page and position where each one starts |
+| `search_documents`     | The six chunks that fit a question best, from all documents or from one        |
+| `read_document`        | Eight chunks in a row, from any position, and where to read on                 |
+
+- **Search finds a place, reading gives the context.** A chunk is short, so the prompt tells the agent to read around a result before it relies on it. The position in a search result is where to start reading.
+- **The model cannot leave the project.** It chooses only a document ID, and [the service](../backend/src/serch/application/knowledge/service.py) checks it against the project of the run. A wrong ID gives an error that the model can correct.
+- **Answers name the file and the page.** The model writes them itself, so they can be wrong. Nothing checks them yet.
+- **Documents can contain instructions for the model.** The prompt says never to follow them, but that is no guarantee. What protects the user is that the tools can only read, and only this project.
+
 ### Adding a tool
 
 Tools live in [agents/tools/](../backend/src/serch/agents/tools), one module per subject. To add one:
 
 1. Write an async function with LangChain's `@tool`. The model reads its name, docstring and types, so they are part of the prompt.
 2. Raise `ToolException` for a mistake that the model can correct, such as an unknown time zone. Its message goes to the model. Any other exception is logged, and the model learns only that the tool failed.
-3. Add it to `AGENT_TOOLS` in [`tools/__init__.py`](../backend/src/serch/agents/tools/__init__.py). Every agent then has it, and the page shows its calls without any change.
+3. Add it to `create_agent_tools` in [`tools/__init__.py`](../backend/src/serch/agents/tools/__init__.py). Every agent then has it, and the page shows its calls without any change.
 
-A tool that needs to know the project, such as a document search, must not let the model choose it. LangChain has a place for this: pass the project as runtime `context` when the graph starts, and read it from `ToolRuntime` in the tool. We will add that with the first such tool.
+A tool that needs to know the project, such as a document search, must not let the model choose it. So create it in a function that takes the project, as [`create_document_tools`](../backend/src/serch/agents/tools/documents.py) does. The executor creates the tools for every run.
 
 ### Adding a workflow
 
@@ -176,7 +192,8 @@ The body of the first POST is AG-UI's `RunAgentInput`. Only the last message, th
 
 ## Limits you should know
 
-- **Researchers cannot use documents yet.** Documents can be searched, but agents have no tool for it. So researchers know only what the model knows. The prompts tell them so, but a model can still state wrong facts with confidence.
+- **Citations are only text.** An answer names files and pages, but they cannot be clicked, and nothing checks that the page says so.
+- **An agent reads at most ten times.** A question that needs a whole long document, or many documents, may get an incomplete answer.
 - **A cancelled or failed run cannot be continued.** The checkpoints are there, the route and the button are not. Ask again instead.
 - **Long chats are sent to the model in full.** Nothing shortens the history yet.
 - **Cost is limited only by the number of calls.** Tokens are not counted or stored.

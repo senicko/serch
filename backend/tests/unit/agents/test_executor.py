@@ -9,6 +9,7 @@ import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 
 from serch.agents.executor import LangGraphRunExecutor
+from serch.application.knowledge.service import KnowledgeService
 from serch.application.runs.ports import EventLog
 from serch.application.runs.service import RunService
 from serch.domain.projects.models import Message
@@ -18,7 +19,8 @@ from tests.unit.support.scripted_model import After, ScriptedChatModel, text
 
 RUN_ID = UUID(int=1)
 CHAT_ID = UUID(int=2)
-RUN = Run(RUN_ID, CHAT_ID, RUN_ID, "single", 1, "running", 1)
+PROJECT_ID = UUID(int=4)
+RUN = Run(RUN_ID, CHAT_ID, PROJECT_ID, RUN_ID, "single", 1, "running", 1)
 
 
 class History:
@@ -62,8 +64,16 @@ def event_log(history: History) -> Any:
 
 
 def create_executor(run_service: Any, event_log: Any, *reply: Any) -> LangGraphRunExecutor:
-    model = ScriptedChatModel(script={"Why?": [list(reply)]})
-    return LangGraphRunExecutor(run_service, event_log, model, InMemorySaver())
+    return create_executor_with_model(
+        run_service, event_log, ScriptedChatModel(script={"Why?": [list(reply)]})
+    )
+
+
+def create_executor_with_model(
+    run_service: Any, event_log: Any, model: ScriptedChatModel
+) -> LangGraphRunExecutor:
+    knowledge_service = create_autospec(KnowledgeService, instance=True)
+    return LangGraphRunExecutor(run_service, event_log, model, InMemorySaver(), knowledge_service)
 
 
 NEVER = After("the end of the test")
@@ -108,7 +118,7 @@ async def test_message_that_broke_off_is_closed_before_the_run_fails(
 ) -> None:
     attempts = [[text("Becau"), ConnectionError()] for _ in range(3)]
     model = ScriptedChatModel(script={"Why?": attempts})
-    await LangGraphRunExecutor(run_service, event_log, model, InMemorySaver()).execute_run(RUN_ID)
+    await create_executor_with_model(run_service, event_log, model).execute_run(RUN_ID)
 
     assert history.steps[-3:] == ["TEXT_MESSAGE_END", "fail_run", "RUN_ERROR"]
     assert history.published[-1]["code"] == "run-failed"

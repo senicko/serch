@@ -47,6 +47,12 @@ class Chunk:
 
         return "\n".join([*self.headings, self.text])
 
+    @property
+    def page_numbers(self) -> list[int]:
+        """The pages that contain the text, in ascending order."""
+
+        return sorted({region.page_number for region in self.regions})
+
 
 @dataclass(frozen=True)
 class ParsedDocument:

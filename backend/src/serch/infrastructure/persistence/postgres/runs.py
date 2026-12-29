@@ -34,7 +34,15 @@ class PostgresRunRepo:
         INSERT INTO runs (id, chat_id, graph_thread_id, workflow, workflow_version)
         VALUES (%s, %s, %s, %s, %s)
         ON CONFLICT (id) DO NOTHING
-        RETURNING id, chat_id, graph_thread_id, workflow, workflow_version, status, attempt
+        RETURNING
+            id,
+            chat_id,
+            (SELECT project_id FROM chats WHERE chats.id = runs.chat_id) AS project_id,
+            graph_thread_id,
+            workflow,
+            workflow_version,
+            status,
+            attempt
         """
 
         async with self._connection.cursor(row_factory=class_row(Run)) as cursor:
@@ -55,6 +63,7 @@ class PostgresRunRepo:
         SELECT
             runs.id,
             runs.chat_id,
+            chats.project_id,
             runs.graph_thread_id,
             runs.workflow,
             runs.workflow_version,
@@ -135,7 +144,15 @@ class PostgresRunRepo:
         UPDATE runs
         SET status = 'running', attempt = attempt + 1, lease_expires_at = now() + %s
         WHERE id = %s AND status = 'queued'
-        RETURNING id, chat_id, graph_thread_id, workflow, workflow_version, status, attempt
+        RETURNING
+            id,
+            chat_id,
+            (SELECT project_id FROM chats WHERE chats.id = runs.chat_id) AS project_id,
+            graph_thread_id,
+            workflow,
+            workflow_version,
+            status,
+            attempt
         """
 
         async with self._connection.cursor(row_factory=class_row(Run)) as cursor:

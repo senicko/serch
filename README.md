@@ -134,15 +134,15 @@ Start them again and log in with a new code.
 
 ### Ask an agent from the terminal
 
-This needs only `backend/.env`, not the services or the five processes.
+This asks the `single` workflow about the documents of a project. It needs the services, but not the five processes. The project ID is in the address of the project's page.
 
 ```bash
-cd backend && uv run scripts/ask.py "What is a transformer?"
+cd backend && uv run scripts/ask.py <project ID> "What is a transformer?"
 ```
 
 ### Search documents from the terminal
 
-This shows the five chunks that match a question best. It needs the services and at least one document that is "Searchable". The project ID is in the address of the project's page.
+This shows the five chunks that match a question best. It needs the services and at least one document that is "Searchable".
 
 ```bash
 cd backend && uv run scripts/search.py <project ID> "What is a transformer?"

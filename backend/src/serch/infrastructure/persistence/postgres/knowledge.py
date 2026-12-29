@@ -17,6 +17,7 @@ class PostgresSearchableDocumentRepo:
         SELECT id, project_id, file_name, size_bytes, status, error_code, created_at
         FROM documents
         WHERE project_id = %s AND status IN ('searchable', 'complete')
+        ORDER BY file_name, id
         """
 
         async with self._connection.cursor(row_factory=class_row(Document)) as cursor:
