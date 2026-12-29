@@ -13,6 +13,7 @@ import {
   FileTextIcon,
   FolderIcon,
   MessageSquareIcon,
+  MessageSquarePlusIcon,
   MoveIcon,
   XIcon,
   type LucideIcon,
@@ -32,11 +33,18 @@ import {
   useWorkspaceStore,
   type TabChange,
 } from "../store/use-workspace-store";
-import { chooseTabPlace, getTabId, type TabContent } from "../tabs";
+import {
+  chooseTabPlace,
+  findTabPlace,
+  getTabId,
+  type TabContent,
+  type TabPlace,
+} from "../tabs";
 import { JunctionArea } from "./junction-area";
 
 const TAB_ICONS: Record<TabContent["kind"], LucideIcon> = {
   chat: MessageSquareIcon,
+  "new-chat": MessageSquarePlusIcon,
   documents: FolderIcon,
   document: FileTextIcon,
 };
@@ -180,26 +188,54 @@ function OpenTabOutline() {
 
 function applyTabChange(
   workspace: WorkspaceImperativeHandle<TabContent>,
-  { action, content }: TabChange,
+  change: TabChange,
   isNarrow: boolean
 ) {
-  const id = getTabId(content);
+  const id = getTabId(change.content);
 
-  if (action === "close") {
-    workspace.closeTab(id);
-    return;
+  switch (change.action) {
+    case "open":
+      openTab(workspace, change.content, isNarrow);
+      break;
+    case "close":
+      workspace.closeTab(id);
+      break;
+    case "replace":
+      openTab(
+        workspace,
+        change.replacement,
+        isNarrow,
+        findTabPlace(workspace.getModel(), id)
+      );
+      // Closing it first could remove its pane.
+      workspace.closeTab(id);
   }
+}
+
+/**
+ * Opens a tab, or selects it if it is open.
+ *
+ * @param place Where a new tab goes, chosen by its kind if left out.
+ */
+function openTab(
+  workspace: WorkspaceImperativeHandle<TabContent>,
+  content: TabContent,
+  isNarrow: boolean,
+  place?: TabPlace
+) {
+  const id = getTabId(content);
+  const defaultPlace = isNarrow
+    ? {}
+    : chooseTabPlace(
+        workspace.getModel(),
+        content,
+        workspace.getActiveTabsetId()
+      );
 
   // This only selects the tab if it is open.
   workspace.addTab(
     { id, data: content, disableDrag: isNarrow },
-    isNarrow
-      ? {}
-      : chooseTabPlace(
-          workspace.getModel(),
-          content,
-          workspace.getActiveTabsetId()
-        )
+    place ?? defaultPlace
   );
 
   if (content.kind === "document" && content.citation) {

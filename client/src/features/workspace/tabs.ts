@@ -17,6 +17,7 @@ export interface OpenedCitation {
 /** What a tab of a workspace shows. */
 export type TabContent =
   | { kind: "chat"; chatId: string }
+  | { kind: "new-chat" }
   | { kind: "documents" }
   | { kind: "document"; documentId: string; citation?: OpenedCitation };
 
@@ -24,8 +25,10 @@ export type TabContent =
 export type Layout = WorkspaceModel<TabContent>;
 
 /** Where a new tab goes, in the form that the workspace library expects. */
-interface TabPlace {
+export interface TabPlace {
   tabsetId?: string;
+  /** Position among the tabs of the pane, at the end if left out. */
+  index?: number;
   target?: TabDropTarget;
   /** Percentage of the space for a new pane. */
   size?: number;
@@ -53,6 +56,8 @@ export function getTabId(content: TabContent): string {
       return `chat:${content.chatId}`;
     case "document":
       return `document:${content.documentId}`;
+    case "new-chat":
+      return "new-chat";
     case "documents":
       return DOCUMENTS_TAB.id;
   }
@@ -60,7 +65,8 @@ export function getTabId(content: TabContent): string {
 
 /**
  * Chooses where a new tab opens. It joins tabs of its kind if there are any. Otherwise it gets its
- * own pane, with chats on the left, PDFs beside them and the list of documents on the right.
+ * own pane, with chats on the left, PDFs beside them and the list of documents on the right. A chat
+ * and a PDF share the space that one of them had, so that the other panes keep their sizes.
  *
  * @param activeTabsetId The pane that the user worked in last, preferred if several would do.
  */
@@ -72,12 +78,14 @@ export function chooseTabPlace(
   const tabsets = listTabsets(layout.root).toSorted(
     (a, b) => Number(b.id === activeTabsetId) - Number(a.id === activeTabsetId)
   );
-  const findTabset = (searchedKind: TabContent["kind"]) =>
+  const findTabset = (...kinds: TabContent["kind"][]) =>
     tabsets.find(({ tabs }) =>
-      tabs.some(({ data }) => data.kind === searchedKind)
+      tabs.some(({ data }) => kinds.includes(data.kind))
     );
 
-  const tabsetOfKind = findTabset(kind);
+  const isChat = kind === "chat" || kind === "new-chat";
+  const chatTabset = findTabset("chat", "new-chat");
+  const tabsetOfKind = isChat ? chatTabset : findTabset(kind);
 
   if (tabsetOfKind) {
     return { tabsetId: tabsetOfKind.id };
@@ -91,11 +99,27 @@ export function chooseTabPlace(
     return { target: { edge: "right" }, size: 30 };
   }
 
-  const chatTabset = findTabset("chat");
+  const neighbor = isChat ? findTabset("document") : chatTabset;
 
-  return kind === "document" && chatTabset
-    ? { target: { region: "right", tabsetId: chatTabset.id } }
+  return neighbor
+    ? { target: { region: isChat ? "left" : "right", tabsetId: neighbor.id } }
     : { target: { edge: "left" }, size: 65 };
+}
+
+/** Returns the place of an open tab, or undefined if it is not open. */
+export function findTabPlace(
+  layout: Layout,
+  tabId: string
+): TabPlace | undefined {
+  for (const { id, tabs } of listTabsets(layout.root)) {
+    const index = tabs.findIndex((tab) => tab.id === tabId);
+
+    if (index !== -1) {
+      return { tabsetId: id, index };
+    }
+  }
+
+  return undefined;
 }
 
 /** Lists the chats that are on the screen. */

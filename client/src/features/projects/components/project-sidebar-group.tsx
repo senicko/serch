@@ -1,12 +1,11 @@
 import { useState, type MouseEvent } from "react";
 import { Link } from "@tanstack/react-router";
-import { cn } from "cn";
 import { ChevronRightIcon, PlusIcon } from "lucide-react";
 
 import { DeleteDialog } from "@/components/delete-dialog";
 import { RenameDeleteMenu } from "@/components/rename-delete-menu";
 import { RenameDialog } from "@/components/rename-dialog";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import {
   Collapsible,
   CollapsibleContent,
@@ -33,6 +32,7 @@ interface ProjectSidebarGroupProps {
   isOpen: boolean;
   /** The chats that are on the screen. */
   visibleChatIds: string[];
+  onNewChat: () => void;
   onChatDeleted: (chat: Chat) => void;
 }
 
@@ -44,6 +44,7 @@ export function ProjectSidebarGroup({
   project,
   isOpen,
   visibleChatIds,
+  onNewChat,
   onChatDeleted,
 }: ProjectSidebarGroupProps) {
   const [isRenaming, setIsRenaming] = useState(false);
@@ -116,17 +117,15 @@ export function ProjectSidebarGroup({
               {project.name}
             </span>
           </SidebarGroupLabel>
-          <Link
-            to="/"
-            search={{ projectId: project.id }}
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            className={PROJECT_ACTION_CLASS_NAME}
             aria-label={`New chat in ${project.name}`}
-            className={cn(
-              buttonVariants({ variant: "ghost", size: "icon-xs" }),
-              PROJECT_ACTION_CLASS_NAME
-            )}
+            onClick={onNewChat}
           >
             <PlusIcon />
-          </Link>
+          </Button>
           <RenameDeleteMenu
             trigger={
               <Button

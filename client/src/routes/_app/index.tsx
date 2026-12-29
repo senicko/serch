@@ -3,13 +3,12 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { EmptyList } from "@/components/empty-list";
 import { Button } from "@/components/ui/button";
-import { PromptForm } from "@/features/chat/components/prompt-form";
-import { useStartChatMutation } from "@/features/chat/hooks/use-start-chat-mutation";
+import { NewChat } from "@/features/chat/components/new-chat";
 import { CreateProjectDialog } from "@/features/projects/components/create-project-dialog";
 import { ProjectSelect } from "@/features/projects/components/project-select";
 import { useCollapsedProjectsStore } from "@/features/projects/store/use-collapsed-projects-store";
+import type { Chat } from "@/integrations/api/chats/requests";
 import { projectsQueryOptions } from "@/integrations/api/projects/queries";
-import type { Project } from "@/integrations/api/projects/requests";
 
 import { PageHeader } from "./-components/page-header";
 
@@ -29,9 +28,19 @@ export const Route = createFileRoute("/_app/")({
 function NewChatPage() {
   const { projectId } = Route.useSearch();
   const { data: projects } = useSuspenseQuery(projectsQueryOptions());
+  const navigate = Route.useNavigate();
+  const expandProject = useCollapsedProjectsStore(
+    (state) => state.expandProject
+  );
 
   const selectedProject =
     projects.find(({ id }) => id === projectId) ?? projects.at(0);
+
+  const handleStarted = (chat: Chat) => {
+    expandProject(chat.project_id);
+
+    return navigate({ to: "/chats/$chatId", params: { chatId: chat.id } });
+  };
 
   return (
     <>
@@ -39,7 +48,19 @@ function NewChatPage() {
       {/* The space below is larger, because the exact middle looks too low. */}
       <main className="mx-auto flex min-h-[calc(100svh-(--spacing(12.25)))] w-full max-w-3xl flex-col justify-center px-6 pt-8 pb-[16svh]">
         {selectedProject ? (
-          <NewChat projects={projects} selectedProject={selectedProject} />
+          <NewChat
+            projectId={selectedProject.id}
+            options={
+              <ProjectSelect
+                projects={projects}
+                selectedProject={selectedProject}
+                onSelect={(id) =>
+                  navigate({ search: { projectId: id }, replace: true })
+                }
+              />
+            }
+            onStarted={handleStarted}
+          />
         ) : (
           <EmptyList
             title="No projects yet"
@@ -51,42 +72,5 @@ function NewChatPage() {
         )}
       </main>
     </>
-  );
-}
-
-interface NewChatProps {
-  projects: Project[];
-  selectedProject: Project;
-}
-
-/** Asks for the first question of a chat and the project that it belongs to. */
-function NewChat({ projects, selectedProject }: NewChatProps) {
-  const navigate = Route.useNavigate();
-  const expandProject = useCollapsedProjectsStore(
-    (state) => state.expandProject
-  );
-  const startChatMutation = useStartChatMutation(selectedProject.id, () =>
-    expandProject(selectedProject.id)
-  );
-
-  return (
-    <div className="flex flex-col gap-6">
-      <h2 className="text-center text-2xl font-medium text-balance">
-        What do you want to find out?
-      </h2>
-      <PromptForm
-        sendMutation={startChatMutation}
-        isLarge
-        options={
-          <ProjectSelect
-            projects={projects}
-            selectedProject={selectedProject}
-            onSelect={(projectId) =>
-              navigate({ search: { projectId }, replace: true })
-            }
-          />
-        }
-      />
-    </div>
   );
 }

@@ -54,25 +54,70 @@ function openNewChat(path: string, projectId: string) {
   };
 }
 
+const listTabs = () => screen.getAllByRole("tab").map((tab) => tab.textContent);
+
 test("a chat is created only with its first question, which is shown at once", async () => {
   const { user, requests, listSentQuestions, getOpenPath, findQuestionInput } =
-    openNewChat("/projects/retrieval", "retrieval");
+    openNewChat("/projects/attention", "retrieval");
 
   await user.click(
-    await screen.findByRole("link", { name: "New chat in Retrieval" })
+    await screen.findByRole("button", { name: "New chat in Retrieval" })
   );
   const input = await findQuestionInput();
 
-  expect(screen.getByRole("heading", { name: "New chat" })).toBeTruthy();
+  expect(getOpenPath()).toBe("/projects/retrieval");
+  expect(listTabs()).toEqual(["New chat", "Documents"]);
   expect(requests.some(({ route }) => route.startsWith("POST"))).toBe(false);
 
   await user.type(input, `${QUESTION}{Enter}`);
 
   expect(await screen.findByText("Starting")).toBeTruthy();
-  expect(getOpenPath()).toBe("/projects/retrieval");
   expect(listSentQuestions()).toEqual([
     { run_id: expect.any(String), question: QUESTION },
   ]);
+});
+
+test("a started chat takes the place of the new chat among the tabs", async () => {
+  const { user, findQuestionInput } = openNewChat(
+    "/projects/attention",
+    "attention"
+  );
+  const newChatButton = await screen.findByRole("button", {
+    name: "New chat in Attention",
+  });
+
+  await user.click(newChatButton);
+  await user.click(await screen.findByRole("link", { name: "Baselines" }));
+  await waitFor(() =>
+    expect(listTabs()).toEqual(["New chat", "Baselines", "Documents"])
+  );
+  await user.click(screen.getByRole("tab", { name: "New chat" }));
+  await user.type(await findQuestionInput(), `${QUESTION}{Enter}`);
+
+  await waitFor(() =>
+    expect(listTabs()).toEqual([QUESTION, "Baselines", "Documents"])
+  );
+});
+
+test("asking for a new chat again returns to the question that was not sent", async () => {
+  const { user, findQuestionInput } = openNewChat(
+    "/projects/attention",
+    "attention"
+  );
+  const newChatButton = await screen.findByRole("button", {
+    name: "New chat in Attention",
+  });
+
+  await user.click(newChatButton);
+  await user.type(await findQuestionInput(), QUESTION);
+  await user.click(await screen.findByRole("link", { name: "Baselines" }));
+  await waitFor(async () => expect((await findQuestionInput()).value).toBe(""));
+  await user.click(newChatButton);
+
+  await waitFor(async () =>
+    expect((await findQuestionInput()).value).toBe(QUESTION)
+  );
+  expect(listTabs()).toEqual(["New chat", "Baselines", "Documents"]);
 });
 
 test("choosing another project keeps the question", async () => {

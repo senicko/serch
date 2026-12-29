@@ -1,6 +1,5 @@
 import { useRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
 
 import {
   chatQueryOptions,
@@ -17,16 +16,15 @@ interface StartAttempt {
 }
 
 /**
- * Creates a chat with its first question and opens it.
+ * Creates a chat with its first question.
  *
- * @param onStarted Called before the chat opens.
+ * @param onStarted Opens the chat. The mutation stays pending until it is done.
  */
 export function useStartChatMutation(
   projectId: string,
-  onStarted: (chat: Chat) => void
+  onStarted: (chat: Chat) => void | Promise<void>
 ) {
   const queryClient = useQueryClient();
-  const navigate = useNavigate();
   const attemptRef = useRef<StartAttempt | null>(null);
 
   return useMutation({
@@ -50,9 +48,8 @@ export function useStartChatMutation(
       queryClient.setQueryData(chatQueryOptions(chat.id).queryKey, chat);
       queryClient.invalidateQueries(chatsQueryOptions(chat.project_id));
       addQueuedRun(queryClient, chat.id, runId, question);
-      onStarted(chat);
 
-      await navigate({ to: "/chats/$chatId", params: { chatId: chat.id } });
+      await onStarted(chat);
     },
   });
 }
