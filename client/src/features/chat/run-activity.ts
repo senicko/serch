@@ -29,7 +29,7 @@ export interface TextStep extends StepFields {
 
 export interface ToolCallStep extends StepFields {
   type: "tool-call";
-  /** The message of the model that contains the call. */
+  /** The message of the model that contains the call, the same for all that run in parallel. */
   messageId?: string;
   name: string;
   /** The arguments as the model wrote them, usually JSON. */
@@ -52,11 +52,14 @@ export interface ResearcherStep extends StepFields {
 
 export type Step = ThinkingStep | TextStep | ToolCallStep | ResearcherStep;
 
-/** The researchers that a model started with one message, so that they work in parallel. */
-export interface ResearcherGroup {
-  type: "researcher-group";
+/** Something that a model started and waits for. */
+export type CallStep = ToolCallStep | ResearcherStep;
+
+/** The calls that a model made with one message, so that they run in parallel. */
+export interface CallGroup {
+  type: "call-group";
   id: string;
-  researchers: ResearcherStep[];
+  calls: CallStep[];
 }
 
 /** What the events of a run have told so far. */
@@ -134,38 +137,41 @@ export function splitAnswer(steps: Step[]): {
     : { steps };
 }
 
-/** Joins researchers that work in parallel into groups, each in the place of its first researcher. */
-export function groupResearchers(
+/**
+ * Joins calls that run in parallel into groups, each in the place of its first call.
+ *
+ * @returns The steps with a group for every researcher, and for tool calls that are not alone.
+ */
+export function groupParallelCalls(
   steps: Step[]
-): (Exclude<Step, ResearcherStep> | ResearcherGroup)[] {
-  const groups = new Map<string, ResearcherGroup>();
-  const groupedSteps: ReturnType<typeof groupResearchers> = [];
+): (Exclude<Step, ResearcherStep> | CallGroup)[] {
+  const calls = steps.filter(isCall);
 
-  for (const step of steps) {
-    if (step.type !== "researcher") {
-      groupedSteps.push(step);
-      continue;
+  return steps.flatMap((step) => {
+    if (!isCall(step)) {
+      return step;
     }
 
-    // A text of the same message already has the ID of the message.
-    const id = `researchers-${step.messageId ?? step.id}`;
-    const group = groups.get(id);
+    const id = getCallGroupId(step);
+    const parallelCalls = calls.filter((call) => getCallGroupId(call) === id);
 
-    if (group) {
-      group.researchers.push(step);
-    } else {
-      const newGroup: ResearcherGroup = {
-        type: "researcher-group",
-        id,
-        researchers: [step],
-      };
-
-      groups.set(id, newGroup);
-      groupedSteps.push(newGroup);
+    if (step.type === "tool-call" && parallelCalls.length === 1) {
+      return step;
     }
-  }
 
-  return groupedSteps;
+    return step === parallelCalls[0]
+      ? { type: "call-group", id, calls: parallelCalls }
+      : [];
+  });
+}
+
+function isCall(step: Step): step is CallStep {
+  return step.type === "tool-call" || step.type === "researcher";
+}
+
+function getCallGroupId({ messageId, id }: CallStep): string {
+  // A text of the same message already has the ID of the message.
+  return `calls-${messageId ?? id}`;
 }
 
 function reduceSteps(steps: Step[], event: AGUIEvent): Step[] {

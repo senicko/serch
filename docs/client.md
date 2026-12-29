@@ -80,12 +80,14 @@ flowchart LR
 
 ### What the user sees
 
-| Part                            | Component                                                                         | Events                                         |
-| ------------------------------- | --------------------------------------------------------------------------------- | ---------------------------------------------- |
-| Thinking, texts and tool calls  | [step-list.tsx](../client/src/features/chat/components/step-list.tsx)             | `REASONING_*`, `TEXT_MESSAGE_*`, `TOOL_CALL_*` |
-| Researchers that work together  | [researcher-list.tsx](../client/src/features/chat/components/researcher-list.tsx) | `SUBAGENT_*`                                   |
-| The answer                      | [cited-markdown.tsx](../client/src/features/chat/components/cited-markdown.tsx)   | The last text of the main agent                |
-| The input, with send and cancel | [prompt-form.tsx](../client/src/features/chat/components/prompt-form.tsx)         | -                                              |
+| Part                                        | Component                                                                       | Events                                         |
+| ------------------------------------------- | ------------------------------------------------------------------------------- | ---------------------------------------------- |
+| Thinking, texts and tool calls              | [step-list.tsx](../client/src/features/chat/components/step-list.tsx)           | `REASONING_*`, `TEXT_MESSAGE_*`, `TOOL_CALL_*` |
+| Calls that run in parallel, and researchers | [call-group.tsx](../client/src/features/chat/components/call-group.tsx)         | `TOOL_CALL_*`, `SUBAGENT_*`                    |
+| The answer                                  | [cited-markdown.tsx](../client/src/features/chat/components/cited-markdown.tsx) | The last text of the main agent                |
+| The input, with send and cancel             | [prompt-form.tsx](../client/src/features/chat/components/prompt-form.tsx)       | -                                              |
+
+Tool calls of one message of the model run in parallel, so they are shown as one block. `parentMessageId` of `TOOL_CALL_START` tells which calls belong together. A researcher always gets a block, and a tool call only if it is not alone. → `groupParallelCalls` in [run-activity.ts](../client/src/features/chat/run-activity.ts)
 
 Model output is rendered only by [markdown.tsx](../client/src/components/markdown.tsx). Results of tools are plain text, because documents are untrusted.
 

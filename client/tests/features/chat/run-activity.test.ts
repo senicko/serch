@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 
 import {
   getRunActivity,
-  groupResearchers,
+  groupParallelCalls,
   splitAnswer,
   type ResearcherStep,
 } from "@/features/chat/run-activity";
@@ -50,6 +50,24 @@ const startResearcher = (question: string, parentMessageId: string) => [
   },
 ];
 
+/** The events of a tool call from its start to its result. */
+const callTool = (toolCallId: string, parentMessageId: string) => [
+  {
+    type: "TOOL_CALL_START",
+    toolCallId,
+    toolCallName: "read_document",
+    parentMessageId,
+  },
+  { type: "TOOL_CALL_END", toolCallId },
+  {
+    type: "TOOL_CALL_RESULT",
+    messageId: `result-${toolCallId}`,
+    toolCallId,
+    content: "Text",
+    role: "tool",
+  },
+];
+
 test("each researcher is shown once, with its own steps and finding", async () => {
   const events = readRecordedEvents("research");
 
@@ -75,13 +93,14 @@ test("each researcher is shown once, with its own steps and finding", async () =
   );
 });
 
-test("only researchers that one message started are grouped, also after a crash", async () => {
+test("only calls of one message are grouped, also after a crash", async () => {
   const events = readRecordedEvents("research");
 
   const { steps } = await receiveActivity([
     ...events.slice(0, 1),
     ...startResearcher("A", "first"),
     ...startResearcher("B", "first"),
+    ...callTool("C", "first"),
     {
       type: "SUBAGENT_ERROR",
       subagentRunId: "researcher-B",
@@ -91,18 +110,19 @@ test("only researchers that one message started are grouped, also after a crash"
     { ...startResearcher("B", "first")[2], subagentRunId: "second-attempt" },
     { type: "SUBAGENT_FINISHED", subagentRunId: "researcher-A" },
     { type: "SUBAGENT_FINISHED", subagentRunId: "second-attempt" },
-    ...startResearcher("C", "second"),
-    { type: "SUBAGENT_FINISHED", subagentRunId: "researcher-C" },
+    ...startResearcher("D", "second"),
+    { type: "SUBAGENT_FINISHED", subagentRunId: "researcher-D" },
+    ...callTool("E", "third"),
+    ...callTool("F", "fourth"),
+    ...callTool("G", "fourth"),
     ...events.slice(-1),
   ] as AGUIEvent[]);
 
   expect(
-    groupResearchers(steps).map(
-      (step) =>
-        step.type === "researcher-group" &&
-        step.researchers.map(({ question }) => question)
+    groupParallelCalls(steps).map((step) =>
+      step.type === "call-group" ? step.calls.map(({ id }) => id) : step.id
     )
-  ).toEqual([["A", "B"], ["C"]]);
+  ).toEqual([["A", "B", "C"], ["D"], "E", ["F", "G"]]);
 });
 
 test("a researcher that goes on after a crash is shown once and keeps its earlier steps", async () => {
