@@ -43,11 +43,11 @@ const TAB_ICONS: Record<TabContent["kind"], LucideIcon> = {
 const CLASS_NAMES: WorkspaceClassNames<TabContent> = {
   tabset: "flex h-full flex-col bg-background",
   // The line is a shadow, so that the open tab can cover it and flow into its content.
-  header: "flex h-10 shrink-0 shadow-[inset_0_-1px_var(--border)]",
+  header: "flex h-10 shrink-0 bg-secondary shadow-[inset_0_-1px_var(--border)]",
   tabList:
     "flex min-w-0 flex-1 items-end -space-x-1.5 overflow-x-auto no-scrollbar",
   // The curves of the outline lie in the padding, so that they are scrolled into view with the tab.
-  tab: "group/tab relative isolate flex h-9 max-w-59 shrink-0 cursor-grab items-center gap-1.5 pr-3 pb-1 pl-3.5 text-sm text-muted-foreground outline-none select-none before:absolute before:inset-x-1.5 before:top-0.5 before:bottom-1.5 before:-z-10 before:rounded-md not-data-tab-selected:hover:before:bg-accent focus-visible:before:ring-2 focus-visible:before:ring-ring focus-visible:before:ring-inset data-tab-selected:z-10 data-tab-selected:text-foreground",
+  tab: "group/tab relative isolate flex h-9 max-w-59 shrink-0 cursor-grab items-center gap-1.5 pr-3 pb-1 pl-3.5 text-sm text-muted-foreground outline-none select-none before:absolute before:inset-x-1.5 before:top-0.5 before:bottom-1.5 before:-z-10 before:rounded-md not-data-tab-selected:hover:before:bg-background/60 focus-visible:before:ring-2 focus-visible:before:ring-ring focus-visible:before:ring-inset data-tab-selected:z-10 data-tab-selected:text-foreground",
   tabPanels: "min-h-0 flex-1",
   tabContent: "h-full",
   dropIndicator:

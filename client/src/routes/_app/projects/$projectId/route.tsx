@@ -93,7 +93,7 @@ function ProjectPage() {
         }
       />
       {/* The panes scroll inside the space that the top bar leaves. */}
-      <main className="h-[calc(100svh-(--spacing(12.25)))]">
+      <main className="h-[calc(100svh-(--spacing(12)))]">
         <Workspace
           projectId={projectId}
           renderTitle={(content) => (
