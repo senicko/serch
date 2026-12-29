@@ -39,7 +39,6 @@ class RunStreamService:
         if end is not None:
             for event in list_saved_events(run, end):
                 yield event
-
             return
 
         is_started = False
@@ -62,7 +61,6 @@ class RunStreamService:
                 if end is not None:
                     for event in open_items.build_closing_events(is_discarded=False):
                         yield dump_event(event)
-
                     yield dump_event(build_last_event(run, end))
                     return
 
@@ -70,7 +68,6 @@ class RunStreamService:
                 if end is not None and not is_started:
                     for event in list_saved_events(run, end):
                         yield event
-
                     return
 
     async def _find_run_end(self, run: Run) -> RunEnd | None:
@@ -89,6 +86,8 @@ def list_saved_events(run: Run, end: RunEnd) -> list[RunEvent]:
     if end.events is not None:
         return end.events
 
-    # No worker saved any events, because the run was cancelled while it was queued, its worker died
-    # or it was deleted. The reader still has to learn how it ended.
-    return [dump_event(build_started_event(run)), dump_event(build_last_event(run, end))]
+    # No worker saved any events but the reader still has to learn how it ended.
+    return [
+        dump_event(build_started_event(run)),
+        dump_event(build_last_event(run, end)),
+    ]

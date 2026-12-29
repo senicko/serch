@@ -26,12 +26,10 @@ class OpenRouterChatModel(ChatOpenRouter):
             async for chunk in super()._astream(*args, **kwargs):
                 if chunk.message.response_metadata.get("finish_reason") == "error":
                     raise IncompleteStreamError("The provider failed in the middle of the answer")
-
                 yield chunk
         except OpenRouterError as error:
             if 400 <= error.status_code < 500 and error.status_code not in TEMPORARY_CLIENT_ERRORS:
                 raise ModelError(str(error)) from error
-
             raise
 
 

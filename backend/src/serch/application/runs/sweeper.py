@@ -54,7 +54,8 @@ class RunSweeperService:
 
         async with self.unit_of_work() as uow:
             count = await uow.checkpoint_repo.delete_unneeded_checkpoints(
-                CHECKPOINT_RETENTION, CHECKPOINT_BATCH_SIZE
+                CHECKPOINT_RETENTION,
+                CHECKPOINT_BATCH_SIZE,
             )
 
             await uow.commit()
