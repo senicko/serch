@@ -7,6 +7,7 @@ import {
   type TabRenderProps,
   type WorkspaceClassNames,
   type WorkspaceImperativeHandle,
+  type WorkspaceStyles,
 } from "react-resizable-panels";
 import {
   FileTextIcon,
@@ -41,7 +42,8 @@ const TAB_ICONS: Record<TabContent["kind"], LucideIcon> = {
 };
 
 const CLASS_NAMES: WorkspaceClassNames<TabContent> = {
-  tabset: "flex h-full flex-col bg-background",
+  // The library puts what it shows during a drag only just above the panes, so their layers stay inside.
+  tabset: "isolate flex h-full flex-col bg-background",
   // The line is a shadow, so that the open tab can cover it and flow into its content.
   header: "flex h-10 shrink-0 bg-secondary shadow-[inset_0_-1px_var(--border)]",
   tabList:
@@ -54,6 +56,12 @@ const CLASS_NAMES: WorkspaceClassNames<TabContent> = {
     "rounded-md border border-ring bg-ring/20 transition-[inset] duration-150",
   dragPreview:
     "flex max-w-56 items-center gap-1.5 rounded-md border bg-popover px-2.5 py-1.5 text-sm text-popover-foreground shadow-md",
+};
+
+// The library sets a z-index inline, which a class cannot replace.
+const STYLES: WorkspaceStyles<TabContent> = {
+  // Above the top bar and the sidebar.
+  dragPreview: { zIndex: 50 },
 };
 
 interface WorkspaceProps {
@@ -126,6 +134,7 @@ function WorkspacePanes({
         defaultModel={layout}
         onModelChanged={(changedLayout) => saveLayout(layoutId, changedLayout)}
         classNames={CLASS_NAMES}
+        styles={STYLES}
         tabsetMinWidth="200px"
         tabsetMinHeight="120px"
         tabRemovalSelectionBehavior="recent"
