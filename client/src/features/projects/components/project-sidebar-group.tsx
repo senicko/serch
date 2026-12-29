@@ -26,7 +26,7 @@ import { useCollapsedProjectsStore } from "../store/use-collapsed-projects-store
 import { ProjectChats } from "./project-chats";
 
 const PROJECT_ACTION_CLASS_NAME =
-  "z-1 group-focus-within/project:opacity-100 group-hover/project:opacity-100 aria-expanded:opacity-100 md:opacity-0 pointer-coarse:opacity-100";
+  "z-1 hover:bg-border group-focus-within/project:opacity-100 group-hover/project:opacity-100 aria-expanded:opacity-100 md:opacity-0 pointer-coarse:opacity-100";
 
 interface ProjectSidebarGroupProps {
   project: Project;

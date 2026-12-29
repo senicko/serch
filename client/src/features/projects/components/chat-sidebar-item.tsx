@@ -81,7 +81,7 @@ export function ChatSidebarItem({
         trigger={
           <SidebarMenuAction
             showOnHover
-            className="pointer-coarse:opacity-100"
+            className="hover:bg-border pointer-coarse:opacity-100"
           />
         }
         label={

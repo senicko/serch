@@ -44,7 +44,7 @@ const CLASS_NAMES: WorkspaceClassNames<TabContent> = {
   header: "flex h-10 shrink-0 items-center border-b px-1.5",
   tabList:
     "flex h-full min-w-0 flex-1 items-center gap-1 overflow-x-auto no-scrollbar",
-  tab: "group/tab flex h-7 max-w-56 shrink-0 cursor-grab items-center gap-1.5 rounded-md pr-1 pl-2 text-sm text-muted-foreground outline-none select-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring data-tab-selected:bg-accent data-tab-selected:text-foreground",
+  tab: "group/tab flex h-7 max-w-56 shrink-0 cursor-grab items-center gap-1.5 rounded-md pr-1 pl-2 text-sm text-muted-foreground outline-none select-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring data-tab-selected:bg-selected data-tab-selected:text-foreground",
   tabPanels: "min-h-0 flex-1",
   tabContent: "h-full",
   dropIndicator:
@@ -104,7 +104,7 @@ function WorkspacePanes({
         <span className="truncate">{renderTitle(tab.data)}</span>
         <TabCloseButton
           aria-label="Close tab"
-          className="rounded-sm p-0.5 text-muted-foreground opacity-0 group-hover/tab:opacity-100 group-data-tab-selected/tab:opacity-100 hover:bg-selected hover:text-foreground focus-visible:opacity-100"
+          className="rounded-sm p-0.5 text-muted-foreground opacity-0 group-hover/tab:opacity-100 group-data-tab-selected/tab:opacity-100 hover:bg-border hover:text-foreground focus-visible:opacity-100"
         >
           <XIcon className="size-3.5" />
         </TabCloseButton>
