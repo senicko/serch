@@ -4,7 +4,6 @@ import { Link } from "@tanstack/react-router";
 import { DeleteDialog } from "@/components/delete-dialog";
 import { RenameDeleteMenu } from "@/components/rename-delete-menu";
 import { RenameDialog } from "@/components/rename-dialog";
-import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import {
   SidebarMenuAction,
   SidebarMenuButton,
@@ -15,7 +14,7 @@ import {
   type Chat,
 } from "@/integrations/api/chats/requests";
 
-import { useDeleteChatsMutation } from "../hooks/use-delete-chats-mutation";
+import { useDeleteChatMutation } from "../hooks/use-delete-chat-mutation";
 import { useRenameChatMutation } from "../hooks/use-rename-chat-mutation";
 
 interface ChatSidebarItemProps {
@@ -24,27 +23,20 @@ interface ChatSidebarItemProps {
   isProjectOpen: boolean;
   /** Whether the chat is on the screen. */
   isVisible: boolean;
-  /** Called when the user wants to select this chat and others. */
-  onSelect: () => void;
   onDeleted: () => void;
 }
 
-/** A link to a chat, with a menu for selecting, renaming or deleting it. */
+/** A link to a chat, with a menu for renaming or deleting it. */
 export function ChatSidebarItem({
   chat,
   isProjectOpen,
   isVisible,
-  onSelect,
   onDeleted,
 }: ChatSidebarItemProps) {
   const [isRenaming, setIsRenaming] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const renameChatMutation = useRenameChatMutation(chat.id);
-  const deleteChatsMutation = useDeleteChatsMutation(
-    chat.project_id,
-    [chat],
-    onDeleted
-  );
+  const deleteChatMutation = useDeleteChatMutation(chat, onDeleted);
 
   return (
     <SidebarMenuItem>
@@ -72,9 +64,7 @@ export function ChatSidebarItem({
         label={`Actions for the chat ${chat.title}`}
         onRename={() => setIsRenaming(true)}
         onDelete={() => setIsDeleting(true)}
-      >
-        <DropdownMenuItem onClick={onSelect}>Select</DropdownMenuItem>
-      </RenameDeleteMenu>
+      />
       <RenameDialog
         title="Rename chat"
         label="Title"
@@ -87,7 +77,7 @@ export function ChatSidebarItem({
       <DeleteDialog
         title="Delete this chat?"
         description="Its messages are deleted too. This cannot be undone."
-        mutation={deleteChatsMutation}
+        mutation={deleteChatMutation}
         isOpen={isDeleting}
         onOpenChange={setIsDeleting}
       />

@@ -1,11 +1,9 @@
-import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { SidebarMenu, SidebarMenuSkeleton } from "@/components/ui/sidebar";
 import { chatsQueryOptions } from "@/integrations/api/chats/queries";
 import type { Chat } from "@/integrations/api/chats/requests";
 
-import { ChatSelection } from "./chat-selection";
 import { ChatSidebarItem } from "./chat-sidebar-item";
 import { SidebarLoadError } from "./sidebar-load-error";
 
@@ -18,15 +16,13 @@ interface ProjectChatsProps {
   onChatDeleted: (chat: Chat) => void;
 }
 
-/** The chats of a project as sidebar rows, newest first. Several can be selected and deleted. */
+/** The chats of a project as sidebar rows, newest first. */
 export function ProjectChats({
   projectId,
   isProjectOpen,
   visibleChatIds,
   onChatDeleted,
 }: ProjectChatsProps) {
-  /** The chat that started the selection, while the user selects chats. */
-  const [firstSelectedChatId, setFirstSelectedChatId] = useState<string>();
   const {
     data: chats,
     error,
@@ -47,18 +43,6 @@ export function ProjectChats({
     );
   }
 
-  if (firstSelectedChatId) {
-    return (
-      <ChatSelection
-        projectId={projectId}
-        chats={chats}
-        initialChatId={firstSelectedChatId}
-        onChatDeleted={onChatDeleted}
-        onClose={() => setFirstSelectedChatId(undefined)}
-      />
-    );
-  }
-
   return (
     <SidebarMenu className="gap-1">
       {chats.map((chat) => (
@@ -67,7 +51,6 @@ export function ProjectChats({
           chat={chat}
           isProjectOpen={isProjectOpen}
           isVisible={visibleChatIds.includes(chat.id)}
-          onSelect={() => setFirstSelectedChatId(chat.id)}
           onDeleted={() => onChatDeleted(chat)}
         />
       ))}
