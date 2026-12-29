@@ -2,7 +2,7 @@
 
 A test is worth keeping if it fails when we break a decision **we** made, and only then. More tests are not better. A test that cannot catch a realistic mistake costs time on every change and gives false confidence.
 
-This guide says what to test and how. The commands and folders are in `backend/AGENTS.md` and `client/AGENTS.md`. The kinds of tests and when they run are in [the architecture plan](architecture.md#what-we-test-and-where).
+This guide says what to test and how. The commands and folders are in `backend/AGENTS.md` and `client/AGENTS.md`. [Kinds of tests](#kinds-of-tests) says what each kind uses and when it runs.
 
 ## Before you write a test
 
@@ -38,6 +38,19 @@ Do not write these. Remove them when you find them.
 - **Trivial code.** Constants, setters, query keys, pass-through methods and shadcn components.
 - **No claim.** The test only shows that something renders or does not throw.
 - **Broad snapshot.** Nobody reads it when it fails.
+
+## Kinds of tests
+
+| Kind                                                                   | Uses                                                                                                   | Runs                                                       |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| Backend unit, [tests/unit](../backend/tests/unit)                      | Only our code. Protocols are mocked, chat models are fake, and graphs keep their checkpoints in memory | For every pull request                                     |
+| Backend integration, [tests/integration](../backend/tests/integration) | Real Postgres, Redis, SeaweedFS, LanceDB, Mailpit and Docling. Models are fake and vectors fixed       | On your machine before merging, and after a push to `main` |
+| Client, [tests](../client/tests)                                       | Vitest and Testing Library in jsdom. Only `fetch` is replaced                                          | For every pull request                                     |
+
+- Integration tests are slow, so pull requests do not wait for them. The price is that a broken query can reach `main` if nobody ran them before merging.
+- No test calls OpenRouter, so tests are free and repeatable. Answers of real models belong in the [evaluation](roadmap.md#evaluation), which does not exist yet.
+- For Docling we test our part, which is that text, sections and positions end up in the right chunks.
+- [recorded-streams/](../recorded-streams) holds event streams that backend and client tests share.
 
 ## Which kind of test
 

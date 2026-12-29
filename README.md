@@ -1,9 +1,9 @@
 # serch
 
-Research a collection of papers with swappable agent workflows.
+Research a collection of documents with swappable agent workflows.
 
-- [How serch answers a question](docs/overview.md) explains the code. Start here.
-- [The architecture plan](docs/architecture.md) covers the whole product and what is still to come.
+- [The documentation](docs/README.md) explains the code and links each feature to its files. Start here.
+- [The roadmap](docs/roadmap.md) lists what is still to come.
 
 ## Run
 
