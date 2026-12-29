@@ -137,6 +137,7 @@
 
 /* Dialogs and sheets dim the page but do not blur it. Outside of a layer this wins over shadcn. */
 [data-slot$="-overlay"] {
+  @apply bg-black/20;
   backdrop-filter: none;
 }
 
