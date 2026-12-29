@@ -70,7 +70,7 @@ flowchart LR
 
 **A researcher is a tool call.** This is LangChain's pattern for subagents, and it needs very little code. The model decides whether and how to split the question. LangGraph runs several tool calls of one turn in parallel, and gives each researcher checkpoints of its own. A researcher sees only its question, so its reading does not fill the context of the coordinator.
 
-**Limits** keep a confused model from working forever: 5 researchers per question, 10 tool calls and 15 model calls per agent, and 15 minutes per run. They are LangChain middleware, in [middleware.py](../backend/src/serch/agents/middleware.py). An agent that has used up its tool calls gets an error result and can still answer.
+**Limits** keep a confused model from working forever: 5 researchers per question, 30 tool calls and 35 model calls per agent, and 15 minutes per run. They are LangChain middleware, in [middleware.py](../backend/src/serch/agents/middleware.py). An agent that has used up its tool calls gets an error result and can still answer.
 
 **Two kinds of failure:**
 

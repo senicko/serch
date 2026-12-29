@@ -41,18 +41,18 @@ async def test_lasting_failure_is_an_error_and_not_an_answer() -> None:
 
 
 async def test_agent_answers_after_its_last_allowed_tool_call() -> None:
-    model = create_model(*[ask_for_time(number) for number in range(11)], [text("Because.")])
+    model = create_model(*[ask_for_time(number) for number in range(31)], [text("Because.")])
     result = await build_single_graph(model, [get_current_time]).ainvoke(GRAPH_INPUT)
 
     tool_results = [m.status for m in result["messages"] if isinstance(m, ToolMessage)]
-    assert tool_results == ["success"] * 10 + ["error"]
+    assert tool_results == ["success"] * 30 + ["error"]
     assert result["messages"][-1].text == "Because."
 
 
 async def test_agent_that_never_answers_is_an_error_and_not_an_answer() -> None:
-    model = create_model(*[ask_for_time(number) for number in range(20)])
+    model = create_model(*[ask_for_time(number) for number in range(40)])
 
     with pytest.raises(ModelCallLimitExceededError):
         await build_single_graph(model, [get_current_time]).ainvoke(GRAPH_INPUT)
 
-    assert len(model.requests) == 15
+    assert len(model.requests) == 35
