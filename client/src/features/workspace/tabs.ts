@@ -1,7 +1,6 @@
 import {
   normalizeWorkspaceModel,
   type TabDropTarget,
-  type TabNode,
   type TabsetNode,
   type WorkspaceModel,
   type WorkspaceNode,
@@ -18,7 +17,6 @@ export interface OpenedCitation {
 export type TabContent =
   | { kind: "chat"; chatId: string }
   | { kind: "new-chat" }
-  | { kind: "documents" }
   | { kind: "document"; documentId: string; citation?: OpenedCitation };
 
 /** The arrangement of the tabs of a project. */
@@ -30,24 +28,22 @@ export interface TabPlace {
   /** Position among the tabs of the pane, at the end if left out. */
   index?: number;
   target?: TabDropTarget;
-  /** Percentage of the space for a new pane. */
-  size?: number;
 }
 
-const DOCUMENTS_TAB: TabNode<TabContent> = {
-  id: "documents",
-  data: { kind: "documents" },
-};
+const TAB_KINDS = new Set<TabContent["kind"]>(["chat", "new-chat", "document"]);
 
 /** The layout of a project that was never opened before. */
 export const DEFAULT_LAYOUT: Layout = {
   version: 1,
-  root: { type: "tabset", id: "root", tabs: [DOCUMENTS_TAB] },
+  root: { type: "tabset", id: "root", tabs: [] },
 };
 
-/** Returns a layout that was saved earlier, or null if it is damaged. */
+/** Returns a layout that was saved earlier, without tabs of unknown kinds, or null if it is damaged. */
 export const readLayout = (value: unknown): Layout | null =>
-  normalizeWorkspaceModel<TabContent>(value);
+  normalizeWorkspaceModel<TabContent>(value, {
+    // The list of documents used to be a tab.
+    mapTab: (tab) => (TAB_KINDS.has(tab.data.kind) ? tab : null),
+  });
 
 /** Returns the ID of the only tab that may show this content. */
 export function getTabId(content: TabContent): string {
@@ -58,15 +54,13 @@ export function getTabId(content: TabContent): string {
       return `document:${content.documentId}`;
     case "new-chat":
       return "new-chat";
-    case "documents":
-      return DOCUMENTS_TAB.id;
   }
 }
 
 /**
  * Chooses where a new tab opens. It joins tabs of its kind if there are any. Otherwise it gets its
- * own pane, with chats on the left, PDFs beside them and the list of documents on the right. A chat
- * and a PDF share the space that one of them had, so that the other panes keep their sizes.
+ * own pane, with chats to the left of PDFs. Both then share the space that one of them had, so that
+ * the other panes keep their sizes.
  *
  * @param activeTabsetId The pane that the user worked in last, preferred if several would do.
  */
@@ -78,32 +72,25 @@ export function chooseTabPlace(
   const tabsets = listTabsets(layout.root).toSorted(
     (a, b) => Number(b.id === activeTabsetId) - Number(a.id === activeTabsetId)
   );
-  const findTabset = (...kinds: TabContent["kind"][]) =>
-    tabsets.find(({ tabs }) =>
-      tabs.some(({ data }) => kinds.includes(data.kind))
-    );
-
-  const isChat = kind === "chat" || kind === "new-chat";
-  const chatTabset = findTabset("chat", "new-chat");
-  const tabsetOfKind = isChat ? chatTabset : findTabset(kind);
+  const isDocument = kind === "document";
+  const tabsetOfKind = tabsets.find(({ tabs }) =>
+    tabs.some(({ data }) => (data.kind === "document") === isDocument)
+  );
 
   if (tabsetOfKind) {
     return { tabsetId: tabsetOfKind.id };
   }
 
-  if (tabsets.every(({ tabs }) => tabs.length === 0)) {
-    return { tabsetId: tabsets[0].id };
-  }
+  const [neighbor] = tabsets;
 
-  if (kind === "documents") {
-    return { target: { edge: "right" }, size: 30 };
-  }
-
-  const neighbor = isChat ? findTabset("document") : chatTabset;
-
-  return neighbor
-    ? { target: { region: isChat ? "left" : "right", tabsetId: neighbor.id } }
-    : { target: { edge: "left" }, size: 65 };
+  return neighbor.tabs.length === 0
+    ? { tabsetId: neighbor.id }
+    : {
+        target: {
+          region: isDocument ? "right" : "left",
+          tabsetId: neighbor.id,
+        },
+      };
 }
 
 /** Returns the place of an open tab, or undefined if it is not open. */

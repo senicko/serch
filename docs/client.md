@@ -20,7 +20,7 @@ Imports point down this list. A feature never imports another feature. Routes pu
 | ---------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
 | `/login`               | [login/route.tsx](../client/src/routes/login/route.tsx)                                  | Login by email                                              |
 | `/`                    | [_app/index.tsx](../client/src/routes/_app/index.tsx)                                    | The question for a new chat, with a choice of the project   |
-| `/projects/$projectId` | [projects/$projectId/route.tsx](../client/src/routes/_app/projects/$projectId/route.tsx) | The panes of a project                                      |
+| `/projects/$projectId` | [projects/$projectId/route.tsx](../client/src/routes/_app/projects/$projectId/route.tsx) | A project: its documents beside its panes                   |
 | `/chats/$chatId`       | [chats/$chatId/route.tsx](../client/src/routes/_app/chats/$chatId/route.tsx)             | Nothing. It opens the chat as a tab and goes to its project |
 
 [`_app/route.tsx`](../client/src/routes/_app/route.tsx) surrounds all pages except the login. It asks for the current user and goes to `/login` if there is none.
@@ -101,15 +101,16 @@ A click opens the PDF as a tab. [document-viewer.tsx](../client/src/features/doc
 
 ## Panes
 
-A project is one page with panes, and each pane has tabs. A tab shows a chat, the question for a new chat, a PDF or the list of documents. The layout comes from the `Workspace` component of `react-resizable-panels`.
+A project is one page. [project-panel.tsx](../client/src/routes/_app/projects/$projectId/-components/project-panel.tsx) is the column with its name and its documents, and the panes fill the space beside it. Each pane has tabs. A tab shows a chat, the question for a new chat or a PDF. The layout comes from the `Workspace` component of `react-resizable-panels`.
 
 - **Open a tab with `openTab` of `useWorkspaceStore`.** The change waits in the store if the project is not on the screen.
-- **`chooseTabPlace` in [tabs.ts](../client/src/features/workspace/tabs.ts) decides where it opens.** It joins tabs of its kind. Otherwise chats go to the left, PDFs beside them and the list of documents to the right.
+- **`chooseTabPlace` in [tabs.ts](../client/src/features/workspace/tabs.ts) decides where it opens.** It joins tabs of its kind. Otherwise it gets its own pane, with chats to the left of PDFs.
 - **The route decides what a tab shows,** in [projects/$projectId/route.tsx](../client/src/routes/_app/projects/$projectId/route.tsx).
 - **A hidden chat closes its connection,** and follows its run again when it is shown. Browsers allow only six connections to one server over HTTP/1.1.
 - **Moving a tab keeps its content,** such as a half-written question or the place in a PDF.
-- **A window narrower than 768 pixels has one pane** for all tabs. Its layout is saved separately. → [use-workspace-layout.ts](../client/src/features/workspace/hooks/use-workspace-layout.ts)
+- **A window narrower than 768 pixels has one pane** for all tabs, below the name of the project. A button there shows the documents. The layout is saved separately. → [use-workspace-layout.ts](../client/src/features/workspace/hooks/use-workspace-layout.ts)
 - **The open tab is a window in the tab bar,** drawn by [open-tab-window.tsx](../client/src/features/workspace/components/open-tab-window.tsx). Content shows through it if it scrolls up behind the bar, by the height in `--top-inset`. Chats and PDFs do.
+- **Every page has its own [top-bar.tsx](../client/src/routes/_app/-components/top-bar.tsx),** with the button for the sidebar. The layout adds one while there is no page, such as after an error.
 - **Where lines between panes meet,** [junction-area.tsx](../client/src/features/workspace/components/junction-area.tsx) lets the user drag all of them at once.
 
 ## PDFs
@@ -118,5 +119,5 @@ A project is one page with panes, and each pane has tabs. A tab shows a chat, th
 
 ## Add a kind of tab
 
-1. Add it to `TabContent`, `getTabId` and `chooseTabPlace` in [tabs.ts](../client/src/features/workspace/tabs.ts).
+1. Add it to `TabContent`, `TAB_KINDS`, `getTabId` and `chooseTabPlace` in [tabs.ts](../client/src/features/workspace/tabs.ts).
 2. Show its content in the [route of the project](../client/src/routes/_app/projects/$projectId/route.tsx), and its title in [tab-title.tsx](../client/src/routes/_app/projects/$projectId/-components/tab-title.tsx).

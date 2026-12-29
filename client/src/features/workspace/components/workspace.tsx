@@ -12,7 +12,6 @@ import {
 import { cn } from "cn";
 import {
   FileTextIcon,
-  FolderIcon,
   MessageSquareIcon,
   MessageSquarePlusIcon,
   MoveIcon,
@@ -47,27 +46,24 @@ import { OpenTabWindow } from "./open-tab-window";
 const TAB_ICONS: Record<TabContent["kind"], LucideIcon> = {
   chat: MessageSquareIcon,
   "new-chat": MessageSquarePlusIcon,
-  documents: FolderIcon,
   document: FileTextIcon,
 };
 
 const CLASS_NAMES: WorkspaceClassNames<TabContent> = {
+  // The tab bar is as high as the top bar of a page, so that their lines meet.
   // The library puts what it shows during a drag only just above the panes, so their layers stay inside.
   tabset:
-    "isolate flex h-full flex-col bg-background [--top-inset:--spacing(10)]",
+    "isolate flex h-full flex-col bg-background [--top-inset:--spacing(12.25)]",
   header: "relative z-10 flex h-(--top-inset) shrink-0",
   // The open tab paints the bar, so the list does it only without tabs.
   tabList:
     "isolate flex min-w-0 flex-1 items-end -space-x-1.5 overflow-x-auto no-scrollbar empty:border-b empty:bg-secondary",
   // The bends of the open tab lie in the padding, so that they are scrolled into view with the tab.
-  tab: "group/tab relative flex h-9 max-w-59 shrink-0 cursor-grab items-center gap-1.5 pr-3 pb-1 pl-3.5 text-sm text-muted-foreground outline-none select-none before:absolute before:inset-x-1.5 before:top-0.5 before:bottom-1.5 before:-z-10 before:rounded-md not-data-tab-selected:hover:before:bg-background/60 focus-visible:before:ring-2 focus-visible:before:ring-ring focus-visible:before:ring-inset data-tab-selected:text-foreground",
+  tab: "group/tab relative flex h-11 max-w-59 shrink-0 cursor-grab items-center gap-1.5 pr-3 pb-1 pl-3.5 text-sm text-muted-foreground outline-none select-none before:absolute before:inset-x-1.5 before:top-0.5 before:bottom-1.5 before:-z-10 before:rounded-md not-data-tab-selected:hover:before:bg-background/60 focus-visible:before:ring-2 focus-visible:before:ring-ring focus-visible:before:ring-inset data-tab-selected:text-foreground",
   tabPanels: "min-h-0 flex-1",
-  // Only these scroll behind the bar.
+  // A new chat does not scroll behind the bar.
   tabContent: ({ data: { kind } }) =>
-    cn(
-      "h-full",
-      (kind === "chat" || kind === "document") && "open-tab-content"
-    ),
+    cn("h-full", kind !== "new-chat" && "open-tab-content"),
   dropIndicator:
     "rounded-md border border-ring bg-ring/20 transition-[inset] duration-150",
   dragPreview:
@@ -174,7 +170,7 @@ function WorkspacePanes({
             <EmptyHeader>
               <EmptyTitle>Nothing is open</EmptyTitle>
               <EmptyDescription>
-                Open a chat from the sidebar, or the documents of this project.
+                Open a chat from the sidebar, or a document of this project.
               </EmptyDescription>
             </EmptyHeader>
           </Empty>

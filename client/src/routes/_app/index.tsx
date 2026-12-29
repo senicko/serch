@@ -10,7 +10,7 @@ import { useCollapsedProjectsStore } from "@/features/projects/store/use-collaps
 import type { Chat } from "@/integrations/api/chats/requests";
 import { projectsQueryOptions } from "@/integrations/api/projects/queries";
 
-import { PageHeader } from "./-components/page-header";
+import { TopBar } from "./-components/top-bar";
 
 interface NewChatSearch {
   /** The project of the new chat. Without it, the newest one is selected. */
@@ -44,7 +44,7 @@ function NewChatPage() {
 
   return (
     <>
-      <PageHeader title="New chat" />
+      <TopBar title="New chat" />
       {/* The space below is larger, because the exact middle looks too low. */}
       <main className="mx-auto flex min-h-[calc(100svh-(--spacing(12.25)))] w-full max-w-3xl flex-col justify-center px-6 pt-8 pb-[16svh]">
         {selectedProject ? (

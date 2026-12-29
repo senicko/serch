@@ -1,13 +1,10 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, notFound } from "@tanstack/react-router";
-import { FolderIcon } from "lucide-react";
 
 import { RouteNotFound } from "@/components/route-not-found";
-import { Button } from "@/components/ui/button";
 import { Chat } from "@/features/chat/components/chat";
 import { NewChat } from "@/features/chat/components/new-chat";
 import { DocumentViewer } from "@/features/documents/components/document-viewer";
-import { ProjectDocuments } from "@/features/documents/components/project-documents";
 import { useCollapsedProjectsStore } from "@/features/projects/store/use-collapsed-projects-store";
 import { Workspace } from "@/features/workspace/components/workspace";
 import { useWorkspaceStore } from "@/features/workspace/store/use-workspace-store";
@@ -17,7 +14,7 @@ import { getChunkDocumentId } from "@/integrations/api/chunks/requests";
 import { projectQueryOptions } from "@/integrations/api/projects/queries";
 import { loadMarkdownParser } from "@/lib/markdown-parser";
 
-import { PageHeader } from "../../-components/page-header";
+import { ProjectPanel } from "./-components/project-panel";
 import { TabTitle } from "./-components/tab-title";
 
 export const Route = createFileRoute("/_app/projects/$projectId")({
@@ -75,18 +72,6 @@ function ProjectPage() {
             </div>
           </div>
         );
-      case "documents":
-        return (
-          <ProjectDocuments
-            projectId={projectId}
-            onOpen={({ id }) =>
-              openTab(projectId, { kind: "document", documentId: id })
-            }
-            onDeleted={({ id }) =>
-              closeTab(projectId, { kind: "document", documentId: id })
-            }
-          />
-        );
       case "document":
         return (
           <DocumentViewer
@@ -98,22 +83,19 @@ function ProjectPage() {
   };
 
   return (
-    <>
-      <PageHeader
-        title={project.name}
-        actions={
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => openTab(projectId, { kind: "documents" })}
-          >
-            <FolderIcon data-icon="inline-start" />
-            Documents
-          </Button>
+    <div className="flex h-svh max-md:flex-col">
+      <ProjectPanel
+        // Another project starts with its documents hidden on narrow screens.
+        key={projectId}
+        project={project}
+        onOpenDocument={({ id }) =>
+          openTab(projectId, { kind: "document", documentId: id })
+        }
+        onDocumentDeleted={({ id }) =>
+          closeTab(projectId, { kind: "document", documentId: id })
         }
       />
-      {/* The panes scroll inside the space that the top bar leaves. */}
-      <main className="h-[calc(100svh-(--spacing(12.25)))]">
+      <main className="min-h-0 min-w-0 flex-1">
         <Workspace
           projectId={projectId}
           renderTitle={(content) => (
@@ -122,6 +104,6 @@ function ProjectPage() {
           renderContent={renderContent}
         />
       </main>
-    </>
+    </div>
   );
 }

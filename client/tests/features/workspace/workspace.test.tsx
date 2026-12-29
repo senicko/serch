@@ -60,9 +60,7 @@ test("a chat opens in a tab beside an open one, which keeps its question", async
   );
   await user.click(await screen.findByRole("link", { name: "Ablations" }));
 
-  await waitFor(() =>
-    expect(listTabs()).toEqual(["Baselines", "Ablations", "Documents"])
-  );
+  await waitFor(() => expect(listTabs()).toEqual(["Baselines", "Ablations"]));
 
   await user.click(screen.getByRole("link", { name: "Baselines" }));
 
@@ -72,19 +70,19 @@ test("a chat opens in a tab beside an open one, which keeps its question", async
       "Which one?"
     )
   );
-  expect(listTabs()).toHaveLength(3);
+  expect(listTabs()).toHaveLength(2);
 });
 
 test("the tabs of a project are still open after a visit to another one", async () => {
   stubTwoChats();
   const { user } = openApp("/chats/baselines");
 
-  await waitFor(() => expect(listTabs()).toEqual(["Baselines", "Documents"]));
+  await waitFor(() => expect(listTabs()).toEqual(["Baselines"]));
   await user.click(await screen.findByRole("link", { name: "Retrieval" }));
-  await waitFor(() => expect(listTabs()).toEqual(["Documents"]));
+  expect(await screen.findByText("Nothing is open")).toBeTruthy();
   await user.click(screen.getByRole("link", { name: "Attention" }));
 
-  await waitFor(() => expect(listTabs()).toEqual(["Baselines", "Documents"]));
+  await waitFor(() => expect(listTabs()).toEqual(["Baselines"]));
 });
 
 test("a new chat opens directly to the left of an open PDF", async () => {
@@ -95,24 +93,12 @@ test("a new chat opens directly to the left of an open PDF", async () => {
   useWorkspaceStore.getState().saveLayout("attention", {
     version: 1,
     root: {
-      type: "split",
+      type: "tabset",
       id: "root",
-      orientation: "horizontal",
-      children: [
+      tabs: [
         {
-          type: "tabset",
-          id: "list",
-          tabs: [{ id: "documents", data: { kind: "documents" } }],
-        },
-        {
-          type: "tabset",
-          id: "paper",
-          tabs: [
-            {
-              id: "document:paper",
-              data: { kind: "document", documentId: "paper" },
-            },
-          ],
+          id: "document:paper",
+          data: { kind: "document", documentId: "paper" },
         },
       ],
     },
@@ -122,40 +108,46 @@ test("a new chat opens directly to the left of an open PDF", async () => {
     await screen.findByRole("button", { name: "New chat in Attention" })
   );
 
-  await waitFor(() =>
-    expect(listTabs()).toEqual(["Documents", "New chat", "PDF"])
-  );
-  expect(screen.getAllByRole("tablist")).toHaveLength(3);
+  await waitFor(() => expect(listTabs()).toEqual(["New chat", "PDF"]));
+  expect(screen.getAllByRole("tablist")).toHaveLength(2);
 });
 
-test("closed documents can be opened again", async () => {
-  stubWorkspaceApi();
-  const { user } = openApp("/projects/attention");
-
-  const tab = within(await screen.findByRole("tab", { name: /Documents/ }));
-  await user.click(tab.getByLabelText("Close tab"));
-  expect(await screen.findByText("Nothing is open")).toBeTruthy();
-
-  await user.click(screen.getByRole("button", { name: "Documents" }));
-
-  expect(await screen.findByLabelText("PDF file")).toBeTruthy();
-});
-
-test("a saved layout that is damaged is replaced", async () => {
+test.each([
+  ["is damaged", "damaged", "Nothing is open"],
+  [
+    "still has the list of documents as a tab",
+    {
+      type: "split",
+      id: "root",
+      orientation: "horizontal",
+      children: [
+        createChatPane("baselines"),
+        {
+          type: "tabset",
+          id: "list",
+          tabs: [{ id: "documents", data: { kind: "documents" } }],
+        },
+      ],
+    },
+    "Baselines",
+  ],
+])("a project opens if its saved layout %s", async (_, root, shownText) => {
   stubWorkspaceApi();
   const { user } = openApp("/");
 
   localStorage.setItem(
     "workspaces",
     JSON.stringify({
-      state: { layouts: { attention: { version: 1, root: "damaged" } } },
+      state: { layouts: { attention: { version: 1, root } } },
       version: 0,
     })
   );
   await useWorkspaceStore.persist.rehydrate();
   await user.click(await screen.findByRole("link", { name: "Attention" }));
 
-  expect(await screen.findByLabelText("PDF file")).toBeTruthy();
+  const workspace = within(await screen.findByRole("main"));
+  expect(await workspace.findByText(shownText)).toBeTruthy();
+  expect(workspace.queryAllByRole("tab").length).toBeLessThan(2);
 });
 
 test("two chats on the screen each follow their own run", async () => {

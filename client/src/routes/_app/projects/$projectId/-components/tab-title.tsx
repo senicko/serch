@@ -16,8 +16,6 @@ export function TabTitle({ projectId, content }: TabTitleProps) {
       return <ChatTitle chatId={content.chatId} />;
     case "new-chat":
       return "New chat";
-    case "documents":
-      return "Documents";
     case "document":
       return (
         <DocumentTitle projectId={projectId} documentId={content.documentId} />
