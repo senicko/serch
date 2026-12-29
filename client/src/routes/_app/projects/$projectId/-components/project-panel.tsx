@@ -51,9 +51,13 @@ export function ProjectPanel({
   };
 
   return (
-    <aside aria-label="Project" className="flex h-full flex-col max-md:h-auto">
+    <aside
+      aria-label="Project"
+      className="flex h-full flex-col bg-sidebar max-md:h-auto"
+    >
       <TopBar
         title={project.name}
+        className="bg-sidebar"
         actions={
           <Button
             size="sm"
