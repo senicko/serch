@@ -41,9 +41,9 @@ function AppLayout() {
       <div className="flex min-w-0 flex-1 flex-col">
         <header
           ref={setTopBar}
-          className="sticky top-0 z-10 flex h-12 shrink-0 items-center gap-2 bg-secondary px-2"
+          className="sticky top-0 z-10 flex h-12.25 shrink-0 items-center gap-2 border-b bg-background px-2"
         >
-          <SidebarTrigger className="hover:bg-border" />
+          <SidebarTrigger />
         </header>
         <TopBarContext value={topBar}>
           <Outlet />

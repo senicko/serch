@@ -37,7 +37,7 @@ function NewChatPage() {
     <>
       <PageHeader title="New chat" />
       {/* The space below is larger, because the exact middle looks too low. */}
-      <main className="mx-auto flex min-h-[calc(100svh-(--spacing(12)))] w-full max-w-3xl flex-col justify-center px-6 pt-8 pb-[16svh]">
+      <main className="mx-auto flex min-h-[calc(100svh-(--spacing(12.25)))] w-full max-w-3xl flex-col justify-center px-6 pt-8 pb-[16svh]">
         {selectedProject ? (
           <NewChat projects={projects} selectedProject={selectedProject} />
         ) : (
