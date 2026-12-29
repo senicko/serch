@@ -193,7 +193,7 @@ export function PdfViewer({
         />
       )}
       {viewer && scale !== undefined && (
-        <div className="absolute right-4 bottom-4 flex items-center rounded-lg border bg-card p-0.5 shadow-sm">
+        <div className="absolute right-4 bottom-4 flex items-center rounded-lg border bg-card p-0.5">
           <Button
             variant="ghost"
             size="icon-sm"

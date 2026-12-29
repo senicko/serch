@@ -60,3 +60,63 @@
     clip-path: inset(0 calc(-1 * var(--far)));
   }
 }
+
+/*
+ * The shadow of the open tab and its pane on the bar, which makes them float above it. It fades with the
+ * distance from their edge, equally in every direction. It is as wide as the radius of the bends, so
+ * that it ends in their centers and the parts below never overlap.
+ */
+.open-tab-shadow {
+  --shade: color-mix(in srgb, var(--foreground) 5%, transparent);
+  --corner-size: calc(var(--side) + var(--radius));
+  /* The shade grows with the square of the closeness to the edge. */
+  --towards-edge: transparent, 70.7%, var(--shade);
+  --bend-shadow:
+    transparent, calc(0.707 * var(--side)),
+    var(--shade) calc(var(--side) - 0.25px),
+    transparent calc(var(--side) + 0.25px);
+  /* The same curve from the edge outwards, which needs more stops. */
+  --corner-shadow:
+    transparent calc(var(--radius) - 0.25px),
+    var(--shade) calc(var(--radius) + 0.25px),
+    color-mix(in srgb, var(--shade) 56%, transparent)
+      calc(var(--radius) + 0.25 * var(--side)),
+    color-mix(in srgb, var(--shade) 25%, transparent)
+      calc(var(--radius) + 0.5 * var(--side)),
+    color-mix(in srgb, var(--shade) 6%, transparent)
+      calc(var(--radius) + 0.75 * var(--side)),
+    transparent var(--corner-size);
+
+  position: absolute;
+  inset: calc(-1 * var(--side)) 0 0;
+  z-index: 1;
+  background:
+    radial-gradient(circle at bottom right, var(--corner-shadow)) top left /
+      var(--corner-size) var(--corner-size),
+    linear-gradient(to bottom, var(--towards-edge)) top /
+      calc(100% - 2 * var(--corner-size)) var(--side),
+    radial-gradient(circle at bottom left, var(--corner-shadow)) top right /
+      var(--corner-size) var(--corner-size),
+    linear-gradient(to right, var(--towards-edge)) left 0 top
+      var(--corner-size) / var(--side)
+      calc(100% - var(--corner-size) - var(--bend-size)),
+    linear-gradient(to left, var(--towards-edge)) right 0 top
+      var(--corner-size) / var(--side)
+      calc(100% - var(--corner-size) - var(--bend-size)),
+    radial-gradient(circle at top left, var(--bend-shadow)) bottom left /
+      var(--bend-size) var(--bend-size),
+    radial-gradient(circle at top right, var(--bend-shadow)) bottom right /
+      var(--bend-size) var(--bend-size);
+  background-repeat: no-repeat;
+  /*
+   * The part along the line below the bar, on both sides of the tab. Like a shadow, it never makes the
+   * list of tabs scroll.
+   */
+  border-image: linear-gradient(
+      transparent calc(100% - var(--bend-size)),
+      calc(100% - 1px - 0.293 * var(--side)),
+      var(--shade) calc(100% - 1px),
+      transparent calc(100% - 1px)
+    )
+    0 1 / 0 var(--far) / 0 var(--far);
+}
