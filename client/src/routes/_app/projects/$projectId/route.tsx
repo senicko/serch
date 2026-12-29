@@ -1,25 +1,31 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, notFound } from "@tanstack/react-router";
+import { FolderIcon } from "lucide-react";
 
 import { RouteNotFound } from "@/components/route-not-found";
+import { Button } from "@/components/ui/button";
+import { Chat } from "@/features/chat/components/chat";
+import { DocumentViewer } from "@/features/documents/components/document-viewer";
+import { ProjectDocuments } from "@/features/documents/components/project-documents";
 import { CreateChatButton } from "@/features/projects/components/create-chat-button";
-import { DocumentList } from "@/features/projects/components/document-list";
-import { UploadDocumentButton } from "@/features/projects/components/upload-document-button";
+import { Workspace } from "@/features/workspace/components/workspace";
+import { useWorkspaceStore } from "@/features/workspace/store/use-workspace-store";
+import type { TabContent } from "@/features/workspace/tabs";
 import { isNotFoundError } from "@/integrations/api";
-import {
-  documentsQueryOptions,
-  projectQueryOptions,
-} from "@/integrations/api/projects/queries";
+import { getChunkDocumentId } from "@/integrations/api/chunks/requests";
+import { projectQueryOptions } from "@/integrations/api/projects/queries";
+import { loadMarkdownParser } from "@/lib/markdown-parser";
 
-import { Page } from "../../-components/page";
-import { PageSection } from "../../-components/page-section";
+import { PageHeader } from "../../-components/page-header";
+import { TabTitle } from "./-components/tab-title";
 
 export const Route = createFileRoute("/_app/projects/$projectId")({
   loader: async ({ context: { queryClient }, params: { projectId } }) => {
     try {
       await Promise.all([
         queryClient.query(projectQueryOptions(projectId)),
-        queryClient.query(documentsQueryOptions(projectId)),
+        // Answers that appear late would move the question that a chat opens at.
+        loadMarkdownParser(),
       ]);
     } catch (error) {
       throw isNotFoundError(error) ? notFound() : error;
@@ -34,21 +40,72 @@ export const Route = createFileRoute("/_app/projects/$projectId")({
 function ProjectPage() {
   const { projectId } = Route.useParams();
   const { data: project } = useSuspenseQuery(projectQueryOptions(projectId));
-  const { data: documents } = useSuspenseQuery(
-    documentsQueryOptions(projectId)
-  );
+  const openTab = useWorkspaceStore((state) => state.openTab);
+  const closeTab = useWorkspaceStore((state) => state.closeTab);
+
+  const handleOpenCitation = (chunkId: string) =>
+    openTab(projectId, {
+      kind: "document",
+      documentId: getChunkDocumentId(chunkId),
+      citation: { chunkId, openedAt: Date.now() },
+    });
+
+  const renderContent = (content: TabContent) => {
+    switch (content.kind) {
+      case "chat":
+        return (
+          <Chat chatId={content.chatId} onOpenCitation={handleOpenCitation} />
+        );
+      case "documents":
+        return (
+          <ProjectDocuments
+            projectId={projectId}
+            onOpen={({ id }) =>
+              openTab(projectId, { kind: "document", documentId: id })
+            }
+            onDeleted={({ id }) =>
+              closeTab(projectId, { kind: "document", documentId: id })
+            }
+          />
+        );
+      case "document":
+        return (
+          <DocumentViewer
+            documentId={content.documentId}
+            citation={content.citation}
+          />
+        );
+    }
+  };
 
   return (
-    <Page
-      title={project.name}
-      actions={<CreateChatButton projectId={projectId} />}
-    >
-      <PageSection
-        title="Documents"
-        actions={<UploadDocumentButton projectId={projectId} />}
-      >
-        <DocumentList documents={documents} />
-      </PageSection>
-    </Page>
+    <>
+      <PageHeader
+        title={project.name}
+        actions={
+          <>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => openTab(projectId, { kind: "documents" })}
+            >
+              <FolderIcon data-icon="inline-start" />
+              Documents
+            </Button>
+            <CreateChatButton projectId={projectId} />
+          </>
+        }
+      />
+      {/* The panes scroll inside the space that the top bar leaves. */}
+      <main className="h-[calc(100svh-(--spacing(12.25)))]">
+        <Workspace
+          projectId={projectId}
+          renderTitle={(content) => (
+            <TabTitle projectId={projectId} content={content} />
+          )}
+          renderContent={renderContent}
+        />
+      </main>
+    </>
   );
 }

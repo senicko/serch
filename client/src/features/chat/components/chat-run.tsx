@@ -28,8 +28,8 @@ export function ChatRun({ chatId, run }: ChatRunProps) {
   /** What the user chose, undefined until then. */
   const [areStepsOpen, setAreStepsOpen] = useState<boolean>();
   const answerRef = useRef<HTMLDivElement>(null);
-  const liveRun = useLiveRunStore((state) =>
-    state.liveRun?.runId === run.id ? state.liveRun : null
+  const liveRun = useLiveRunStore(({ liveRuns }) =>
+    liveRuns[chatId]?.runId === run.id ? liveRuns[chatId] : undefined
   );
   const clearLiveRun = useLiveRunStore((state) => state.clearLiveRun);
   const isActive = isRunActive(run);
@@ -57,7 +57,7 @@ export function ChatRun({ chatId, run }: ChatRunProps) {
     : answer?.citations;
 
   const handleReconnect = () => {
-    clearLiveRun();
+    clearLiveRun(chatId);
     // The button disappears, and the focus would be lost with it.
     answerRef.current?.focus();
   };

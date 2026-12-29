@@ -15,38 +15,56 @@ interface LiveRun {
 }
 
 interface LiveRunState {
-  /** The run that the open chat followed last, or null if there was none. */
-  liveRun: LiveRun | null;
-  /** Shows a run from its first event, replacing an earlier one. */
-  setLiveRun(runId: string): void;
-  /** Shows more events of a run if it is still the live one. */
-  addEvents(runId: string, events: AGUIEvent[]): void;
-  /** Notes that no more events will arrive for a run if it is still the live one. */
-  markDisconnected(runId: string): void;
-  /** Forgets the run. */
-  clearLiveRun(): void;
+  /** The run that each visible chat followed last, by the ID of the chat. */
+  liveRuns: Partial<Record<string, LiveRun>>;
+  /** Shows a run of a chat from its first event, replacing an earlier one. */
+  setLiveRun(chatId: string, runId: string): void;
+  /** Shows more events of a run if it is still the live one of its chat. */
+  addEvents(chatId: string, runId: string, events: AGUIEvent[]): void;
+  /** Notes that no more events will arrive for a run if it is still the live one of its chat. */
+  markDisconnected(chatId: string, runId: string): void;
+  /** Forgets the live run of a chat. */
+  clearLiveRun(chatId: string): void;
 }
 
-/** The run whose events the open chat receives. */
+/** The runs whose events the visible chats receive. */
 export const useLiveRunStore = create<LiveRunState>()((set) => {
-  const updateLiveRun = (runId: string, update: (run: LiveRun) => LiveRun) =>
-    set(({ liveRun }) =>
-      liveRun?.runId === runId ? { liveRun: update(liveRun) } : {}
-    );
+  const updateLiveRun = (
+    chatId: string,
+    runId: string,
+    update: (run: LiveRun) => LiveRun
+  ) =>
+    set(({ liveRuns }) => {
+      const liveRun = liveRuns[chatId];
+
+      return liveRun?.runId === runId
+        ? { liveRuns: { ...liveRuns, [chatId]: update(liveRun) } }
+        : {};
+    });
 
   return {
-    liveRun: null,
-    setLiveRun: (runId) =>
-      set({
-        liveRun: { runId, activity: QUEUED_ACTIVITY, isDisconnected: false },
-      }),
-    addEvents: (runId, events) =>
-      updateLiveRun(runId, (run) => ({
+    liveRuns: {},
+    setLiveRun: (chatId, runId) =>
+      set(({ liveRuns }) => ({
+        liveRuns: {
+          ...liveRuns,
+          [chatId]: {
+            runId,
+            activity: QUEUED_ACTIVITY,
+            isDisconnected: false,
+          },
+        },
+      })),
+    addEvents: (chatId, runId, events) =>
+      updateLiveRun(chatId, runId, (run) => ({
         ...run,
         activity: events.reduce(reduceRunEvent, run.activity),
       })),
-    markDisconnected: (runId) =>
-      updateLiveRun(runId, (run) => ({ ...run, isDisconnected: true })),
-    clearLiveRun: () => set({ liveRun: null }),
+    markDisconnected: (chatId, runId) =>
+      updateLiveRun(chatId, runId, (run) => ({ ...run, isDisconnected: true })),
+    clearLiveRun: (chatId) =>
+      set(({ liveRuns }) => ({
+        liveRuns: { ...liveRuns, [chatId]: undefined },
+      })),
   };
 });

@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { use } from "react";
 
 import { Markdown } from "@/components/markdown";
 
 import { getCitedChunkId, linkCitations } from "../citations";
-import { CitationSheet } from "./citation-sheet";
+import { OpenCitationContext } from "../open-citation-context";
 
 interface CitedMarkdownProps {
   /** Markdown as an agent wrote it, including partial Markdown that is still streaming in. */
@@ -14,32 +14,20 @@ interface CitedMarkdownProps {
 
 /** Shows a text of an agent with citations that open the cited place. */
 export function CitedMarkdown({ markdown, citations }: CitedMarkdownProps) {
-  /** Stays set while the sheet closes, so that its content does not disappear first. */
-  const [chunkId, setChunkId] = useState<string>();
-  const [isOpen, setIsOpen] = useState(false);
+  const openCitation = use(OpenCitationContext);
 
   const handleAppLink = (url: string) => {
-    const citedChunkId = getCitedChunkId(url);
+    const chunkId = getCitedChunkId(url);
 
-    if (citedChunkId !== undefined) {
-      setChunkId(citedChunkId);
-      setIsOpen(true);
+    if (chunkId !== undefined) {
+      openCitation(chunkId);
     }
   };
 
   return (
-    <>
-      <Markdown
-        markdown={linkCitations(markdown, citations ?? [])}
-        onAppLink={handleAppLink}
-      />
-      {chunkId !== undefined && (
-        <CitationSheet
-          chunkId={chunkId}
-          isOpen={isOpen}
-          onOpenChange={setIsOpen}
-        />
-      )}
-    </>
+    <Markdown
+      markdown={linkCitations(markdown, citations ?? [])}
+      onAppLink={handleAppLink}
+    />
   );
 }

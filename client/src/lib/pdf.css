@@ -1,0 +1,6 @@
+@import "pdfjs-dist/web/pdf_viewer.css" layer(pdfjs);
+
+/* The styles of PDF.js would turn on the dark theme of the browser for the whole app. */
+:root {
+  color-scheme: light;
+}

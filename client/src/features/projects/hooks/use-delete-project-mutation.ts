@@ -1,10 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 
-import {
-  chatQueryOptions,
-  removeProjectChats,
-} from "@/integrations/api/chats/queries";
+import { removeProjectChats } from "@/integrations/api/chats/queries";
 import {
   documentsQueryOptions,
   projectQueryOptions,
@@ -12,29 +9,11 @@ import {
 } from "@/integrations/api/projects/queries";
 import { deleteProject } from "@/integrations/api/projects/requests";
 
-/** Deletes a project with everything cached for it, and leaves its pages if one is open. */
+/** Deletes a project with everything cached for it, and leaves its page if it is open. */
 export function useDeleteProjectMutation(projectId: string) {
   const queryClient = useQueryClient();
   const router = useRouter();
   const navigate = useNavigate();
-
-  const isProjectOpen = () => {
-    const openParams = router.state.matches.at(-1)?.params;
-
-    if (openParams && "chatId" in openParams) {
-      const openChat = queryClient.getQueryData(
-        chatQueryOptions(openParams.chatId).queryKey
-      );
-
-      return openChat?.project_id === projectId;
-    }
-
-    return (
-      openParams !== undefined &&
-      "projectId" in openParams &&
-      openParams.projectId === projectId
-    );
-  };
 
   return useMutation({
     mutationFn: () => deleteProject(projectId),
@@ -44,7 +23,12 @@ export function useDeleteProjectMutation(projectId: string) {
       );
       queryClient.invalidateQueries(projectsQueryOptions());
 
-      if (isProjectOpen()) {
+      const isProjectOpen = router.matchRoute({
+        to: "/projects/$projectId",
+        params: { projectId },
+      });
+
+      if (isProjectOpen) {
         await navigate({ to: "/", replace: true });
       }
 

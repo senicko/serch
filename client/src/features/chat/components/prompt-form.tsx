@@ -1,4 +1,10 @@
-import { useRef, useState, type KeyboardEvent, type SubmitEvent } from "react";
+import {
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type SubmitEvent,
+} from "react";
 import type { UseMutationResult } from "@tanstack/react-query";
 import { cn } from "cn";
 import { ArrowUpIcon, SquareIcon } from "lucide-react";
@@ -15,8 +21,6 @@ import { getSingleFieldErrorMessage } from "@/integrations/api";
 
 import { useCancelRunMutation } from "../hooks/use-cancel-run-mutation";
 
-const ERROR_ID = "prompt-error";
-
 interface PromptFormProps {
   /** The run that has to end before the next question, if there is one. */
   activeRunId: string | undefined;
@@ -27,6 +31,7 @@ interface PromptFormProps {
 /** Asks for a question, and offers to cancel the run while one is active. */
 export function PromptForm({ activeRunId, sendMutation }: PromptFormProps) {
   const [text, setText] = useState("");
+  const errorId = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const cancelMutation = useCancelRunMutation();
@@ -93,7 +98,7 @@ export function PromptForm({ activeRunId, sendMutation }: PromptFormProps) {
           onChange={(event) => handleChange(event.target.value)}
           onKeyDown={handleKeyDown}
           aria-invalid={sendMutation.isError}
-          aria-describedby={error ? ERROR_ID : undefined}
+          aria-describedby={error ? errorId : undefined}
         />
         <InputGroupAddon
           align="inline-end"
@@ -128,7 +133,7 @@ export function PromptForm({ activeRunId, sendMutation }: PromptFormProps) {
         </InputGroupAddon>
       </InputGroup>
       {error && (
-        <FieldError id={ERROR_ID}>
+        <FieldError id={errorId}>
           {getSingleFieldErrorMessage(error)}
         </FieldError>
       )}

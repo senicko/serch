@@ -1,4 +1,4 @@
-import { Link, useLocation } from "@tanstack/react-router";
+import { Link, useLocation, useParams } from "@tanstack/react-router";
 import { FolderPlusIcon, PlusIcon } from "lucide-react";
 
 import {
@@ -11,6 +11,9 @@ import {
 } from "@/components/ui/sidebar";
 import { CreateProjectDialog } from "@/features/projects/components/create-project-dialog";
 import { ProjectGroups } from "@/features/projects/components/project-groups";
+import { useWorkspaceLayout } from "@/features/workspace/hooks/use-workspace-layout";
+import { useWorkspaceStore } from "@/features/workspace/store/use-workspace-store";
+import { listVisibleChatIds } from "@/features/workspace/tabs";
 import type { User } from "@/integrations/api/auth/requests";
 
 import { useCloseSidebarOnNavigation } from "../-hooks/use-close-sidebar-on-navigation";
@@ -25,6 +28,10 @@ export function AppSidebar({ user }: AppSidebarProps) {
   const isStartPageOpen = useLocation({
     select: ({ pathname }) => pathname === "/",
   });
+
+  const { projectId } = useParams({ strict: false });
+  const { layout } = useWorkspaceLayout(projectId ?? "");
+  const closeTab = useWorkspaceStore((state) => state.closeTab);
 
   useCloseSidebarOnNavigation();
 
@@ -57,7 +64,13 @@ export function AppSidebar({ user }: AppSidebarProps) {
       </SidebarGroup>
       <SidebarContent>
         <nav aria-label="Projects and chats">
-          <ProjectGroups />
+          <ProjectGroups
+            openProjectId={projectId}
+            visibleChatIds={listVisibleChatIds(layout)}
+            onChatDeleted={({ id, project_id }) =>
+              closeTab(project_id, { kind: "chat", chatId: id })
+            }
+          />
         </nav>
       </SidebarContent>
     </Sidebar>

@@ -147,15 +147,24 @@ Write a function that builds the graph, name the workflow in [domain/runs/workfl
 
 **A cancelled question stays in the history, marked as unanswered.** Without the mark, the model answered the cancelled question together with the next one. Without the question, "try again" would mean nothing to it.
 
-**shadcn's chat components, and our own state.** `MessageScroller`, `Message`, `Bubble`, `Trace` and `Marker` show the chat. The live run is in a small zustand store, everything saved is in TanStack Query. A new question moves to the top of the page and its answer grows below, so you can read from the beginning while it is being written.
+**shadcn's chat components, and our own state.** `MessageScroller`, `Message`, `Bubble`, `Trace` and `Marker` show the chat. The live run of each open chat is in a small zustand store, everything saved is in TanStack Query. A new question moves to the top of the page and its answer grows below, so you can read from the beginning while it is being written.
 
 ## Citations
 
 1. The tools show each chunk with a short ID, and the agent writes that ID after a statement, such as `[a1b2c3d4-12]`.
 2. When a message is complete, the worker compares its IDs with the chunks that the tools have shown. The real ones go into the metadata of the message, and with the answer into Postgres.
 3. The chat page shows them as numbers and leaves out all other IDs.
-4. A click loads the chunk from the API and the PDF straight from S3, through a link that is valid for 5 minutes. The page opens at the cited text, which is marked.
-5. If the PDF cannot be shown, the text of the chunk appears instead. If the document was deleted, the page says so.
+4. A click opens the PDF in a pane beside the chat. It comes straight from S3, through a link that is valid for 5 minutes. The chunk from the API says which place to scroll to and mark.
+5. If the PDF cannot be shown, the text of the chunk appears instead. If the document was deleted, the pane says so.
+
+## Panes
+
+A project is one page with panes, and each pane has tabs. A tab shows a chat, a PDF or the list of documents. Tabs can be dragged into another pane or to its edge, which splits it, and the lines between panes can be dragged to resize them. → [workspace.tsx](../client/src/features/workspace/components/workspace.tsx)
+
+- **The address of a chat opens a tab.** `/chats/<id>` adds the chat to the panes of its project and continues to `/projects/<id>`.
+- **The browser remembers the panes of each project**, in local storage. A narrow window has one pane for all tabs, which is remembered separately.
+- **A hidden chat closes its connection to a run**, and follows the run again when it is shown. Browsers allow only six connections to one server at a time.
+- **Moving a tab keeps its content**, such as a half-written question or the place in a PDF.
 
 ## Where the code is
 
@@ -183,7 +192,9 @@ backend/src/serch/
 client/src/
   integrations/agent/     the connection to a run
   integrations/api/runs/  requests and queries
-  features/chat/          the chat page
+  features/chat/          an open chat
+  features/documents/     uploading, listing and viewing documents
+  features/workspace/     the panes and tabs of a project
 ```
 
 `agents` never imports `infrastructure`. It gets the model, the checkpointer and the event log handed in by `worker.py`. That is why most of its tests need no Redis or Postgres, and none needs a paid model. One integration test runs the real executor with both, and checks that a second worker continues where the first one stopped.

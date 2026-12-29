@@ -26,42 +26,30 @@ async function deleteAttention(user: User) {
   await user.click(dialog.getByRole("button", { name: "Delete" }));
   await waitFor(() => {
     expect(screen.queryByRole("alertdialog")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Attention" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Attention" })).toBeNull();
     expect(queryClient.isMutating()).toBe(0);
   });
 }
 
-test.each([
-  ["/projects/attention", "Attention"],
-  ["/chats/baselines", "Baselines"],
-])(
-  "deleting a project while its page %s is open leads to the start page",
-  async (path, title) => {
-    stubWorkspaceApi();
-    const { user, getOpenPath } = openApp(path);
+test("deleting the open project leads to the start page", async () => {
+  stubWorkspaceApi();
+  const { user, getOpenPath } = openApp("/projects/attention");
 
-    await screen.findByRole("heading", { name: title });
-    await deleteAttention(user);
+  await screen.findByRole("heading", { name: "Attention" });
+  await deleteAttention(user);
 
-    expect(getOpenPath()).toBe("/");
-  }
-);
+  expect(getOpenPath()).toBe("/");
+});
 
-test.each([
-  ["/projects/retrieval", "Retrieval"],
-  ["/chats/embeddings", "Embeddings"],
-])(
-  "deleting a project leaves the page %s of another project alone",
-  async (path, title) => {
-    stubWorkspaceApi();
-    const { user, getOpenPath } = openApp(path);
+test("deleting a project leaves the page of another one alone", async () => {
+  stubWorkspaceApi();
+  const { user, getOpenPath } = openApp("/projects/retrieval");
 
-    await screen.findByRole("heading", { name: title });
-    await deleteAttention(user);
+  await screen.findByRole("heading", { name: "Retrieval" });
+  await deleteAttention(user);
 
-    expect(getOpenPath()).toBe(path);
-  }
-);
+  expect(getOpenPath()).toBe("/projects/retrieval");
+});
 
 test("nothing is deleted before the user confirms", async () => {
   const { requests } = stubWorkspaceApi();

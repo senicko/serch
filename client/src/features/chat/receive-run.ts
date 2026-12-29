@@ -36,7 +36,7 @@ export async function receiveRun(
   const showEvents = () => {
     clearTimeout(timeout);
     timeout = undefined;
-    addEvents(agent.runId, newEvents);
+    addEvents(chatId, agent.runId, newEvents);
     newEvents = [];
   };
 
@@ -57,7 +57,7 @@ export async function receiveRun(
     }
   } catch (error) {
     showEvents();
-    markDisconnected(agent.runId);
+    markDisconnected(chatId, agent.runId);
 
     throw error;
   } finally {
@@ -106,7 +106,14 @@ function storeEndedRun(
     messages: [
       ...run.messages.filter(({ role }) => role === "user"),
       ...(status === "completed" && answer
-        ? [{ id: answer.id, role: "assistant" as const, content: answer.text }]
+        ? [
+            {
+              id: answer.id,
+              role: "assistant" as const,
+              content: answer.text,
+              metadata: { "serch.citations": answer.citations },
+            },
+          ]
         : []),
     ],
   });

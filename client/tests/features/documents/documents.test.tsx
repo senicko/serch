@@ -173,6 +173,23 @@ test("the page follows a document until it is read", async () => {
   expect(await screen.findByText("Searchable")).toBeTruthy();
 });
 
+test("a document of the list opens beside it", async () => {
+  const { answers } = stubDocumentApi();
+
+  answers["GET /projects/attention/documents"] = () =>
+    answerJson({ documents: [{ ...DOCUMENT, status: "searchable" }] });
+  answers["GET /documents/paper/file"] = () =>
+    answerJson({ url: "https://storage.example.com/serch/paper.pdf?sig=1" });
+  answers["GET /serch/paper.pdf"] = () => new Response("not a PDF");
+  const { user } = await openDocuments();
+
+  await user.click(await screen.findByRole("button", { name: "paper.pdf" }));
+
+  expect(await screen.findByRole("tab", { name: /paper\.pdf/ })).toBeTruthy();
+  expect(await screen.findByText("The PDF could not be shown.")).toBeTruthy();
+  expect(screen.getByLabelText("PDF file")).toBeTruthy();
+});
+
 test("a document that could not be read says why", async () => {
   const { answers } = stubDocumentApi();
 

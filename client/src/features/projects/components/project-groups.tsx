@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { useParams } from "@tanstack/react-router";
 
 import {
   SidebarGroup,
@@ -7,17 +6,26 @@ import {
   SidebarMenuItem,
   SidebarMenuSkeleton,
 } from "@/components/ui/sidebar";
+import type { Chat } from "@/integrations/api/chats/requests";
 import { projectsQueryOptions } from "@/integrations/api/projects/queries";
 
 import { ProjectSidebarGroup } from "./project-sidebar-group";
 import { SidebarLoadError } from "./sidebar-load-error";
 
+interface ProjectGroupsProps {
+  openProjectId: string | undefined;
+  /** The chats that are on the screen. */
+  visibleChatIds: string[];
+  onChatDeleted: (chat: Chat) => void;
+}
+
 /** Every project of the user with its chats, newest first. */
-export function ProjectGroups() {
+export function ProjectGroups({
+  openProjectId,
+  visibleChatIds,
+  onChatDeleted,
+}: ProjectGroupsProps) {
   const { data: projects, error, refetch } = useQuery(projectsQueryOptions());
-  const { projectId: openProjectId, chatId: openChatId } = useParams({
-    strict: false,
-  });
 
   if (projects) {
     return projects.map((project) => (
@@ -25,7 +33,8 @@ export function ProjectGroups() {
         key={project.id}
         project={project}
         isOpen={project.id === openProjectId}
-        openChatId={openChatId}
+        visibleChatIds={visibleChatIds}
+        onChatDeleted={onChatDeleted}
       />
     ));
   }
