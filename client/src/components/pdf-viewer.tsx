@@ -176,7 +176,7 @@ export function PdfViewer({
   }
 
   return (
-    <div className="relative h-full bg-muted">
+    <div className="relative h-full">
       <div
         ref={containerRef}
         // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- The keyboard scrolls only an element with the focus.
