@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { LoadError } from "@/components/load-error";
-import { TopFade } from "@/components/top-fade";
 import {
   Empty,
   EmptyDescription,
@@ -78,19 +77,18 @@ function LoadedChat({ chatId, runs }: LoadedChatProps) {
         </Empty>
       ) : (
         <MessageScrollerProvider defaultScrollPosition="last-anchor">
-          <MessageScroller className="flex-1">
+          <MessageScroller className="-mt-(--top-inset) flex-1">
             <MessageScrollerViewport>
               <MessageScrollerContent
                 // RunAnnouncement speaks instead, because an answer grows in many small pieces.
                 aria-live="off"
-                className="mx-auto w-full max-w-3xl px-6 py-6"
+                className="mx-auto w-full max-w-3xl px-6 pt-[calc(var(--top-inset)+--spacing(6))] pb-6"
               >
                 {runs.map((run) => (
                   <ChatRun key={run.id} chatId={chatId} run={run} />
                 ))}
               </MessageScrollerContent>
             </MessageScrollerViewport>
-            <TopFade />
             <MessageScrollerButton />
           </MessageScroller>
         </MessageScrollerProvider>
