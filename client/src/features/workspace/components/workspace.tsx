@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/empty";
 import { ResizableHandle } from "@/components/ui/resizable";
 
+import { usePreventHeaderTextSelection } from "../hooks/use-prevent-header-text-selection";
 import { useWorkspaceLayout } from "../hooks/use-workspace-layout";
 import {
   useWorkspaceStore,
@@ -79,6 +80,8 @@ function WorkspacePanes({
   const { layoutId, layout, isNarrow } = useWorkspaceLayout(projectId);
   const saveLayout = useWorkspaceStore((state) => state.saveLayout);
   const takeChanges = useWorkspaceStore((state) => state.takeChanges);
+
+  usePreventHeaderTextSelection();
 
   useEffect(() => {
     const applyChanges = () => {
