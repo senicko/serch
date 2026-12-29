@@ -41,7 +41,12 @@ def create_redis_broker(redis_url: str) -> RedisBroker:
 
     return RedisBroker(
         url=redis_url,
-        middleware=[AsyncIO(), TimeLimit(), ShutdownNotifications(), Retries()],
+        middleware=[
+            AsyncIO(),
+            TimeLimit(),
+            ShutdownNotifications(),
+            Retries(),
+        ],
     )
 
 

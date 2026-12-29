@@ -43,10 +43,6 @@ def create_event_log_client(redis_url: str) -> Redis:
 class RedisEventLog:
     """
     Event log that keeps the events of each run in its own Redis Stream.
-
-    Every call of `append` adds one entry to the stream. Entry IDs have the form
-    `<attempt>-<number>`, which lets Redis refuse entries from an attempt that is no longer the
-    latest one.
     """
 
     def __init__(self, client: Redis) -> None:
@@ -68,7 +64,10 @@ class RedisEventLog:
 
         async with self._client.pipeline(transaction=True) as pipeline:
             pipeline.xadd(
-                key, {"events": json.dumps(events)}, id=f"{run.attempt}-*", nomkstream=True
+                key,
+                {"events": json.dumps(events)},
+                id=f"{run.attempt}-*",
+                nomkstream=True,
             )
             pipeline.expire(key, ACTIVE_LIFETIME)
             await execute_unless_lost(pipeline)

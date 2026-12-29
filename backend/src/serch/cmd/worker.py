@@ -44,7 +44,8 @@ async def open_chat_job_executors() -> AsyncGenerator[ChatJobExecutors]:
             check=AsyncConnectionPool.check_connection,
         ) as pool,
         open_checkpointer(
-            settings.database_url, settings.worker_checkpoint_pool_size
+            settings.database_url,
+            settings.worker_checkpoint_pool_size,
         ) as checkpointer,
         create_event_log_client(settings.redis_url) as event_log_client,
         open_knowledge_service(

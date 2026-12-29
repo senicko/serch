@@ -8,9 +8,6 @@ SCALAR_SCRIPT_URL = "https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.89.0"
 def add_api_reference(app: FastAPI) -> None:
     """
     Serve a page at `/docs` that describes every route and can call it.
-
-    The page sends requests straight to the API, without Scalar's proxy, telemetry, hosted client
-    or AI features.
     """
 
     add_scalar_reference(

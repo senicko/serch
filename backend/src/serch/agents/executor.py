@@ -135,7 +135,9 @@ class LangGraphRunExecutor:
 
         try:
             done, _ = await asyncio.wait(
-                tasks, timeout=RUN_TIME_LIMIT_SECONDS, return_when=asyncio.FIRST_COMPLETED
+                tasks,
+                timeout=RUN_TIME_LIMIT_SECONDS,
+                return_when=asyncio.FIRST_COMPLETED,
             )
 
             if lease_task in done:
@@ -186,7 +188,11 @@ class LangGraphRunExecutor:
 
         tools = create_agent_tools(run.project_id, self.knowledge_service)
         graph = build_graph(run, self.model, tools, self.checkpointer)
-        config: RunnableConfig = {"configurable": {"thread_id": str(run.graph_thread_id)}}
+        config: RunnableConfig = {
+            "configurable": {
+                "thread_id": str(run.graph_thread_id),
+            },
+        }
         has_checkpoint = bool((await graph.aget_state(config)).values)
         messages = await self.run_service.list_messages(run)
         graph_input = None if has_checkpoint else {"messages": build_history(messages)}
