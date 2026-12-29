@@ -123,7 +123,7 @@ A project is one page, whose panes fill the space beside its column. Each pane h
 - **A hidden chat closes its connection,** and follows its run again when it is shown. Browsers allow only six connections to one server over HTTP/1.1.
 - **Moving a tab keeps its content,** such as a half-written question or the place in a PDF.
 - **A window narrower than 768 pixels has one pane** for all tabs. The layout is saved separately. → [use-workspace-layout.ts](../client/src/features/workspace/hooks/use-workspace-layout.ts)
-- **The open tab is a window in the tab bar,** drawn by [open-tab-window.tsx](../client/src/features/workspace/components/open-tab-window.tsx). Content shows through it if it scrolls up behind the bar, by the height in `--top-inset`. Chats and PDFs do. The tab and its pane cast a soft shadow on the bar, set by `--shade` and `--blur` in [open-tab-window.css](../client/src/features/workspace/components/open-tab-window.css).
+- **The open tab is a window in the tab bar,** drawn by [open-tab-window.tsx](../client/src/features/workspace/components/open-tab-window.tsx). Content shows through it if it scrolls up behind the bar, by the height in `--top-inset`. Chats and PDFs do. The tab and its pane cast a soft shadow on the bar, set by `--shade` in [open-tab-window.css](../client/src/features/workspace/components/open-tab-window.css).
 - **Every page has its own [top-bar.tsx](../client/src/routes/_app/-components/top-bar.tsx),** with the button for the sidebar. The layout adds one while there is no page, such as after an error.
 - **Where lines between panes meet,** [junction-area.tsx](../client/src/features/workspace/components/junction-area.tsx) lets the user drag all of them at once.
 
