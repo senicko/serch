@@ -67,7 +67,7 @@
  * that it ends in their centers and the parts below never overlap.
  */
 .open-tab-shadow {
-  --shade: color-mix(in srgb, var(--foreground) 8%, transparent);
+  --shade: color-mix(in srgb, var(--foreground) 5%, transparent);
   --corner-size: calc(var(--side) + var(--radius));
   /* The shade grows with the square of the closeness to the edge. */
   --towards-edge: transparent, 70.7%, var(--shade);
