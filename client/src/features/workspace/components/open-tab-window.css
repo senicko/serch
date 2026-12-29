@@ -8,14 +8,18 @@
   /* The bend from the line below the bar to the side of the tab. */
   --bend: var(--bar) 5.75px, var(--border) 6.25px 6.75px, transparent 7.25px;
   --bend-size: 7px;
+  --side: calc(var(--spacing) * 1.5);
 
-  /* The tab, which fades out towards its content, and the bar on both sides of it. */
+  /* Solid behind the title, then fading out into the content. */
+  padding-inline: var(--side);
+  background: linear-gradient(var(--background) 60%, transparent) content-box;
+
+  /* The tab, and the bar on both sides of it. */
   &::before {
     content: "";
     position: absolute;
-    inset: 1px calc(var(--spacing) * 1.5 + 1px) var(--bend-size);
+    inset: 1px calc(var(--side) + 1px) var(--bend-size);
     border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
-    background: linear-gradient(var(--background), transparent);
     /* With a border instead of the first shadow, content would shine through between line and bar. */
     box-shadow:
       0 0 0 1px var(--border),
