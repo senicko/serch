@@ -41,10 +41,12 @@ const TAB_ICONS: Record<TabContent["kind"], LucideIcon> = {
 
 const CLASS_NAMES: WorkspaceClassNames<TabContent> = {
   tabset: "flex h-full flex-col bg-background",
-  header: "flex h-10 shrink-0 items-center border-b px-1.5",
+  // The line is a shadow, so that the open tab can cover it and flow into its content.
+  header: "flex h-10 shrink-0 shadow-[inset_0_-1px_var(--border)]",
   tabList:
-    "flex h-full min-w-0 flex-1 items-center gap-1 overflow-x-auto no-scrollbar",
-  tab: "group/tab flex h-7 max-w-56 shrink-0 cursor-grab items-center gap-1.5 rounded-md pr-1 pl-2 text-sm text-muted-foreground outline-none select-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring data-tab-selected:bg-selected data-tab-selected:text-foreground",
+    "flex min-w-0 flex-1 items-end -space-x-1.5 overflow-x-auto no-scrollbar",
+  // The curves of the outline lie in the padding, so that they are scrolled into view with the tab.
+  tab: "group/tab relative isolate flex h-9 max-w-59 shrink-0 cursor-grab items-center gap-1.5 pr-2.75 pl-3.5 text-sm text-muted-foreground outline-none select-none before:absolute before:inset-x-1.5 before:inset-y-1 before:-z-10 before:rounded-md not-data-tab-selected:hover:before:bg-accent focus-visible:before:ring-2 focus-visible:before:ring-ring focus-visible:before:ring-inset data-tab-selected:z-10 data-tab-selected:text-foreground",
   tabPanels: "min-h-0 flex-1",
   tabContent: "h-full",
   dropIndicator:
@@ -99,6 +101,7 @@ function WorkspacePanes({
 
     return (
       <div {...props}>
+        <OpenTabOutline />
         <Icon className="size-3.5 shrink-0 group-hover/tab:hidden" />
         <MoveIcon className="hidden size-3.5 shrink-0 group-hover/tab:block" />
         <span className="truncate">{renderTitle(tab.data)}</span>
@@ -150,6 +153,16 @@ function WorkspacePanes({
         )}
       />
     </JunctionArea>
+  );
+}
+
+/** Bends the line below the tabs up around the open tab. */
+function OpenTabOutline() {
+  return (
+    <span
+      aria-hidden
+      className="pointer-events-none absolute inset-x-1.5 inset-y-0 -z-10 hidden rounded-t-lg border border-b-0 bg-background [--curve:transparent_5.75px,var(--border)_6.25px,var(--border)_6.75px,var(--background)_7.25px] group-data-tab-selected/tab:block before:absolute before:right-full before:bottom-0 before:size-1.75 before:bg-[radial-gradient(circle_at_top_left,var(--curve))] after:absolute after:bottom-0 after:left-full after:size-1.75 after:bg-[radial-gradient(circle_at_top_right,var(--curve))]"
+    />
   );
 }
 
