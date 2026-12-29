@@ -75,7 +75,11 @@ export function ResizableColumn({
           {children}
         </div>
       </ResizablePanel>
-      <ColumnEdge label={label} isCollapsed={isCollapsed} />
+      <ColumnEdge
+        label={label}
+        isCollapsed={isCollapsed}
+        onExpand={() => setIsCollapsed(name, false)}
+      />
     </>
   );
 }
