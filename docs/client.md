@@ -48,7 +48,7 @@ Imports point down this list. A feature never imports another feature. Routes pu
 
 [router.tsx](../client/src/router.tsx) sets up TanStack Query. A failed query is repeated twice, unless the API refused it with a 4xx status. An answer `login-required` to any request makes the app forget the user and show the login.
 
-Two things are polled, because they change without a run: documents every three seconds while one is `queued` or `processing`, and a chat every second while its title is pending.
+Two things are polled, because they change without a run: documents every three seconds while one is `queued` or `processing`, and a chat every second while its title is pending, for up to two minutes after the chat was created.
 
 ### Requests
 

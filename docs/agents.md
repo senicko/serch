@@ -143,7 +143,7 @@ A new chat is named after the beginning of its question, and `is_title_pending` 
 
 1. `ChatTitleWriter` asks `MODEL_TITLE` for 3 to 5 words. It does not wait for the answer to the question.
 2. If the model fails twice, takes longer than 20 seconds or writes something unusable, the chat keeps its first title.
-3. Either way `is_title_pending` becomes false. The client asks for the chat every second until then.
+3. Either way `is_title_pending` becomes false. The client asks for the chat every second until then, but only while the chat is less than two minutes old. A later title shows once the chats load again.
 
 Renaming a chat also ends the waiting, so a title that the user has chosen is never replaced.
 
