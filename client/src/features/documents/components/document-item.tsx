@@ -46,8 +46,8 @@ export function DocumentItem({
 
   return (
     <li className="group/document relative rounded-md px-2 text-sm hover:bg-accent has-focus-visible:bg-accent">
-      <div className="flex h-7 items-center gap-2">
-        <FileTextIcon className="size-4 shrink-0 text-muted-foreground" />
+      <div className="flex h-7 items-center gap-1.5">
+        <FileTextIcon className="size-3.5 shrink-0 text-muted-foreground" />
         <button
           type="button"
           title={document.file_name}
@@ -69,7 +69,7 @@ export function DocumentItem({
           <Button
             size="icon-xs"
             variant="ghost"
-            className="relative -mr-1 opacity-0 group-hover/document:opacity-100 group-has-focus-visible/document:opacity-100 hover:bg-border pointer-coarse:opacity-100"
+            className="relative -mr-1.5 opacity-0 group-hover/document:opacity-100 group-has-focus-visible/document:opacity-100 hover:bg-border pointer-coarse:opacity-100"
             aria-label={`Delete the document ${document.file_name}`}
             onClick={() => setIsDeleting(true)}
           >
@@ -78,7 +78,7 @@ export function DocumentItem({
         </div>
       </div>
       {document.status === "failed" && (
-        <FieldError className="pr-6 pb-1.5 pl-6 text-xs">
+        <FieldError className="pr-6 pb-1.5 pl-5 text-xs">
           {FAILURE_MESSAGES[document.error_code ?? ""] ??
             DEFAULT_FAILURE_MESSAGE}
         </FieldError>

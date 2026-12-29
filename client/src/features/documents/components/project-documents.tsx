@@ -46,13 +46,13 @@ export function ProjectDocuments({
       )}
       {documents && documents.length > 0 && (
         <>
-          <div className="border-b p-1">
+          <div className="border-b p-1.5">
             <UploadDocumentButton
               variant="ghost"
               uploadMutation={uploadMutation}
             />
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto p-1">
+          <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
             <DocumentList
               documents={documents}
               onOpen={onOpen}

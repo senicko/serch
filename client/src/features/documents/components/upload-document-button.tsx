@@ -43,14 +43,12 @@ export function UploadDocumentButton({
       <Button
         size="sm"
         variant={variant}
+        // The icon and the label line up with those of the documents below.
+        className="gap-1.5 px-1.75"
         disabled={isPending}
         onClick={() => inputRef.current?.click()}
       >
-        {isPending ? (
-          <Spinner data-icon="inline-start" />
-        ) : (
-          <UploadIcon data-icon="inline-start" />
-        )}
+        {isPending ? <Spinner /> : <UploadIcon />}
         {isPending ? "Uploading…" : "Upload PDF"}
       </Button>
       {error && (
