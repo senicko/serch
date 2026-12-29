@@ -20,11 +20,14 @@ from dramatiq.middleware import (
     TimeLimit,
 )
 
-from serch.application.outbox.ports import RunJob
+from serch.application.outbox.ports import IngestionJob, Job, RunJob
 
 RUN_QUEUE = "runs"
 RUN_ACTOR = "run"
-RUN_JOB_TIME_LIMIT = timedelta(hours=1)
+INGESTION_QUEUE = "ingestion"
+INGESTION_ACTOR = "ingestion"
+JOB_TIME_LIMIT = timedelta(hours=1)
+"""How long any job may take. Every kind of job has a much shorter limit of its own."""
 
 logger = logging.getLogger(__name__)
 
@@ -42,11 +45,17 @@ class DramatiqJobQueue:
     def __init__(self, broker: RedisBroker) -> None:
         self._broker = broker
 
-    async def enqueue(self, job: RunJob) -> None:
+    async def enqueue(self, job: Job) -> None:
+        match job:
+            case RunJob(run_id):
+                queue_name, actor_name, job_id = RUN_QUEUE, RUN_ACTOR, run_id
+            case IngestionJob(document_id):
+                queue_name, actor_name, job_id = INGESTION_QUEUE, INGESTION_ACTOR, document_id
+
         message = dramatiq.Message(
-            queue_name=RUN_QUEUE,
-            actor_name=RUN_ACTOR,
-            args=(str(job.run_id),),
+            queue_name=queue_name,
+            actor_name=actor_name,
+            args=(str(job_id),),
             kwargs={},
             options={},
         )
@@ -62,25 +71,31 @@ class RunExecutor(Protocol):
         ...
 
 
+class DocumentIngester(Protocol):
+    """Does the work of an ingestion job."""
+
+    async def ingest_document(self, document_id: UUID) -> None:
+        """Read a document, or hand it over within a second if the call is cancelled."""
+        ...
+
+
 class WorkerBootError(MiddlewareError):
     """The worker could not open what its jobs need, so its process must end."""
 
 
-class RunExecutorLifespan(Middleware):
+class ExecutorLifespan[ExecutorT](Middleware):
     """
-    Keeps a run executor open while a worker runs.
+    Keeps the object that does the work of a worker open while the worker runs.
 
     This middleware must come after `AsyncIO` and before `ShutdownNotifications`.
     """
 
-    executor: RunExecutor
+    executor: ExecutorT
 
     is_stopping: bool = False
     """Whether the worker is shutting down."""
 
-    def __init__(
-        self, open_executor: Callable[[], AbstractAsyncContextManager[RunExecutor]]
-    ) -> None:
+    def __init__(self, open_executor: Callable[[], AbstractAsyncContextManager[ExecutorT]]) -> None:
         self._open_executor = open_executor
 
     def before_worker_boot(self, broker: dramatiq.Broker, worker: dramatiq.Worker) -> None:
@@ -95,9 +110,9 @@ class RunExecutorLifespan(Middleware):
             self.executor = loop_thread.run_coroutine(self._context.__aenter__())
         except Exception as error:
             loop_thread.stop()
-            raise WorkerBootError("The run executor could not be opened") from error
+            raise WorkerBootError("The connections of the worker could not be opened") from error
 
-        logger.info("Worker is ready for runs")
+        logger.info("Worker is ready for jobs")
 
     def before_worker_shutdown(self, broker: dramatiq.Broker, worker: dramatiq.Worker) -> None:
         self.is_stopping = True
@@ -122,7 +137,7 @@ def serve_run_jobs(
     """
 
     job_queue = DramatiqJobQueue(broker)
-    lifespan = RunExecutorLifespan(open_executor)
+    lifespan = ExecutorLifespan(open_executor)
     broker.add_middleware(lifespan, after=AsyncIO)
 
     @dramatiq.actor(
@@ -130,7 +145,7 @@ def serve_run_jobs(
         actor_name=RUN_ACTOR,
         queue_name=RUN_QUEUE,
         max_retries=0,
-        time_limit=RUN_JOB_TIME_LIMIT.total_seconds() * 1000,
+        time_limit=JOB_TIME_LIMIT.total_seconds() * 1000,
         notify_shutdown=True,
         throws=Shutdown,
     )
@@ -144,3 +159,47 @@ def serve_run_jobs(
         except Exception as error:
             stack = "".join(traceback.format_tb(error.__traceback__))
             logger.error("Run %s crashed with %s\n%s", run_id, type(error).__name__, stack)
+
+
+def serve_ingestion_jobs(
+    broker: RedisBroker,
+    open_ingester: Callable[[], AbstractAsyncContextManager[DocumentIngester]],
+) -> None:
+    """
+    Register the function that workers call for every ingestion job in the queue.
+
+    Call this once per process, before the worker starts.
+
+    Args:
+        broker: The queue that the jobs come from.
+        open_ingester: Opens the ingester that a worker uses for all its jobs.
+    """
+
+    job_queue = DramatiqJobQueue(broker)
+    lifespan = ExecutorLifespan(open_ingester)
+    broker.add_middleware(lifespan, after=AsyncIO)
+
+    @dramatiq.actor(
+        broker=broker,
+        actor_name=INGESTION_ACTOR,
+        queue_name=INGESTION_QUEUE,
+        max_retries=0,
+        time_limit=JOB_TIME_LIMIT.total_seconds() * 1000,
+        notify_shutdown=True,
+        throws=Shutdown,
+    )
+    async def execute_ingestion_job(document_id: str) -> None:
+        if lifespan.is_stopping:
+            await job_queue.enqueue(IngestionJob(document_id=UUID(document_id)))
+            return
+
+        try:
+            await lifespan.executor.ingest_document(UUID(document_id))
+        except Exception as error:
+            stack = "".join(traceback.format_tb(error.__traceback__))
+            logger.error(
+                "Ingestion of document %s crashed with %s\n%s",
+                document_id,
+                type(error).__name__,
+                stack,
+            )

@@ -40,7 +40,7 @@ Every command block starts from the repository root.
 
 ### Start
 
-In a Rex terminal, one script starts everything in a new tab with four panes:
+In a Rex terminal, one script starts everything in a new tab with five panes:
 
 ```bash
 ./scripts/dev.sh
@@ -52,7 +52,7 @@ Without Rex, start the services:
 docker compose up --detach --wait
 ```
 
-Then start these four processes, each in its own terminal. **All four must be running**, or questions are not answered.
+Then start these five processes, each in its own terminal. **All five must be running**, or questions are not answered and documents are not read.
 
 1. The API saves questions and streams answers to the browser.
 
@@ -72,7 +72,13 @@ Then start these four processes, each in its own terminal. **All four must be ru
     cd backend && uv run dramatiq serch.cmd.worker --processes 1 --threads 8
     ```
 
-4. The client is the website.
+4. The ingestion worker reads uploaded documents, one at a time. It needs up to 4 GB of memory, and the first start downloads about 500 MB of models.
+
+    ```bash
+    cd backend && uv run dramatiq serch.cmd.ingestion_worker --processes 1 --threads 1
+    ```
+
+5. The client is the website.
 
     ```bash
     cd client && pnpm dev
@@ -90,12 +96,12 @@ Every question costs money at [OpenRouter](https://openrouter.ai), usually well 
 
 ### After a change
 
-- The API and the client reload changed code. The relay and the worker do not, so restart them. In their panes, press `Ctrl+C`, then the up arrow and Return.
+- The API and the client reload changed code. The relay and the two workers do not, so restart them. In their panes, press `Ctrl+C` once, wait a few seconds, then press the up arrow and Return.
 - After pulling, run `./backend/scripts/migrate.sh` from the repository root and `pnpm install` from `client/`.
 
 ### Stop
 
-Press `Ctrl+C` in each of the four terminals, then stop the services. Your data is kept.
+Press `Ctrl+C` once in each of the five terminals, then stop the services. Your data is kept.
 
 ```bash
 docker compose stop
@@ -103,17 +109,19 @@ docker compose stop
 
 ### When something does not work
 
-| Problem                             | What to do                                                                                            |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| A chat stays on "Starting"          | Start the relay and the worker. The question is saved, so you do not need to send it again.           |
-| No login code arrives               | Look at <http://localhost:8025>. If the page does not open, start the services.                       |
-| A process reports a missing setting | Compare `backend/.env` with `backend/.env.example`.                                                   |
-| A process cannot connect            | Run `docker compose ps`. Every service must be healthy.                                               |
-| A table or column does not exist    | Run `./backend/scripts/migrate.sh`. If that does not help, [reset the database](#reset-the-database). |
+| Problem                                  | What to do                                                                                                           |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| A chat stays on "Starting"               | Start the relay and the worker. The question is saved, so you do not need to send it again.                          |
+| A document stays on "Waiting to be read" | Start the relay and the ingestion worker.                                                                            |
+| A worker does not stop                   | This happens if you press `Ctrl+C` twice. Close its terminal, or end it with `kill -9`. Its work is picked up again. |
+| No login code arrives                    | Look at <http://localhost:8025>. If the page does not open, start the services.                                      |
+| A process reports a missing setting      | Compare `backend/.env` with `backend/.env.example`.                                                                  |
+| A process cannot connect                 | Run `docker compose ps`. Every service must be healthy.                                                              |
+| A table or column does not exist         | Run `./backend/scripts/migrate.sh`. If that does not help, [reset the database](#reset-the-database).                |
 
 ### Reset the database
 
-This deletes all local data in Postgres and Redis, and all stored files. Stop the API, the relay and the worker first.
+This deletes all local data in Postgres and Redis, and all stored files. Stop the API, the relay and the workers first.
 
 ```bash
 docker compose down --volumes
@@ -121,11 +129,11 @@ docker compose up --detach --wait
 ./backend/scripts/migrate.sh
 ```
 
-Start the three again and log in with a new code.
+Start them again and log in with a new code.
 
 ### Ask an agent from the terminal
 
-This needs only `backend/.env`, not the services or the four processes.
+This needs only `backend/.env`, not the services or the five processes.
 
 ```bash
 cd backend && uv run scripts/ask.py "What is a transformer?"

@@ -110,6 +110,7 @@ def format_document(document: Document) -> dict[str, Any]:
         "file_name": document.file_name,
         "size_bytes": document.size_bytes,
         "status": document.status,
+        "error_code": document.error_code,
         "created_at": document.created_at.isoformat(),
     }
 

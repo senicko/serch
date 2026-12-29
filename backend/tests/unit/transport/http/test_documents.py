@@ -10,7 +10,7 @@ from serch.domain.projects.models import Document
 from tests.unit.support.problems import assert_problem
 
 DOCUMENT = Document(
-    uuid4(), uuid4(), "paper.pdf", 9, "uploading", datetime(2026, 12, 28, tzinfo=UTC)
+    uuid4(), uuid4(), "paper.pdf", 9, "uploading", None, datetime(2026, 12, 28, tzinfo=UTC)
 )
 DOCUMENTS = f"/projects/{DOCUMENT.project_id}/documents"
 BODY = {

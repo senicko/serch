@@ -6,7 +6,7 @@ This is the guide to the code that exists. It follows one question through the s
 
 A question can take minutes to answer. During that time the browser may reload, the network may drop, and any of our processes may restart. So the work on a question does not belong to the web request that asked it. It is a **run**, a row in Postgres, and a separate worker process works on it.
 
-Four processes take part:
+Four processes take part. A fifth, the [ingestion worker](../backend/src/serch/cmd/ingestion_worker.py), reads uploaded documents and is described in [the architecture plan](architecture.md#block-6-document-ingestion):
 
 ```mermaid
 flowchart LR
@@ -30,12 +30,12 @@ flowchart LR
     api -->|"events over SSE"| browser
 ```
 
-| Process | Starts from                                     | Job                                                |
-| ------- | ----------------------------------------------- | -------------------------------------------------- |
-| API     | [server.py](../backend/src/serch/cmd/server.py) | Accept questions, send events to browsers          |
-| Relay   | [relay.py](../backend/src/serch/cmd/relay.py)   | Move jobs to the queue, rescue runs that got stuck |
-| Worker  | [worker.py](../backend/src/serch/cmd/worker.py) | Run the agents                                     |
-| Client  | [main.tsx](../client/src/main.tsx)              | Show the chat                                      |
+| Process | Starts from                                     | Job                                                              |
+| ------- | ----------------------------------------------- | ---------------------------------------------------------------- |
+| API     | [server.py](../backend/src/serch/cmd/server.py) | Accept questions, send events to browsers                        |
+| Relay   | [relay.py](../backend/src/serch/cmd/relay.py)   | Move jobs to the queue, rescue runs and documents that got stuck |
+| Worker  | [worker.py](../backend/src/serch/cmd/worker.py) | Run the agents                                                   |
+| Client  | [main.tsx](../client/src/main.tsx)              | Show the chat                                                    |
 
 Postgres decides what is true. Redis only carries jobs and live events. If Redis loses everything, no question and no answer is lost.
 
@@ -153,7 +153,7 @@ backend/src/serch/
     queue/                Dramatiq
     llm/                  the model
   transport/http/runs.py  the four routes
-  cmd/                    entry points: server.py, relay.py, worker.py
+  cmd/                    entry points: server.py, relay.py, worker.py, ingestion_worker.py
 
 client/src/
   integrations/agent/     the connection to a run
@@ -176,7 +176,7 @@ The body of the first POST is AG-UI's `RunAgentInput`. Only the last message, th
 
 ## Limits you should know
 
-- **Documents are not read yet.** They can be uploaded, but researchers know only what the model knows. The prompts tell them so, but a model can still state wrong facts with confidence.
+- **Researchers cannot use documents yet.** Documents are read and split into chunks, but researchers know only what the model knows. The prompts tell them so, but a model can still state wrong facts with confidence.
 - **A cancelled or failed run cannot be continued.** The checkpoints are there, the route and the button are not. Ask again instead.
 - **Long chats are sent to the model in full.** Nothing shortens the history yet.
 - **Cost is limited only by the number of calls.** Tokens are not counted or stored.

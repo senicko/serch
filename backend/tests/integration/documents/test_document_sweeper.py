@@ -54,7 +54,7 @@ async def test_file_outlives_its_document_until_no_upload_can_bring_it_back(
     assert await file_storage.read(key) == PDF
 
     await let_deletions_wait(pool, timedelta(minutes=2))
-    assert await sweeper.delete_unneeded_files() == 1
+    assert await sweeper.delete_unneeded_files() == 3
     assert await list_file_deletions(pool) == []
 
     with pytest.raises(StoredFileNotFoundError):
@@ -81,7 +81,11 @@ async def test_only_uploads_without_a_file_for_a_day_are_deleted(
     await create_sweeper(file_storage).delete_abandoned_uploads()
 
     assert {str(row[0]) for row in await read_document_rows(pool)} == {uploaded_id, recent["id"]}
-    assert await list_file_deletions(pool) == [f"documents/{abandoned['id']}/original.pdf"]
+    assert await list_file_deletions(pool) == [
+        f"documents/{abandoned['id']}/chunks.json",
+        f"documents/{abandoned['id']}/original.pdf",
+        f"documents/{abandoned['id']}/parsed.json",
+    ]
 
 
 async def test_files_are_not_forgotten_while_the_storage_is_unavailable(

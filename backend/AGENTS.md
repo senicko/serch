@@ -5,7 +5,7 @@ Run these from `backend/`.
 - `uv run ruff format`, `uv run ruff check`, `uv run ty check` and `uv run lint-imports`.
 - `uv run pytest tests/unit` needs no services. `uv run pytest` runs all tests and needs `docker compose up --detach --wait`.
 - After you add a migration, run `./scripts/migrate.sh` and commit `db/schema.sql` with it. CI fails if they differ.
-- The relay and the worker do not reload changed code. Restart them.
+- The relay and the two workers do not reload changed code. Restart them.
 
 # Naming
 

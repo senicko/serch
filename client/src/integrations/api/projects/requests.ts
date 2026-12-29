@@ -10,6 +10,7 @@ export type DocumentStatus =
   | "uploading"
   | "queued"
   | "processing"
+  | "parsed"
   | "searchable"
   | "complete"
   | "failed";
@@ -20,6 +21,8 @@ export interface ProjectDocument {
   file_name: string;
   size_bytes: number;
   status: DocumentStatus;
+  /** Why the ingestion failed, or null if it did not. */
+  error_code: string | null;
   created_at: string;
 }
 

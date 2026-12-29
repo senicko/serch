@@ -6,9 +6,11 @@ from serch.application.documents.files import (
     FILE_DELETION_DELAY,
     UPLOAD_LINK_LIFETIME,
     get_original_key,
+    list_document_keys,
 )
 from serch.application.documents.ports import DocumentUnitOfWork
 from serch.application.files.ports import FileStorage, UploadLink
+from serch.application.outbox.ports import IngestionJob
 from serch.domain.files.errors import StoredFileNotFoundError
 from serch.domain.projects.errors import (
     DocumentNotFoundError,
@@ -95,13 +97,16 @@ class DocumentService:
 
         async with self.unit_of_work() as uow:
             queued_document = await uow.document_repo.finish_upload(user_id, document_id)
-            await uow.commit()
+
+            if queued_document is not None:
+                await uow.outbox_repo.add_message(IngestionJob(document_id))
+                await uow.commit()
 
         return queued_document or await self._get_document(user_id, document_id)
 
     async def delete_document(self, user_id: UUID, document_id: UUID) -> None:
         """
-        Delete a document now and its file later.
+        Delete a document now and its files later.
 
         Raises:
             DocumentNotFoundError: The user has no such document.
@@ -111,9 +116,9 @@ class DocumentService:
             if not await uow.document_repo.delete_document(user_id, document_id):
                 raise DocumentNotFoundError
 
-            await uow.file_deletion_repo.add_deletion(
-                get_original_key(document_id), FILE_DELETION_DELAY
-            )
+            for key in list_document_keys(document_id):
+                await uow.file_deletion_repo.add_deletion(key, FILE_DELETION_DELAY)
+
             await uow.commit()
 
     async def _get_document(self, user_id: UUID, document_id: UUID) -> Document:

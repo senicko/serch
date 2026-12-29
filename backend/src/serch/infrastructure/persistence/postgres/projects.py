@@ -77,6 +77,7 @@ class PostgresProjectRepo:
             documents.file_name,
             documents.size_bytes,
             documents.status,
+            documents.error_code,
             documents.created_at
         FROM documents JOIN projects ON projects.id = documents.project_id
         WHERE documents.project_id = %s AND projects.user_id = %s

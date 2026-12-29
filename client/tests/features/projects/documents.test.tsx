@@ -17,6 +17,7 @@ const DOCUMENT: ProjectDocument = {
   file_name: "paper.pdf",
   size_bytes: 8,
   status: "uploading",
+  error_code: null,
   created_at: "2026-12-28T12:30:00+00:00",
 };
 
@@ -74,7 +75,7 @@ test("a chosen file is described to the API, sent to the storage and queued", as
 
   await chooseFile(PDF);
 
-  expect(await screen.findByText("Queued")).toBeTruthy();
+  expect(await screen.findByText("Waiting to be read")).toBeTruthy();
   expect(listChanges()).toMatchObject([
     {
       route: START,
@@ -105,7 +106,7 @@ test("a file that the storage refuses is not reported as sent and can be sent ag
   answers[SEND] = () => new Response();
   await chooseFile(PDF);
 
-  expect(await screen.findByText("Queued")).toBeTruthy();
+  expect(await screen.findByText("Waiting to be read")).toBeTruthy();
 });
 
 test("a file that is too large is refused before anything is sent", async () => {
@@ -144,7 +145,7 @@ test("a document is deleted once the user confirms it", async () => {
   const { user, chooseFile } = await openDocuments();
 
   await chooseFile(PDF);
-  await screen.findByText("Queued");
+  await screen.findByText("Waiting to be read");
   await user.click(
     screen.getByRole("button", { name: "Delete the document paper.pdf" })
   );
@@ -156,4 +157,30 @@ test("a document is deleted once the user confirms it", async () => {
   expect(await screen.findByText("No documents yet")).toBeTruthy();
   await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   expect(listChanges().at(-1)?.route).toBe(DELETE);
+});
+
+test("the page follows a document until it is read", async () => {
+  const { answers } = stubDocumentApi();
+  let status: ProjectDocument["status"] = "processing";
+
+  answers["GET /projects/attention/documents"] = () =>
+    answerJson({ documents: [{ ...DOCUMENT, status }] });
+  await openDocuments();
+  expect(await screen.findByText("Reading…")).toBeTruthy();
+
+  status = "parsed";
+
+  expect(await screen.findByText("Read, not searchable yet")).toBeTruthy();
+});
+
+test("a document that could not be read says why", async () => {
+  const { answers } = stubDocumentApi();
+
+  answers["GET /projects/attention/documents"] = () =>
+    answerJson({
+      documents: [{ ...DOCUMENT, status: "failed", error_code: "no-text" }],
+    });
+  await openDocuments();
+
+  expect(await screen.findByText(/contains only images/)).toBeTruthy();
 });

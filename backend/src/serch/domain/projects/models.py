@@ -4,7 +4,10 @@ from typing import Literal
 from uuid import UUID
 
 type DocumentStatus = Literal[
-    "uploading", "queued", "processing", "searchable", "complete", "failed"
+    "uploading", "queued", "processing", "parsed", "searchable", "complete", "failed"
+]
+type DocumentErrorCode = Literal[
+    "unreadable-document", "no-text", "parsing-timed-out", "too-many-attempts"
 ]
 type MessageRole = Literal["user", "assistant"]
 
@@ -33,6 +36,8 @@ class Document:
     file_name: str
     size_bytes: int
     status: DocumentStatus
+    error_code: DocumentErrorCode | None
+    """Why the ingestion failed, or None if it did not."""
     created_at: datetime
 
 

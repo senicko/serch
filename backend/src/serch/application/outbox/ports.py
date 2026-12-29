@@ -14,17 +14,27 @@ class RunJob:
 
 
 @dataclass(frozen=True)
+class IngestionJob:
+    """A job in which a worker claims a document and reads it."""
+
+    document_id: UUID
+
+
+type Job = RunJob | IngestionJob
+
+
+@dataclass(frozen=True)
 class OutboxMessage:
     """A stored job that is not known to be in the queue yet."""
 
     id: UUID
-    job: RunJob
+    job: Job
 
 
 class OutboxRepo(Protocol):
     """Reads and changes the jobs that wait to be added to the queue."""
 
-    async def add_message(self, job: RunJob) -> None:
+    async def add_message(self, job: Job) -> None:
         """Store a job that is delivered at least once after the transaction is committed."""
         ...
 
@@ -67,7 +77,7 @@ class OutboxUnitOfWork(Protocol):
 class JobQueue(Protocol):
     """Queue from which workers take their jobs."""
 
-    async def enqueue(self, job: RunJob) -> None:
+    async def enqueue(self, job: Job) -> None:
         """
         Add a job to the queue.
 

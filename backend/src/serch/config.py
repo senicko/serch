@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     """How many Postgres connections one worker process may open, without those for checkpoints."""
     worker_checkpoint_pool_size: int = Field(default=4, ge=1)
     """How many more Postgres connections one worker process may open to save checkpoints."""
+    ingestion_database_pool_size: int = Field(default=2, ge=1)
+    """How many Postgres connections one ingestion worker process may open."""
     relay_database_pool_size: int = Field(default=3, ge=1)
     """How many Postgres connections one relay may open to deliver messages and sweep runs."""
 

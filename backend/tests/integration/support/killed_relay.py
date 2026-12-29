@@ -6,7 +6,7 @@ import signal
 
 from psycopg_pool import AsyncConnectionPool
 
-from serch.application.outbox.ports import RunJob
+from serch.application.outbox.ports import Job
 from serch.application.outbox.service import OutboxService
 from serch.config import Settings
 from serch.infrastructure.persistence.postgres.outbox import PostgresOutboxUnitOfWork
@@ -14,7 +14,7 @@ from serch.infrastructure.queue.dramatiq import DramatiqJobQueue, create_redis_b
 
 
 class KillingJobQueue(DramatiqJobQueue):
-    async def enqueue(self, job: RunJob) -> None:
+    async def enqueue(self, job: Job) -> None:
         await super().enqueue(job)
         os.kill(os.getpid(), signal.SIGKILL)
 

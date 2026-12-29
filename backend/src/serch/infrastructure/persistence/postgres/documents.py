@@ -7,6 +7,7 @@ from psycopg import AsyncConnection
 from psycopg.rows import class_row, scalar_row
 
 from serch.domain.projects.models import Document
+from serch.infrastructure.persistence.postgres.outbox import PostgresOutboxRepo
 from serch.infrastructure.persistence.postgres.unit_of_work import UnitOfWork
 
 
@@ -28,7 +29,7 @@ class PostgresDocumentRepo:
             size_bytes = excluded.size_bytes,
             created_at = excluded.created_at
         WHERE documents.status = 'uploading'
-        RETURNING id, project_id, file_name, size_bytes, status, created_at
+        RETURNING id, project_id, file_name, size_bytes, status, error_code, created_at
         """
 
         async with self._connection.cursor(row_factory=class_row(Document)) as cursor:
@@ -44,6 +45,7 @@ class PostgresDocumentRepo:
             documents.file_name,
             documents.size_bytes,
             documents.status,
+            documents.error_code,
             documents.created_at
         FROM documents JOIN projects ON projects.id = documents.project_id
         WHERE documents.id = %s AND projects.user_id = %s
@@ -64,6 +66,7 @@ class PostgresDocumentRepo:
             documents.file_name,
             documents.size_bytes,
             documents.status,
+            documents.error_code,
             documents.created_at
         FROM documents JOIN projects ON projects.id = documents.project_id
         WHERE documents.project_id = %s AND documents.sha256 = %s AND projects.user_id = %s
@@ -76,7 +79,7 @@ class PostgresDocumentRepo:
 
     async def finish_upload(self, user_id: UUID, document_id: UUID) -> Document | None:
         sql = """
-        UPDATE documents SET status = 'queued'
+        UPDATE documents SET status = 'queued', enqueued_at = now()
         FROM projects
         WHERE projects.id = documents.project_id
             AND documents.id = %s
@@ -88,6 +91,7 @@ class PostgresDocumentRepo:
             documents.file_name,
             documents.size_bytes,
             documents.status,
+            documents.error_code,
             documents.created_at
         """
 
@@ -150,9 +154,11 @@ class PostgresFileDeletionRepo:
 class PostgresDocumentUnitOfWork(UnitOfWork):
     document_repo: PostgresDocumentRepo
     file_deletion_repo: PostgresFileDeletionRepo
+    outbox_repo: PostgresOutboxRepo
 
     async def __aenter__(self) -> Self:
         await super().__aenter__()
         self.document_repo = PostgresDocumentRepo(self.connection)
         self.file_deletion_repo = PostgresFileDeletionRepo(self.connection)
+        self.outbox_repo = PostgresOutboxRepo(self.connection)
         return self
