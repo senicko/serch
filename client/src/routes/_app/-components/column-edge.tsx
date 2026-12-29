@@ -63,7 +63,7 @@ function CollapsedEdge({ label, pointerY }: CollapsedEdgeProps) {
   return (
     <span
       aria-hidden
-      className="pointer-events-none absolute inset-y-0 left-0 w-24 bg-linear-to-r from-ring/45 to-transparent opacity-0 transition-opacity duration-150 group-hover/edge:opacity-100 group-focus-visible/edge:opacity-100 group-data-[separator=active]/edge:opacity-100 in-data-beside-edge:-left-1.25 pointer-coarse:opacity-40 pointer-coarse:in-data-beside-edge:-left-3.5"
+      className="pointer-events-none absolute inset-y-0 left-0 w-24 bg-linear-to-r from-ring/30 to-transparent opacity-0 transition-opacity duration-150 group-hover/edge:opacity-100 group-focus-visible/edge:opacity-100 group-data-[separator=active]/edge:opacity-100 in-data-beside-edge:-left-1.25 pointer-coarse:opacity-40 pointer-coarse:in-data-beside-edge:-left-3.5"
     >
       <span
         className="absolute left-3 flex w-max max-w-48 -translate-y-1/2 items-center gap-1 rounded-md border bg-popover py-1 pr-2 pl-1.5 text-xs text-popover-foreground shadow-md"
