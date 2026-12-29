@@ -12,7 +12,7 @@
 
   /* Fades out into the content. The middle of the fade is low, so that it starts softly behind the title. */
   padding-inline: var(--side);
-  background: linear-gradient(var(--background) 45%, 85%, transparent)
+  background: linear-gradient(var(--background) 55%, 88%, transparent)
     content-box;
 
   /* The tab, and the bar on both sides of it. */
