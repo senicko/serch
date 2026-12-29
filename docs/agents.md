@@ -43,6 +43,7 @@ A researcher is a tool call. The coordinator's `research` tool runs another agen
 
 - Several `research` calls in one turn run in parallel, and each researcher has checkpoints of its own.
 - A researcher sees only its question, not the chat. Its reading does not fill the context of the coordinator.
+- The coordinator answers from the findings and keeps their citations. Its prompt tells it to read again only if findings contradict each other or leave something out.
 - A researcher has the document and date tools, but cannot start other researchers.
 
 ## Limits and errors

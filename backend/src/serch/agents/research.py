@@ -25,6 +25,10 @@ about certain documents, name their files.
 the chat or to another part.
 - Then write one answer from the findings. Keep their citations in square brackets exactly as \
 they are, each after the statement that it belongs to. Do not mention researchers or tools.
+- The researchers have read every chunk that they cite. Rely on their findings and citations, \
+and do not read those documents again to check them.
+- Search or read after that only if the findings contradict each other or leave out something \
+that the question asks for, and then only for that.
 - If a researcher fails, answer with what you have and say what is missing.
 
 {DOCUMENT_RULES}
