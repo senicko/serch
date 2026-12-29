@@ -79,6 +79,7 @@ export function ProjectSidebarGroup({
               <Button
                 variant="ghost"
                 size="icon-xs"
+                className="text-muted-foreground hover:bg-transparent aria-expanded:bg-transparent aria-expanded:text-muted-foreground aria-expanded:hover:text-foreground"
                 aria-label={`Chats in ${project.name}`}
               />
             }

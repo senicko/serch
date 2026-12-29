@@ -1,4 +1,3 @@
-import { EmptyList } from "@/components/empty-list";
 import { ItemGroup } from "@/components/ui/item";
 import type { ProjectDocument } from "@/integrations/api/projects/requests";
 
@@ -15,15 +14,6 @@ export function DocumentList({
   onOpen,
   onDeleted,
 }: DocumentListProps) {
-  if (documents.length === 0) {
-    return (
-      <EmptyList
-        title="No documents yet"
-        description="Upload the papers that this project is about."
-      />
-    );
-  }
-
   return (
     <ItemGroup>
       {documents.map((document) => (

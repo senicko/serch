@@ -64,9 +64,14 @@ function stubDocumentApi() {
 
 async function openDocuments() {
   const { user } = openApp("/projects/attention");
-  const input = await screen.findByLabelText("PDF file");
 
-  return { user, chooseFile: (file: File) => user.upload(input, file) };
+  await screen.findByLabelText("PDF file");
+
+  return {
+    user,
+    chooseFile: (file: File) =>
+      user.upload(screen.getByLabelText("PDF file"), file),
+  };
 }
 
 test("a chosen file is described to the API, sent to the storage and queued", async () => {
