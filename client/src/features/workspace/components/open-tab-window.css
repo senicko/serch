@@ -1,3 +1,19 @@
+/* The fade of the content below the title. It starts in the tab and ends below the bar, which makes it soft. */
+.open-tab-window,
+.open-tab-content {
+  --half-faded: color-mix(in srgb, var(--background) 65%, transparent);
+}
+
+.open-tab-content::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  height: calc(var(--spacing) * 6);
+  background: linear-gradient(var(--half-faded), 40%, transparent);
+  pointer-events: none;
+}
+
 /*
  * The open tab paints the bar around itself with shadows, which leave out the box that casts them. So
  * the tab stays a hole, and its content shows through. A shadow also never makes the list of tabs scroll.
@@ -10,13 +26,8 @@
   --bend-size: 7px;
   --side: calc(var(--spacing) * 1.5);
 
-  /* Fades out into the content, softly at first. The panel below continues from the last color. */
   padding-inline: var(--side);
-  background: linear-gradient(
-      var(--background) 55%,
-      85%,
-      color-mix(in srgb, var(--background) 35%, transparent)
-    )
+  background: linear-gradient(var(--background) 65%, 88%, var(--half-faded))
     content-box;
 
   /* The tab, and the bar on both sides of it. */
