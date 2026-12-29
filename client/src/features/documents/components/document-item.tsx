@@ -1,16 +1,9 @@
 import { useState } from "react";
-import { Trash2Icon } from "lucide-react";
+import { FileTextIcon, Trash2Icon } from "lucide-react";
 
 import { DeleteDialog } from "@/components/delete-dialog";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemTitle,
-} from "@/components/ui/item";
 import type {
   DocumentStatus,
   ProjectDocument,
@@ -42,7 +35,7 @@ interface DocumentItemProps {
   onDeleted: () => void;
 }
 
-/** A document in a list, which can be opened and deleted. */
+/** A row for a document in a list, which can be opened and deleted. */
 export function DocumentItem({
   document,
   onOpen,
@@ -52,38 +45,44 @@ export function DocumentItem({
   const deleteDocumentMutation = useDeleteDocumentMutation(document, onDeleted);
 
   return (
-    <Item role="listitem" variant="outline">
-      <ItemContent>
-        <ItemTitle title={document.file_name}>
-          <button
-            type="button"
-            className="text-left wrap-anywhere underline-offset-4 outline-none focus-visible:underline enabled:hover:underline"
-            // The file storage has the file only after the upload.
-            disabled={document.status === "uploading"}
-            onClick={onOpen}
-          >
-            {document.file_name}
-          </button>
-        </ItemTitle>
-        {document.status === "failed" ? (
-          <FieldError>
-            {FAILURE_MESSAGES[document.error_code ?? ""] ??
-              DEFAULT_FAILURE_MESSAGE}
-          </FieldError>
-        ) : (
-          <ItemDescription>{STATUS_LABELS[document.status]}</ItemDescription>
-        )}
-      </ItemContent>
-      <ItemActions>
-        <Button
-          size="icon-sm"
-          variant="ghost"
-          aria-label={`Delete the document ${document.file_name}`}
-          onClick={() => setIsDeleting(true)}
+    <li className="group/document relative rounded-md px-2 text-sm hover:bg-accent has-focus-visible:bg-accent">
+      <div className="flex h-7 items-center gap-1.5">
+        <FileTextIcon className="size-3.5 shrink-0 text-muted-foreground" />
+        <button
+          type="button"
+          title={document.file_name}
+          // The pseudo-element makes the whole row clickable.
+          className="min-w-0 flex-1 truncate text-left outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-ring/50 focus-visible:after:ring-inset disabled:text-muted-foreground"
+          // The file storage has the file only after the upload.
+          disabled={document.status === "uploading"}
+          onClick={onOpen}
         >
-          <Trash2Icon />
-        </Button>
-      </ItemActions>
+          {document.file_name}
+        </button>
+        {/* The button takes the place of the status, except on touch screens, which show both. */}
+        <div className="grid shrink-0 items-center justify-items-end *:[grid-area:1/1] pointer-coarse:flex pointer-coarse:gap-1">
+          {document.status !== "failed" && (
+            <span className="text-xs text-muted-foreground pointer-fine:group-hover/document:opacity-0 pointer-fine:group-has-focus-visible/document:opacity-0">
+              {STATUS_LABELS[document.status]}
+            </span>
+          )}
+          <Button
+            size="icon-xs"
+            variant="ghost"
+            className="relative -mr-1.5 opacity-0 group-hover/document:opacity-100 group-has-focus-visible/document:opacity-100 hover:bg-border pointer-coarse:opacity-100"
+            aria-label={`Delete the document ${document.file_name}`}
+            onClick={() => setIsDeleting(true)}
+          >
+            <Trash2Icon />
+          </Button>
+        </div>
+      </div>
+      {document.status === "failed" && (
+        <FieldError className="pr-6 pb-1.5 pl-5 text-xs">
+          {FAILURE_MESSAGES[document.error_code ?? ""] ??
+            DEFAULT_FAILURE_MESSAGE}
+        </FieldError>
+      )}
       <DeleteDialog
         title="Delete this document?"
         description="Its file is deleted too. This cannot be undone."
@@ -91,6 +90,6 @@ export function DocumentItem({
         isOpen={isDeleting}
         onOpenChange={setIsDeleting}
       />
-    </Item>
+    </li>
   );
 }

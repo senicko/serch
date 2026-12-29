@@ -29,6 +29,8 @@ export interface TextStep extends StepFields {
 
 export interface ToolCallStep extends StepFields {
   type: "tool-call";
+  /** The message of the model that contains the call. */
+  messageId?: string;
   name: string;
   /** The arguments as the model wrote them, usually JSON. */
   input: string;
@@ -39,6 +41,8 @@ export interface ToolCallStep extends StepFields {
 /** A researcher, in the place and with the ID of the tool call that started it. */
 export interface ResearcherStep extends StepFields {
   type: "researcher";
+  /** The message of the model that started the researcher, the same for all that work in parallel. */
+  messageId?: string;
   subagentRunId: string;
   question: string;
   steps: Step[];
@@ -47,6 +51,13 @@ export interface ResearcherStep extends StepFields {
 }
 
 export type Step = ThinkingStep | TextStep | ToolCallStep | ResearcherStep;
+
+/** The researchers that a model started with one message, so that they work in parallel. */
+export interface ResearcherGroup {
+  type: "researcher-group";
+  id: string;
+  researchers: ResearcherStep[];
+}
 
 /** What the events of a run have told so far. */
 export interface RunActivity {
@@ -123,6 +134,40 @@ export function splitAnswer(steps: Step[]): {
     : { steps };
 }
 
+/** Joins researchers that work in parallel into groups, each in the place of its first researcher. */
+export function groupResearchers(
+  steps: Step[]
+): (Exclude<Step, ResearcherStep> | ResearcherGroup)[] {
+  const groups = new Map<string, ResearcherGroup>();
+  const groupedSteps: ReturnType<typeof groupResearchers> = [];
+
+  for (const step of steps) {
+    if (step.type !== "researcher") {
+      groupedSteps.push(step);
+      continue;
+    }
+
+    // A text of the same message already has the ID of the message.
+    const id = `researchers-${step.messageId ?? step.id}`;
+    const group = groups.get(id);
+
+    if (group) {
+      group.researchers.push(step);
+    } else {
+      const newGroup: ResearcherGroup = {
+        type: "researcher-group",
+        id,
+        researchers: [step],
+      };
+
+      groups.set(id, newGroup);
+      groupedSteps.push(newGroup);
+    }
+  }
+
+  return groupedSteps;
+}
+
 function reduceSteps(steps: Step[], event: AGUIEvent): Step[] {
   switch (event.type) {
     case EventType.SUBAGENT_STARTED: {
@@ -133,6 +178,10 @@ function reduceSteps(steps: Step[], event: AGUIEvent): Step[] {
         type: "researcher",
         id,
         status: "running",
+        messageId:
+          earlierStep && "messageId" in earlierStep
+            ? earlierStep.messageId
+            : undefined,
         subagentRunId: event.subagentRunId,
         question: event.description ?? "",
         // After a crash the next attempt goes on where the last one was, without repeating it.
@@ -218,6 +267,7 @@ function reduceOwnSteps(steps: Step[], event: AGUIEvent): Step[] {
         type: "tool-call",
         id: event.toolCallId,
         status: "running",
+        messageId: event.parentMessageId,
         name: event.toolCallName,
         input: "",
       });

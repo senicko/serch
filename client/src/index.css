@@ -69,7 +69,7 @@
   --accent: var(--gray-secondary);
   --accent-foreground: oklch(0.216 0.006 56.043);
   --destructive: oklch(0.45 0.165 18);
-  --selected: var(--gray-primary);
+  --selected: var(--gray-secondary);
   --border: var(--gray-primary);
   --input: var(--gray-primary);
   --ring: oklch(0.709 0.01 56.259);
@@ -133,6 +133,12 @@
   html {
     @apply font-sans;
   }
+}
+
+/* Dialogs and sheets dim the page but do not blur it. Outside of a layer this wins over shadcn. */
+[data-slot$="-overlay"] {
+  @apply bg-black/20;
+  backdrop-filter: none;
 }
 
 /* Syntax colors of the Xcode default light theme. */

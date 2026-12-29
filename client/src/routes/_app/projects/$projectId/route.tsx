@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { Chat } from "@/features/chat/components/chat";
 import { DocumentViewer } from "@/features/documents/components/document-viewer";
 import { ProjectDocuments } from "@/features/documents/components/project-documents";
-import { CreateChatButton } from "@/features/projects/components/create-chat-button";
 import { Workspace } from "@/features/workspace/components/workspace";
 import { useWorkspaceStore } from "@/features/workspace/store/use-workspace-store";
 import type { TabContent } from "@/features/workspace/tabs";
@@ -83,17 +82,14 @@ function ProjectPage() {
       <PageHeader
         title={project.name}
         actions={
-          <>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => openTab(projectId, { kind: "documents" })}
-            >
-              <FolderIcon data-icon="inline-start" />
-              Documents
-            </Button>
-            <CreateChatButton projectId={projectId} />
-          </>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => openTab(projectId, { kind: "documents" })}
+          >
+            <FolderIcon data-icon="inline-start" />
+            Documents
+          </Button>
         }
       />
       {/* The panes scroll inside the space that the top bar leaves. */}

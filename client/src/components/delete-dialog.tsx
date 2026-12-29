@@ -44,7 +44,7 @@ export function DeleteDialog({
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         {error && <FieldError>{error.message}</FieldError>}
-        <AlertDialogFooter>
+        <AlertDialogFooter className="m-0 border-0 bg-transparent p-0">
           <AlertDialogCancel>Keep</AlertDialogCancel>
           <AlertDialogAction
             variant="destructive"

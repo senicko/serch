@@ -1,7 +1,6 @@
 import {
   BrainIcon,
   MessageSquareTextIcon,
-  TelescopeIcon,
   WrenchIcon,
   type LucideIcon,
 } from "lucide-react";
@@ -19,6 +18,7 @@ import {
 } from "@/components/ui/trace";
 
 import {
+  groupResearchers,
   splitAnswer,
   type ResearcherStep,
   type Step,
@@ -28,6 +28,7 @@ import {
   type ToolCallStep,
 } from "../run-activity";
 import { CitedMarkdown } from "./cited-markdown";
+import { ResearcherList } from "./researcher-list";
 
 interface StepListProps {
   steps: Step[];
@@ -39,7 +40,7 @@ interface StepListProps {
 export function StepList({ steps, onToggle }: StepListProps) {
   return (
     <Trace className="gap-3">
-      {steps.map((step) => {
+      {groupResearchers(steps).map((step) => {
         switch (step.type) {
           case "thinking":
             return (
@@ -51,9 +52,16 @@ export function StepList({ steps, onToggle }: StepListProps) {
             return (
               <ToolCallLine key={step.id} step={step} onToggle={onToggle} />
             );
-          case "researcher":
+          case "researcher-group":
             return (
-              <ResearcherLine key={step.id} step={step} onToggle={onToggle} />
+              <ResearcherList
+                key={step.id}
+                researchers={step.researchers}
+                renderDetails={(researcher) => (
+                  <ResearcherDetails step={researcher} onToggle={onToggle} />
+                )}
+                onToggle={onToggle}
+              />
             );
         }
       })}
@@ -83,7 +91,7 @@ function ThinkingLine({ step, onToggle }: StepLineProps<ThinkingStep>) {
     <TraceCollapsible onOpenChange={onToggle}>
       <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
       <TraceCollapsibleContent>
-        <Markdown markdown={step.text} />
+        <Markdown isCompact markdown={step.text} />
       </TraceCollapsibleContent>
     </TraceCollapsible>
   );
@@ -100,7 +108,11 @@ function TextLine({ step, onToggle }: StepLineProps<TextStep>) {
         />
       </TraceCollapsibleTrigger>
       <TraceCollapsibleContent>
-        <CitedMarkdown markdown={step.text} citations={step.citations} />
+        <CitedMarkdown
+          isCompact
+          markdown={step.text}
+          citations={step.citations}
+        />
       </TraceCollapsibleContent>
     </TraceCollapsible>
   );
@@ -142,34 +154,25 @@ function ToolCallLine({ step, onToggle }: StepLineProps<ToolCallStep>) {
   );
 }
 
-const RESEARCHER_VERBS: Record<StepStatus, string> = {
-  running: "Researching",
-  done: "Researched",
-  failed: "Failed to research",
-  stopped: "Stopped researching",
-};
-
-function ResearcherLine({ step, onToggle }: StepLineProps<ResearcherStep>) {
+/** Shows the whole question of a researcher, its steps and its finding. */
+function ResearcherDetails({ step, onToggle }: StepLineProps<ResearcherStep>) {
   const { steps, answer } = splitAnswer(step.steps);
 
   return (
-    <TraceCollapsible onOpenChange={onToggle}>
-      <TraceCollapsibleTrigger>
-        <StepTitle
-          icon={TelescopeIcon}
-          status={step.status}
-          title={`${RESEARCHER_VERBS[step.status]}: ${step.question}`}
+    <>
+      <p className="text-[13px]/5 text-muted-foreground">{step.question}</p>
+      {steps.length > 0 && <StepList steps={steps} onToggle={onToggle} />}
+      {answer && (
+        <CitedMarkdown
+          isCompact
+          markdown={answer.text}
+          citations={answer.citations}
         />
-      </TraceCollapsibleTrigger>
-      <TraceCollapsibleContent keepMounted className="flex flex-col gap-3">
-        <p className="text-sm">{step.question}</p>
-        {steps.length > 0 && <StepList steps={steps} onToggle={onToggle} />}
-        {answer && (
-          <CitedMarkdown markdown={answer.text} citations={answer.citations} />
-        )}
-        {step.error && <p className="text-sm text-destructive">{step.error}</p>}
-      </TraceCollapsibleContent>
-    </TraceCollapsible>
+      )}
+      {step.error && (
+        <p className="text-[13px]/5 text-destructive">{step.error}</p>
+      )}
+    </>
   );
 }
 

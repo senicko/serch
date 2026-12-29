@@ -1,5 +1,6 @@
 import { useRef, type ChangeEvent } from "react";
 import type { UseMutationResult } from "@tanstack/react-query";
+import { UploadIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
@@ -7,11 +8,13 @@ import { Spinner } from "@/components/ui/spinner";
 
 interface UploadDocumentButtonProps {
   uploadMutation: UseMutationResult<unknown, Error, File>;
+  variant: "outline" | "ghost";
 }
 
 /** Lets the user choose a PDF and uploads it. */
 export function UploadDocumentButton({
   uploadMutation,
+  variant,
 }: UploadDocumentButtonProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const { mutate, error, isPending } = uploadMutation;
@@ -39,14 +42,18 @@ export function UploadDocumentButton({
       />
       <Button
         size="sm"
-        variant="outline"
+        variant={variant}
+        // The icon and the label line up with those of the documents below.
+        className="gap-1.5 px-1.75"
         disabled={isPending}
         onClick={() => inputRef.current?.click()}
       >
-        {isPending && <Spinner />}
+        {isPending ? <Spinner /> : <UploadIcon />}
         {isPending ? "Uploading…" : "Upload PDF"}
       </Button>
-      {error && <FieldError className="text-xs">{error.message}</FieldError>}
+      {error && (
+        <FieldError className="px-2 text-xs">{error.message}</FieldError>
+      )}
     </div>
   );
 }

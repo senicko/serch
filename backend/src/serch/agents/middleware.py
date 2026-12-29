@@ -11,10 +11,10 @@ from langchain.agents.middleware import (
 from langchain.tools import ToolException
 from langchain.tools.tool_node import ToolCallRequest
 
-MAX_MODEL_CALLS = 15
+MAX_MODEL_CALLS = 35
 """More than `MAX_TOOL_CALLS`, so that an agent without tools left can still answer."""
 
-MAX_TOOL_CALLS = 10
+MAX_TOOL_CALLS = 30
 
 logger = logging.getLogger(__name__)
 
