@@ -21,6 +21,9 @@ These apply to Python docstrings and JSDoc.
 
 - A comment describes the thing it is attached to. It must make sense in an editor tooltip, where the code around it is not visible.
 - The first sentence says what the thing is or does. Never open with a detail, an edge case or one field: not "`title` is None only if it was left out" on `CreateChatRequest`.
+- Stop after that sentence if you can. Do not follow it with a paragraph about edge cases, mechanisms or reasons.
+- Put what a caller must know into `Args:`, `Returns:` and `Raises:`, or `@param`, `@returns` and `@throws`. Add a separate sentence only for a rule that the caller must follow, such as the order of calls.
+- The docstring of an agent tool is part of the prompt, so write it for the model.
 - Write plain sentences that end with a period. Do not join or list ideas with colons, semicolons, dashes, parentheses or other symbols. Use them only where the format or the meaning needs them, such as `Raises:` entries and code.
 - Put a note about one field on that field, not on its class.
 - Leave the comment out if the name and types already say it, or if it only repeats a check in the code.

@@ -20,7 +20,7 @@ const ERROR_ID = "prompt-error";
 interface PromptFormProps {
   /** The run that has to end before the next question, if there is one. */
   activeRunId: string | undefined;
-  /** Starts a run. Succeeds once the server has accepted the question. */
+  /** Starts a run and succeeds once the server has accepted the question. */
   sendMutation: UseMutationResult<void, Error, string>;
 }
 
@@ -139,10 +139,8 @@ export function PromptForm({ activeRunId, sendMutation }: PromptFormProps) {
 /** The key code of a key press that belongs to an input method. */
 const COMPOSING_KEY_CODE = 229;
 
-/**
- * Whether a key press belongs to an input method, such as Enter to accept a Japanese word.
- * Safari only tells by the key code, because it ends the composition before the key press.
- */
+/** Whether a key press belongs to an input method, such as Enter to accept a Japanese word. */
 function isComposing({ nativeEvent }: KeyboardEvent) {
+  // Safari ends the composition before the key press, so only the key code still tells.
   return nativeEvent.isComposing || nativeEvent.keyCode === COMPOSING_KEY_CODE;
 }

@@ -58,7 +58,7 @@ const createRun = (run: Partial<Run>): Run => ({
   ...run,
 });
 
-/** Opens a chat with the given runs. A new question is answered by `stream`. */
+/** Opens a chat with the given runs, in which `stream` answers new questions. */
 function openChat(runs: Run[] = []) {
   const { answers, requests } = stubWorkspaceApi();
   const stream = createEventStream();

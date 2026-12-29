@@ -10,7 +10,7 @@ import { userEvent } from "@testing-library/user-event";
 import { usePendingLoginStore } from "@/features/auth/store/use-pending-login-store";
 import { queryClient, router } from "@/router";
 
-/** Opens the app at a path with nothing cached. Failed queries are repeated at once. */
+/** Opens the app at a path, with nothing cached and no delay before failed queries are repeated. */
 export function openApp(path: string) {
   queryClient.clear();
   queryClient.setQueryDefaults([], { retryDelay: 0 });

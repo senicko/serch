@@ -30,7 +30,7 @@ async def expire_claims(pool: AsyncConnectionPool) -> None:
 
 
 async def take_queued_jobs(broker: RedisBroker) -> list[UUID]:
-    """Remove all jobs from the queue. Return the run ID of each."""
+    """Remove all jobs from the queue and return the run ID of each."""
 
     def take_all() -> list[UUID]:
         consumer = broker.consume("runs", prefetch=1000, timeout=10)

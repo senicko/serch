@@ -64,12 +64,7 @@ class PostgresOutboxUnitOfWork(UnitOfWork):
 
 
 async def listen_for_outbox_messages(database_url: str, message_added: asyncio.Event) -> None:
-    """
-    Set the event whenever a message is added to the outbox. Runs until it is cancelled.
-
-    Uses a connection of its own and opens a new one when it is lost. The event is also set after
-    connecting, because messages may have been added before.
-    """
+    """Set the event whenever messages may have been added to the outbox, until cancelled."""
 
     sql = "LISTEN outbox_messages"
 

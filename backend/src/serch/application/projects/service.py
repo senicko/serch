@@ -9,11 +9,7 @@ from serch.domain.projects.models import Chat, Document, Project
 
 @dataclass(frozen=True)
 class ProjectService:
-    """
-    Manages the projects of a user and the chats inside them.
-
-    A project or chat that belongs to another user is treated as if it did not exist.
-    """
+    """Manages the projects of a user and the chats inside them."""
 
     unit_of_work: Callable[[], ProjectUnitOfWork]
 
@@ -86,7 +82,7 @@ class ProjectService:
 
     async def create_chat(self, user_id: UUID, project_id: UUID, title: str | None) -> Chat:
         """
-        Create a chat in a project. Without a title, it gets the default one.
+        Create a chat in a project, with the default title if none is given.
 
         Raises:
             ProjectNotFoundError: The user has no such project, or it is being deleted.

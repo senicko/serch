@@ -15,10 +15,7 @@ import { getRunActivity, QUEUED_ACTIVITY, splitAnswer } from "../run-activity";
 import { useLiveRunStore } from "../store/use-live-run-store";
 import { RunSteps } from "./run-steps";
 
-/**
- * Lays an item out even while it is off the screen, where shadcn would guess its height.
- * The scroller needs the real heights to open a long chat at its latest question.
- */
+/** Lays an item out even while it is off the screen, so that the scroller knows its real height. */
 const REAL_HEIGHT = "[content-visibility:visible]";
 
 interface ChatRunProps {
@@ -26,10 +23,7 @@ interface ChatRunProps {
   run: Run;
 }
 
-/**
- * Shows a question with its answer and the steps that led to it.
- * An active run is shown from the live run store, an ended one from the stored data.
- */
+/** Shows a question with its answer and the steps that led to it. */
 export function ChatRun({ chatId, run }: ChatRunProps) {
   /** What the user chose, undefined until then. */
   const [areStepsOpen, setAreStepsOpen] = useState<boolean>();

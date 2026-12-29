@@ -13,7 +13,12 @@ from tests.support.clients import create_client
 async def create_logged_in_client(
     app: ASGIApp, pool: AsyncConnectionPool, email: str
 ) -> tuple[UUID, AsyncClient]:
-    """Create a user with a session. Return the user ID and a client that sends its cookie."""
+    """
+    Create a user with a session.
+
+    Returns:
+        The user ID and a client that sends the session cookie.
+    """
 
     token = f"token of {email}"
 

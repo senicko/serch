@@ -1,7 +1,8 @@
 import { preloadParser } from "react-native-enriched-markdown/lib/module/web/parseMarkdown.js";
 
 /**
- * Loads the parser behind the `Markdown` component, which shows nothing until it is there.
- * Resolves even if loading fails, because the component then tries again.
+ * Loads the parser that the `Markdown` component needs to show anything.
+ *
+ * @returns A promise that resolves even if loading fails.
  */
 export const loadMarkdownParser: () => Promise<void> = preloadParser;

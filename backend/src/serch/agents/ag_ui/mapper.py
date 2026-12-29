@@ -15,12 +15,7 @@ from serch.agents.ag_ui.open_message import OpenMessage
 
 
 class AgUiMapper:
-    """
-    Turns the stream of a graph into AG-UI events, for one attempt of a run.
-
-    It takes the parts of `graph.astream` with `stream_mode="messages"`, `subgraphs=True` and
-    `version="v2"`. The start and the end of the run are not in that stream.
-    """
+    """Turns the stream of a graph into AG-UI events, for one attempt of a run."""
 
     def __init__(self) -> None:
         self._researcher_ids: dict[str, str] = {}
@@ -30,7 +25,13 @@ class AgUiMapper:
         """The message each agent is writing, by subagent run ID. The coordinator's is None."""
 
     def map_part(self, part: MessagesStreamPart) -> list[BaseEvent]:
-        """Return the events for the next part of the stream. There are often none."""
+        """
+        Return the events for the next part of the stream, if there are any.
+
+        Args:
+            part: A part of `graph.astream` with `stream_mode="messages"`, `subgraphs=True` and
+                `version="v2"`.
+        """
 
         message, metadata = part["data"]
         research_call_id = metadata.get("research_tool_call_id")
@@ -82,7 +83,7 @@ class AgUiMapper:
         )
 
     def _end_researcher(self, result: ToolMessage) -> list[BaseEvent]:
-        """Return the events that end the researcher with this result. Other tools have none."""
+        """Return the events that end the researcher with this result, if it is from one."""
 
         subagent_run_id = self._researcher_ids.pop(result.tool_call_id, None)
         if subagent_run_id is None:
@@ -105,7 +106,7 @@ class AgUiMapper:
 
 
 def build_tool_result_event(message: ToolMessage, subagent_run_id: str | None) -> BaseEvent:
-    """Return the event for the result of a tool call. The call may be from an earlier attempt."""
+    """Return the event for the result of a tool call."""
 
     metadata: dict[str, Any] | None = {"serch.isError": True} if message.status == "error" else None
 

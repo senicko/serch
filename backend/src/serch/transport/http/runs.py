@@ -144,11 +144,8 @@ async def start_run(
     """
     Start the requested run, or return it if it has already started.
 
-    This is a dependency of the streaming route, because its errors must be known before the
-    response starts.
-
     Raises:
-        RequestValidationError: We do not support the input.
+        RequestValidationError: The input is not supported.
     """
 
     if run_input.thread_id != str(chat_id):
@@ -164,13 +161,13 @@ async def start_run(
 
 
 async def get_run(user: CurrentUserDep, run_service: RunServiceDep, run_id: UUID) -> Run:
-    """Return the run named in the path. This is a dependency for the same reason as `start_run`."""
+    """Return the run named in the path."""
 
     return await run_service.get_run(user.id, run_id)
 
 
 def format_message(message: Message) -> dict[str, Any]:
-    """Return an AG-UI message. `metadata` is left out if there are no citations."""
+    """Return an AG-UI message, with `metadata` only if there are citations."""
 
     formatted: dict[str, Any] = {
         "id": str(message.id),

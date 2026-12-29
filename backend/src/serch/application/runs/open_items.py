@@ -20,11 +20,7 @@ DISCARDABLE_TYPES = (TextMessageEndEvent, ReasoningMessageEndEvent, ToolCallEndE
 
 
 class OpenItems:
-    """
-    The messages, tool calls and researchers that a run has begun but not ended.
-
-    AG-UI requires that all of them are closed before the run finishes.
-    """
+    """The messages, tool calls and researchers that a run has begun but not ended."""
 
     def __init__(self) -> None:
         self._closing_events: dict[tuple[str, str], BaseEvent] = {}

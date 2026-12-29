@@ -87,10 +87,7 @@ function resolveEmbeddedImageSource({ url }: MarkdownImageOccurrence) {
 const CODE_OR_FORMULA =
   /(?<code>(`{3,}|~{3,})[\s\S]*?(?:\2|$)|(`+)[\s\S]+?\3)|(?<!\\)(?:\$\$(?<dollars>[\s\S]+?)\$\$|\\\[(?<brackets>[\s\S]+?)\\\]|\\\((?<inline>.+?)\\\))/g;
 
-/**
- * Rewrites formulas to the form that the parser reads correctly, which is dollar signs around a
- * single line. In a formula of several lines, a line with only `=` would make a heading.
- */
+/** Rewrites formulas as dollar signs around a single line, which the parser reads correctly. */
 function convertFormulas(markdown: string): string {
   return markdown.replace(CODE_OR_FORMULA, (match, ...args) => {
     const { dollars, brackets, inline } = args.at(-1) as Record<
@@ -100,6 +97,7 @@ function convertFormulas(markdown: string): string {
     const block = dollars ?? brackets;
 
     if (block !== undefined) {
+      // On a line of its own, `=` would turn the line above it into a heading.
       return `$$${block.trim().replace(/\s*\n\s*/g, " ")}$$`;
     }
 
@@ -109,7 +107,7 @@ function convertFormulas(markdown: string): string {
 
 interface MarkdownProps {
   markdown: string;
-  /** Receives links that are not web addresses. Web links open in a new tab. */
+  /** Receives links that are not web addresses, instead of opening them in a new tab. */
   onAppLink?: (url: string) => void;
 }
 

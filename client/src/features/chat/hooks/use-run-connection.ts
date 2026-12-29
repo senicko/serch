@@ -9,10 +9,9 @@ import { useLiveRunStore } from "../store/use-live-run-store";
 
 /**
  * Follows the active run of the open chat and keeps it in the live run store.
- * Leaving the chat closes the connection, but the run goes on.
  *
- * @returns The mutation that starts a run with a question. It succeeds once the server has
- * accepted the question, and fails with ApiError if the server refuses it.
+ * @returns The mutation that starts a run with a question. It succeeds once the server has accepted
+ * the question, and fails with ApiError if the server refuses it.
  */
 export function useRunConnection(chatId: string, runs: Run[]) {
   const queryClient = useQueryClient();

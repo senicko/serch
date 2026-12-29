@@ -15,12 +15,7 @@ RUN_LEASE = timedelta(seconds=30)
 
 @dataclass(frozen=True)
 class RunService:
-    """
-    Starts and cancels runs for users, and hands them to workers one at a time.
-
-    A chat or run that belongs to another user is treated as if it did not exist. The methods for
-    workers take the run that `claim_run` returned.
-    """
+    """Starts and cancels runs for users, and hands each run to one worker at a time."""
 
     unit_of_work: Callable[[], RunUnitOfWork]
 
@@ -30,8 +25,9 @@ class RunService:
         """
         Save a question and queue a run that answers it.
 
-        The caller chooses the run ID. Using it again in the same chat returns the existing run and
-        saves nothing.
+        Args:
+            run_id: An ID that the caller chooses. If the chat already has this run, it is returned
+                and nothing is saved.
 
         Raises:
             ChatNotFoundError: The user has no such chat.
@@ -88,9 +84,7 @@ class RunService:
 
     async def cancel_run(self, user_id: UUID, run_id: UUID) -> None:
         """
-        Cancel a queued run at once, or ask the worker of a running one to stop.
-
-        Does nothing if the run has ended.
+        Cancel a run, if it has not ended yet.
 
         Raises:
             RunNotFoundError: The user has no such run.
@@ -139,17 +133,13 @@ class RunService:
             return is_cancel_requested
 
     async def list_messages(self, run: Run) -> list[Message]:
-        """Return the messages of the run's chat, oldest first. The last one is its question."""
+        """Return the messages of the run's chat, from the oldest to the question of the run."""
 
         async with self.unit_of_work() as uow:
             return await uow.run_repo.list_messages(run.chat_id)
 
     async def release_run(self, run: Run) -> None:
-        """
-        Give up a claimed run and queue it for another worker.
-
-        Does nothing if the worker no longer holds the run.
-        """
+        """Queue a claimed run for another worker, if the caller still holds it."""
 
         async with self.unit_of_work() as uow:
             if await uow.run_repo.release_run(run.id, run.attempt):
@@ -173,7 +163,7 @@ class RunService:
 
     async def end_cancelled_run(self, run: Run, events: list[RunEvent]) -> None:
         """
-        End a claimed run that the user asked to cancel. It adds no answer to the chat.
+        End a claimed run that the user asked to cancel, without an answer.
 
         Raises:
             RunLostError: The worker no longer holds the run. Nothing is saved.
@@ -187,7 +177,7 @@ class RunService:
 
     async def fail_run(self, run: Run, error_code: RunErrorCode, events: list[RunEvent]) -> None:
         """
-        End a claimed run that cannot be completed. It adds no answer to the chat.
+        End a claimed run that cannot be completed, without an answer.
 
         Raises:
             RunLostError: The worker no longer holds the run. Nothing is saved.

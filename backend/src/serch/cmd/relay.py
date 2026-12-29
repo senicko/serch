@@ -33,12 +33,9 @@ async def run_repeatedly(
     """
     Run an action, wait for the interval and start over, until cancelled.
 
-    An action that fails is logged and runs again after the interval. A failure while it is being
-    cancelled does not hide the cancellation.
-
     Args:
         name: What the action does, for the log.
-        action: What to run.
+        action: What to run. If it fails, the error is logged and it runs again after the interval.
         interval: The longest pause between two runs of the action.
         wake_up: Ends the pause early when it is set.
     """

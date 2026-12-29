@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from scalar_fastapi import AgentScalarConfig, add_scalar_reference
 
 SCALAR_SCRIPT_URL = "https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.89.0"
-"""Script that draws the page. The version is exact, so the page changes only when we update it."""
+"""Script that draws the page, pinned to an exact version."""
 
 
 def add_api_reference(app: FastAPI) -> None:

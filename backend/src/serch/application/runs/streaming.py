@@ -21,11 +21,7 @@ UNKNOWN_END = RunEnd("failed", "run-failed", None)
 
 @dataclass(frozen=True)
 class RunStreamService:
-    """
-    Sends the events of runs to readers, during a run and after it.
-
-    It does not check who owns a run. Pass only runs that `RunService` returned for the reader.
-    """
+    """Sends the events of runs to readers, during a run and after it."""
 
     unit_of_work: Callable[[], RunUnitOfWork]
     event_log: EventLog
@@ -34,14 +30,9 @@ class RunStreamService:
         """
         Yield all events of a run, from `RUN_STARTED` to exactly one last event.
 
-        The events of a run that has ended are read from Postgres. The events of any other run are
-        read from the event log as they happen.
-
-        If the worker dies, the log never gets a last event. This method then waits until the run
-        has ended, closes everything that is still open and yields the last event itself. No other
-        event is missed.
-
-        The last event of a deleted run is `RUN_ERROR`.
+        Args:
+            run: A run that `RunService` returned for the reader, because its owner is not checked
+                here.
         """
 
         end = await self._find_run_end(run)

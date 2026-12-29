@@ -20,12 +20,7 @@ from serch.application.runs.open_items import DISCARDED
 
 
 class OpenMessage:
-    """
-    A message of an agent while it arrives, as AG-UI events.
-
-    Its text, each block of its reasoning and each of its tool calls are separate items for AG-UI.
-    An item opens when its first content arrives.
-    """
+    """Turns a message of an agent into AG-UI events while it arrives."""
 
     def __init__(self, message_id: str, subagent_run_id: str | None) -> None:
         self.id = message_id
@@ -63,9 +58,10 @@ class OpenMessage:
 
     def close(self, *, is_discarded: bool) -> list[BaseEvent]:
         """
-        Return the events that close all open items. The message must not be used afterwards.
+        End the message and return the events that close its text, reasoning and tool calls.
 
-        A message is discarded if its model call broke off and another attempt replaces it.
+        Args:
+            is_discarded: Whether the model call broke off and another attempt replaces the message.
         """
 
         metadata = DISCARDED if is_discarded else None
@@ -146,7 +142,7 @@ class OpenMessage:
 
 
 def get_reasoning(chunk: AIMessageChunk) -> str:
-    """Return the reasoning in a chunk. It is empty if there is none."""
+    """Return the reasoning in a chunk, or an empty string if there is none."""
 
     return "".join(
         block.get("reasoning", "") for block in chunk.content_blocks if block["type"] == "reasoning"

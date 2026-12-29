@@ -36,7 +36,8 @@ async function readError(response: Response) {
 
 /**
  * Sends a request with the session cookie and resolves once the API has accepted it.
- * Rejects with ApiError, or with the reason of the signal if that ended the request.
+ *
+ * @throws ApiError, or the reason of the signal if that ended the request.
  */
 export async function fetchFromApi(
   url: string,

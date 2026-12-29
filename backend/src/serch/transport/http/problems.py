@@ -99,8 +99,7 @@ def register_problem_handlers(app: FastAPI) -> None:
     """
     Return every error, including unexpected ones, as problem details.
 
-    Middleware added later also applies to these responses. So add CORS afterwards, or browsers
-    cannot read unexpected errors.
+    Add the CORS middleware after this call, or browsers cannot read unexpected errors.
     """
 
     @app.exception_handler(Problem)

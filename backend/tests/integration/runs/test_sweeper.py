@@ -36,7 +36,12 @@ async def claim_repeatedly(
     run_id: UUID,
     attempts: int,
 ) -> Run:
-    """Let workers claim a run and die, except for the last one. Return the run of the last one."""
+    """
+    Let workers claim a run and die, except for the last one.
+
+    Returns:
+        The run as the last worker claimed it.
+    """
 
     for _ in range(attempts - 1):
         assert await run_service.claim_run(run_id) is not None

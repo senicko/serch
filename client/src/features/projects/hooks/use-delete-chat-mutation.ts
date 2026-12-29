@@ -7,7 +7,7 @@ import {
 } from "@/integrations/api/chats/queries";
 import { deleteChat, type Chat } from "@/integrations/api/chats/requests";
 
-/** Deletes a chat and drops everything cached for it. Opens its project if the chat was open. */
+/** Deletes a chat with everything cached for it, and leaves its page if it is open. */
 export function useDeleteChatMutation(chat: Chat) {
   const queryClient = useQueryClient();
   const router = useRouter();

@@ -27,8 +27,6 @@ class RunEventWriter:
         """
         Begin the stream of a run, or continue the one an earlier worker left behind.
 
-        What the earlier worker had not finished is closed and marked as discarded.
-
         Raises:
             RunLostError: Another worker has taken over the run.
         """

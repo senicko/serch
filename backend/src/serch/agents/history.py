@@ -7,10 +7,10 @@ UNANSWERED = "This question has no answer, because the user cancelled it or answ
 
 def build_history(messages: list[Message]) -> list[AnyMessage]:
     """
-    Convert the messages of a chat, which end with a new question, for the model.
+    Convert the messages of a chat for the model and mark earlier questions without an answer.
 
-    An earlier question without an answer is marked as such. The model would otherwise answer it
-    together with the new one.
+    Args:
+        messages: The messages of the chat, which end with the new question.
     """
 
     history: list[AnyMessage] = []

@@ -9,7 +9,7 @@ type RunStatus = Literal["queued", "running", "completed", "interrupted", "cance
 type RunErrorCode = Literal[
     "run-failed", "run-timed-out", "too-many-attempts", "workflow-unavailable"
 ]
-"""Why a run failed. Clients decide by it, so a code never changes its meaning."""
+"""Why a run failed, as a code whose meaning never changes for clients."""
 
 type RunEvent = dict[str, Any]
 """An AG-UI event as JSON."""
@@ -30,7 +30,7 @@ class Run:
     id: UUID
     chat_id: UUID
     graph_thread_id: UUID
-    """ID of the run that asked the question. It is the run's own ID unless it continues another."""
+    """ID of the run that asked the question, which is this run unless it continues another one."""
 
     workflow: str
     workflow_version: int

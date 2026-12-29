@@ -6,7 +6,7 @@ from serch.domain.projects.models import Chat, Document, Project
 
 
 class ProjectRepo(Protocol):
-    """Projects and their documents, limited to those of the given user. Never commits."""
+    """Reads and changes projects and their documents, limited to those of the given user."""
 
     async def add_project(self, user_id: UUID, name: str) -> Project: ...
 
@@ -34,18 +34,16 @@ class ProjectRepo(Protocol):
         ...
 
     async def list_documents(self, user_id: UUID, project_id: UUID) -> list[Document]:
-        """Return the documents of a project, newest first. Empty if there is no such project."""
+        """Return the documents of a project, newest first, or none if there is no such project."""
         ...
 
 
 class ChatRepo(Protocol):
-    """Chats and their messages, limited to projects of the given user. Never commits."""
+    """Reads and changes chats and their messages, limited to projects of the given user."""
 
     async def add_chat(self, user_id: UUID, project_id: UUID, title: str | None) -> Chat | None:
         """
         Add a chat, with the default title if `title` is None.
-
-        Waits for a concurrent deletion of the project to end.
 
         Returns:
             The chat, or None if the user has no such project.
@@ -53,7 +51,7 @@ class ChatRepo(Protocol):
         ...
 
     async def list_chats(self, user_id: UUID, project_id: UUID) -> list[Chat]:
-        """Return the chats of a project, newest first. Empty if there is no such project."""
+        """Return the chats of a project, newest first, or none if there is no such project."""
         ...
 
     async def find_chat(self, user_id: UUID, chat_id: UUID) -> Chat | None: ...
@@ -63,15 +61,18 @@ class ChatRepo(Protocol):
         ...
 
     async def delete_chat(self, user_id: UUID, chat_id: UUID) -> bool:
-        """Delete a chat with its messages. Return whether the user had such a chat."""
+        """
+        Delete a chat with its messages.
+
+        Returns:
+            Whether the user had such a chat.
+        """
         ...
 
 
 class ProjectUnitOfWork(Protocol):
     """
-    Transaction over projects, documents, chats and messages.
-
-    Changes are saved only by `commit`. Leaving the block rolls back everything else.
+    Transaction over projects, documents, chats and messages that is rolled back unless committed.
     """
 
     @property

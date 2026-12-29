@@ -16,8 +16,9 @@ class OpenRouterChatModel(ChatOpenRouter):
     """
     `ChatOpenRouter` that reports failures of a streamed answer as LangChain errors.
 
-    A provider that fails in the middle of an answer raises an error. So does a request that would
-    be refused again, such as one with a wrong API key, and LangChain does not retry that one.
+    Raises:
+        IncompleteStreamError: The provider failed in the middle of the answer.
+        ModelError: The request would be refused again, so LangChain does not retry it.
     """
 
     async def _astream(self, *args: Any, **kwargs: Any) -> AsyncIterator[ChatGenerationChunk]:  # noqa: ANN401
@@ -35,12 +36,7 @@ class OpenRouterChatModel(ChatOpenRouter):
 
 
 def create_chat_model(api_key: SecretStr, model: str, base_url: str | None = None) -> BaseChatModel:
-    """
-    Create a chat model that is called through OpenRouter.
-
-    Only providers that do not store prompts are used. A call fails if nothing arrives for a
-    minute, or if the answer stops before its end. The model never retries, so the caller decides.
-    """
+    """Create a chat model that is called through OpenRouter, without retries or stored prompts."""
 
     return OpenRouterChatModel(
         model=model,

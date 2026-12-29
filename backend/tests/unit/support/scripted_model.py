@@ -15,22 +15,17 @@ from pydantic import Field
 
 @dataclass(frozen=True)
 class After:
-    """Waits until the reader of the stream has seen a text. This fixes the order of agents."""
+    """Waits until the reader of the stream has seen a text, which fixes the order of agents."""
 
     text: str
 
 
 type Turn = list[AIMessageChunk | After | Exception]
-"""What the model streams in one call. An exception breaks the call off."""
+"""What the model streams in one call, up to an exception that breaks the call off."""
 
 
 class ScriptedChatModel(BaseChatModel):
-    """
-    A fake model that streams prepared turns.
-
-    Agents that work in parallel share one model, so the script lists the turns of each agent by the
-    first user message that the agent has.
-    """
+    """A fake model that streams prepared turns."""
 
     script: dict[str, list[Any]]
     requests: list[list[BaseMessage]] = Field(default_factory=list)

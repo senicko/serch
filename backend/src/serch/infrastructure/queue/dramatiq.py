@@ -30,7 +30,7 @@ logger = logging.getLogger(__name__)
 
 
 def create_redis_broker(redis_url: str) -> RedisBroker:
-    """Create the connection to the queue in Redis. It is opened when it is first used."""
+    """Create the connection to the queue in Redis, which opens when it is first used."""
 
     return RedisBroker(
         url=redis_url,
@@ -58,11 +58,7 @@ class RunExecutor(Protocol):
     """Does the work of a run job."""
 
     async def execute_run(self, run_id: UUID) -> None:
-        """
-        Work on a run until it ends.
-
-        When the worker shuts down, the call is cancelled and has one second to hand the run over.
-        """
+        """Work on a run until it ends, or hand it over within a second if the call is cancelled."""
         ...
 
 
@@ -74,19 +70,13 @@ class RunExecutorLifespan(Middleware):
     """
     Keeps a run executor open while a worker runs.
 
-    It is opened, used and closed on the event loop of the worker, because async connections belong
-    to one loop. That loop is started by the `AsyncIO` middleware, which must come first.
+    This middleware must come after `AsyncIO` and before `ShutdownNotifications`.
     """
 
     executor: RunExecutor
 
     is_stopping: bool = False
-    """
-    Whether the worker is shutting down.
-
-    It is reliable inside a job only if this middleware comes before `ShutdownNotifications`. A job
-    that starts too late to be interrupted then sees that the worker is stopping.
-    """
+    """Whether the worker is shutting down."""
 
     def __init__(
         self, open_executor: Callable[[], AbstractAsyncContextManager[RunExecutor]]
@@ -124,11 +114,11 @@ def serve_run_jobs(
     """
     Register the function that workers call for every run job in the queue.
 
-    Call this once per process, before the worker starts. The worker opens one executor when it
-    starts, uses it for all its jobs and closes it when it shuts down.
+    Call this once per process, before the worker starts.
 
-    A job that fails is logged and not retried. A job that arrives while the worker is shutting
-    down goes back to the queue.
+    Args:
+        broker: The queue that the jobs come from.
+        open_executor: Opens the executor that a worker uses for all its jobs.
     """
 
     job_queue = DramatiqJobQueue(broker)

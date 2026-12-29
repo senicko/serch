@@ -58,11 +58,7 @@ def build_last_event(run: Run, end: RunEnd) -> RunFinishedEvent | RunErrorEvent:
 
 
 def dump_event(event: BaseEvent) -> RunEvent:
-    """
-    Return the event as JSON. Fields without a value are left out.
-
-    NUL characters are removed from its texts, because Postgres cannot store them.
-    """
+    """Return the event as JSON, without empty fields and NUL characters."""
 
     fields = event.model_dump(mode="json", by_alias=True)
 

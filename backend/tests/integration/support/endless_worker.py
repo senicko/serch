@@ -1,4 +1,4 @@
-"""A Dramatiq worker whose runs never end. It hands them over when it is stopped."""
+"""A Dramatiq worker whose runs never end and are handed over when it is stopped."""
 
 import asyncio
 from collections.abc import AsyncGenerator

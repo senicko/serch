@@ -49,7 +49,11 @@ export const renameProject = (projectId: string, name: string) =>
     .request<ProjectAnswer>("PATCH", `/projects/${projectId}`, { name })
     .then((answer) => answer.project);
 
-/** Deletes a project with its chats. Rejects while it contains documents. */
+/**
+ * Deletes a project with its chats.
+ *
+ * @throws ApiError if the project contains documents.
+ */
 export const deleteProject = (projectId: string) =>
   api.request<void>("DELETE", `/projects/${projectId}`);
 

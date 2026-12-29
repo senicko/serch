@@ -15,24 +15,26 @@ from serch.domain.runs.errors import EventLogUnavailableError, RunLostError
 from serch.domain.runs.models import Run, RunEvent
 
 ACTIVE_LIFETIME = timedelta(days=1)
-"""How long a log is kept after the latest append. Only logs of abandoned runs get this old."""
+"""How long a log is kept after the latest append."""
 
 ENDED_LIFETIME = timedelta(hours=1)
 """How long a log is kept after its run has ended."""
 
 IDLE_INTERVAL = timedelta(seconds=2)
-"""How long a reader waits for new events. The client gives up on any reply after 5 seconds."""
+"""
+How long a reader waits for new events, which must be less than the client's timeout of 5 seconds.
+"""
 
 MAX_CONNECTIONS = 500
-"""How many connections one process may open. Every waiting reader needs its own."""
+"""How many connections one process may open, including one for every waiting reader."""
 
 
 def create_event_log_client(redis_url: str) -> Redis:
     """
-    Create the Redis client for `RedisEventLog`. The caller closes it.
+    Create the Redis client for `RedisEventLog`.
 
-    It does not repeat a command after a lost connection. A repeated append could store its events
-    twice, and a repeated read could miss events that a restarted Redis has lost.
+    Returns:
+        A client that never repeats a command after a lost connection, and that the caller closes.
     """
 
     return Redis.from_url(redis_url, max_connections=MAX_CONNECTIONS)

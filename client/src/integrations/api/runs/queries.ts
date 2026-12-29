@@ -16,7 +16,7 @@ export function runsQueryOptions(chatId: string) {
   });
 }
 
-/** The events of a run that has ended. They never change, so they are loaded only once. */
+/** The events of a run that has ended, loaded only once. */
 export function runEventsQueryOptions(chatId: string, runId: string) {
   return queryOptions({
     queryKey: runKeys.events(chatId, runId),

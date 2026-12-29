@@ -27,7 +27,11 @@ export const logIn = (loginId: string, code: string) =>
     })
     .then((answer) => answer.user);
 
-/** The logged-in user. Rejects with the login required problem when there is none. */
+/**
+ * The logged-in user.
+ *
+ * @throws ApiError with the login required problem if there is none.
+ */
 export const getCurrentUser = () =>
   api
     .request<SessionAnswer>("GET", "/auth/session")

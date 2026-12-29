@@ -12,10 +12,7 @@ import {
 } from "@/integrations/api/projects/queries";
 import { deleteProject } from "@/integrations/api/projects/requests";
 
-/**
- * Deletes a project and drops everything cached for it.
- * Opens the start page if the project or one of its chats was open.
- */
+/** Deletes a project with everything cached for it, and leaves its pages if one is open. */
 export function useDeleteProjectMutation(projectId: string) {
   const queryClient = useQueryClient();
   const router = useRouter();
