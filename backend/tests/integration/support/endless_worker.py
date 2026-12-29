@@ -4,15 +4,21 @@ import asyncio
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from unittest.mock import create_autospec
 from uuid import UUID
 
 import dramatiq
 from psycopg_pool import AsyncConnectionPool
 
+from serch.agents.chat_titles import ChatTitleWriter
 from serch.application.runs.service import RunService
 from serch.config import Settings
 from serch.infrastructure.persistence.postgres.runs import PostgresRunUnitOfWork
-from serch.infrastructure.queue.dramatiq import create_redis_broker, serve_run_jobs
+from serch.infrastructure.queue.dramatiq import (
+    ChatJobExecutors,
+    create_redis_broker,
+    serve_chat_jobs,
+)
 
 settings = Settings()
 
@@ -33,11 +39,14 @@ class EndlessRunExecutor:
 
 
 @asynccontextmanager
-async def open_executor() -> AsyncGenerator[EndlessRunExecutor]:
+async def open_executors() -> AsyncGenerator[ChatJobExecutors]:
     async with AsyncConnectionPool(settings.database_url, open=False) as pool:
-        yield EndlessRunExecutor(RunService(lambda: PostgresRunUnitOfWork(pool)))
+        yield ChatJobExecutors(
+            run_executor=EndlessRunExecutor(RunService(lambda: PostgresRunUnitOfWork(pool))),
+            chat_title_writer=create_autospec(ChatTitleWriter, instance=True),
+        )
 
 
 broker = create_redis_broker(settings.redis_url)
-serve_run_jobs(broker, open_executor)
+serve_chat_jobs(broker, open_executors)
 dramatiq.set_broker(broker)

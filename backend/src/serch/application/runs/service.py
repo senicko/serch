@@ -3,10 +3,11 @@ from dataclasses import dataclass
 from datetime import timedelta
 from uuid import UUID
 
-from serch.application.outbox.ports import RunJob
+from serch.application.outbox.ports import ChatTitleJob, RunJob
 from serch.application.runs.ports import RunUnitOfWork
-from serch.domain.projects.errors import ChatNotFoundError
-from serch.domain.projects.models import Message
+from serch.domain.projects.errors import ChatNotFoundError, ProjectNotFoundError
+from serch.domain.projects.models import Chat, Message
+from serch.domain.projects.titles import build_provisional_title
 from serch.domain.runs.errors import RunIdTakenError, RunLostError, RunNotFoundError
 from serch.domain.runs.models import Run, RunErrorCode, RunEvent, RunWithMessages, Workflow
 
@@ -15,9 +16,46 @@ RUN_LEASE = timedelta(seconds=30)
 
 @dataclass(frozen=True)
 class RunService:
-    """Starts and cancels runs for users, and hands each run to one worker at a time."""
+    """Starts chats and runs, cancels runs, and hands each run to one worker at a time."""
 
     unit_of_work: Callable[[], RunUnitOfWork]
+
+    async def start_chat(
+        self, user_id: UUID, project_id: UUID, run_id: UUID, question: str, workflow: Workflow
+    ) -> Chat:
+        """
+        Create a chat with its first question, and queue a run that answers it.
+
+        Args:
+            user_id: The owner of the project.
+            project_id: The project that the chat belongs to.
+            run_id: An ID that the caller chooses. If the project already has this run, its chat is
+                returned and nothing is saved.
+            question: The question, which also gives the chat its first title.
+            workflow: The research method that answers the question.
+
+        Raises:
+            ProjectNotFoundError: The user has no such project, or it is being deleted.
+            RunIdTakenError: The run ID is used outside this project.
+            ChatNotFoundError: The chat of the existing run was just deleted.
+        """
+
+        async with self.unit_of_work() as uow:
+            title = build_provisional_title(question)
+            chat = await uow.chat_repo.add_chat(user_id, project_id, title)
+            if chat is None:
+                raise ProjectNotFoundError
+
+            run = await uow.run_repo.add_run(run_id, chat.id, workflow)
+            if run is None:
+                return await find_started_chat(uow, user_id, project_id, run_id)
+
+            await uow.run_repo.add_message(run, "user", question)
+            await uow.outbox_repo.add_message(RunJob(run_id=run.id))
+            await uow.outbox_repo.add_message(ChatTitleJob(chat_id=chat.id))
+            await uow.commit()
+
+            return chat
 
     async def start_run(
         self, user_id: UUID, chat_id: UUID, run_id: UUID, question: str, workflow: Workflow
@@ -196,3 +234,25 @@ class RunService:
                 raise RunLostError
 
             await uow.commit()
+
+
+async def find_started_chat(
+    uow: RunUnitOfWork, user_id: UUID, project_id: UUID, run_id: UUID
+) -> Chat:
+    """
+    Return the chat of a run that already exists.
+
+    Raises:
+        RunIdTakenError: The run belongs to another project.
+        ChatNotFoundError: The chat was just deleted.
+    """
+
+    run = await uow.run_repo.find_run(user_id, run_id)
+    if run is None or run.project_id != project_id:
+        raise RunIdTakenError
+
+    chat = await uow.chat_repo.find_chat(user_id, run.chat_id)
+    if chat is None:
+        raise ChatNotFoundError
+
+    return chat

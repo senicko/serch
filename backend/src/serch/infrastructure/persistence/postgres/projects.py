@@ -3,7 +3,7 @@ from uuid import UUID
 
 from psycopg import AsyncConnection
 from psycopg.errors import ForeignKeyViolation
-from psycopg.rows import class_row
+from psycopg.rows import class_row, scalar_row
 
 from serch.domain.projects.errors import ProjectHasDocumentsError
 from serch.domain.projects.models import Chat, Document, Project
@@ -94,31 +94,21 @@ class PostgresChatRepo:
     def __init__(self, connection: AsyncConnection) -> None:
         self._connection = connection
 
-    async def add_chat(self, user_id: UUID, project_id: UUID, title: str | None) -> Chat | None:
+    async def add_chat(self, user_id: UUID, project_id: UUID, title: str) -> Chat | None:
+        sql = """
+        INSERT INTO chats (project_id, title, is_title_pending)
+        SELECT id, %s, true FROM projects WHERE id = %s AND user_id = %s FOR KEY SHARE
+        RETURNING id, project_id, title, is_title_pending, created_at
+        """
+
         async with self._connection.cursor(row_factory=class_row(Chat)) as cursor:
-            if title is None:
-                sql = """
-                INSERT INTO chats (project_id)
-                SELECT id FROM projects WHERE id = %s AND user_id = %s FOR KEY SHARE
-                RETURNING id, project_id, title, created_at
-                """
-
-                await cursor.execute(sql, (project_id, user_id))
-                return await cursor.fetchone()
-
-            sql = """
-            INSERT INTO chats (project_id, title)
-            SELECT id, %s FROM projects WHERE id = %s AND user_id = %s FOR KEY SHARE
-            RETURNING id, project_id, title, created_at
-            """
-
             await cursor.execute(sql, (title, project_id, user_id))
 
             return await cursor.fetchone()
 
     async def list_chats(self, user_id: UUID, project_id: UUID) -> list[Chat]:
         sql = """
-        SELECT chats.id, chats.project_id, chats.title, chats.created_at
+        SELECT chats.id, chats.project_id, chats.title, chats.is_title_pending, chats.created_at
         FROM chats JOIN projects ON projects.id = chats.project_id
         WHERE chats.project_id = %s AND projects.user_id = %s
         ORDER BY chats.created_at DESC, chats.id DESC
@@ -131,7 +121,7 @@ class PostgresChatRepo:
 
     async def find_chat(self, user_id: UUID, chat_id: UUID) -> Chat | None:
         sql = """
-        SELECT chats.id, chats.project_id, chats.title, chats.created_at
+        SELECT chats.id, chats.project_id, chats.title, chats.is_title_pending, chats.created_at
         FROM chats JOIN projects ON projects.id = chats.project_id
         WHERE chats.id = %s AND projects.user_id = %s
         """
@@ -143,16 +133,43 @@ class PostgresChatRepo:
 
     async def rename_chat(self, user_id: UUID, chat_id: UUID, title: str) -> Chat | None:
         sql = """
-        UPDATE chats SET title = %s
+        UPDATE chats SET title = %s, is_title_pending = false
         FROM projects
         WHERE projects.id = chats.project_id AND chats.id = %s AND projects.user_id = %s
-        RETURNING chats.id, chats.project_id, chats.title, chats.created_at
+        RETURNING
+            chats.id,
+            chats.project_id,
+            chats.title,
+            chats.is_title_pending,
+            chats.created_at
         """
 
         async with self._connection.cursor(row_factory=class_row(Chat)) as cursor:
             await cursor.execute(sql, (title, chat_id, user_id))
 
             return await cursor.fetchone()
+
+    async def find_question_to_title(self, chat_id: UUID) -> str | None:
+        sql = """
+        SELECT messages.content
+        FROM chats JOIN messages ON messages.chat_id = chats.id
+        WHERE chats.id = %s AND chats.is_title_pending AND messages.role = 'user'
+        ORDER BY messages.created_at, messages.id
+        LIMIT 1
+        """
+
+        async with self._connection.cursor(row_factory=scalar_row) as cursor:
+            await cursor.execute(sql, (chat_id,))
+
+            return await cursor.fetchone()
+
+    async def finish_title(self, chat_id: UUID, title: str | None) -> None:
+        sql = """
+        UPDATE chats SET title = coalesce(%s, title), is_title_pending = false
+        WHERE id = %s AND is_title_pending
+        """
+
+        await self._connection.execute(sql, (title, chat_id))
 
     async def delete_chat(self, user_id: UUID, chat_id: UUID) -> bool:
         sql = """

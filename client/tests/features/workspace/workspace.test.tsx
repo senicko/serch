@@ -17,6 +17,7 @@ const createChat = (id: string, title: string): Chat => ({
   id,
   project_id: "attention",
   title,
+  is_title_pending: false,
   created_at: "2026-12-23T12:30:00+00:00",
 });
 

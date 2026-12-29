@@ -13,6 +13,8 @@ from tests.unit.support.users import USER
 CHAT_ID = uuid4()
 RUN_ID = uuid4()
 RUNS = f"/chats/{CHAT_ID}/runs"
+PROJECT_ID = uuid4()
+CHATS = f"/projects/{PROJECT_ID}/chats"
 
 
 def create_input(content: object = "Why?", **fields: object) -> dict[str, Any]:
@@ -129,6 +131,23 @@ async def test_errors_do_not_repeat_the_input(user_client: AsyncClient) -> None:
     response = await user_client.post(RUNS, json=create_input(messages=messages))
     assert_problem(response, 422, "/problems/invalid-request")
     assert "private text" not in response.text
+
+
+@pytest.mark.parametrize(
+    ("body", "pointer"),
+    [
+        ({"run_id": str(RUN_ID)}, "#/question"),
+        ({"run_id": str(RUN_ID), "question": " \n"}, "#/question"),
+        ({"run_id": "run-1", "question": "Why?"}, "#/run_id"),
+    ],
+)
+async def test_chat_starts_only_with_a_question_and_a_run_id(
+    user_client: AsyncClient, run_service: Mock, body: dict[str, str], pointer: str
+) -> None:
+    response = await user_client.post(CHATS, json=body)
+    assert_problem(response, 422, "/problems/invalid-request")
+    assert [error["pointer"] for error in response.json()["errors"]] == [pointer]
+    assert run_service.mock_calls == []
 
 
 async def test_other_websites_cannot_start_a_run(

@@ -4,8 +4,7 @@ from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends
-from pydantic import AfterValidator, BaseModel, StringConstraints, field_validator
-from pydantic_core import PydanticCustomError
+from pydantic import AfterValidator, BaseModel, StringConstraints
 
 from serch.dependencies import ProjectServiceDep
 from serch.domain.projects.errors import (
@@ -32,18 +31,6 @@ class CreateProjectRequest(BaseModel):
 
 class RenameProjectRequest(BaseModel):
     name: Label
-
-
-class CreateChatRequest(BaseModel):
-    title: Label | None = None
-
-    @field_validator("title", mode="before")
-    @classmethod
-    def reject_null(cls, title: object) -> object:
-        if title is None:
-            raise PydanticCustomError("null_title", "Enter a title or leave it out")
-
-        return title
 
 
 class RenameChatRequest(BaseModel):
@@ -99,6 +86,7 @@ def format_chat(chat: Chat) -> dict[str, Any]:
         "id": str(chat.id),
         "project_id": str(chat.project_id),
         "title": chat.title,
+        "is_title_pending": chat.is_title_pending,
         "created_at": chat.created_at.isoformat(),
     }
 
@@ -161,17 +149,6 @@ async def list_documents(
 ) -> dict[str, Any]:
     documents = await project_service.list_documents(user.id, project_id)
     return {"documents": [format_document(document) for document in documents]}
-
-
-@router.post("/projects/{project_id:uuid}/chats", status_code=HTTPStatus.CREATED)
-async def create_chat(
-    user: CurrentUserDep,
-    project_service: ProjectServiceDep,
-    project_id: UUID,
-    body: CreateChatRequest,
-) -> dict[str, Any]:
-    chat = await project_service.create_chat(user.id, project_id, body.title)
-    return {"chat": format_chat(chat)}
 
 
 @router.get("/projects/{project_id:uuid}/chats")

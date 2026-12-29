@@ -13,6 +13,7 @@ from serch.domain.runs.errors import (
     RunLostError,
 )
 from serch.domain.runs.models import Run, Workflow
+from tests.integration.support.projects import insert_chat
 from tests.integration.support.runs import read_messages, read_outbox, read_run
 
 SINGLE = Workflow("single", 1)
@@ -62,12 +63,12 @@ async def test_run_id_of_another_chat_is_refused(
 ) -> None:
     run = await run_service.start_run(ada_id, chat_id, uuid4(), "Why?", SINGLE)
     project = await project_service.create_project(ada_id, "Memory")
-    other_chat = await project_service.create_chat(ada_id, project.id, None)
+    other_chat_id = await insert_chat(pool, project.id)
 
     with pytest.raises(RunIdTakenError):
-        await run_service.start_run(ada_id, other_chat.id, run.id, "Why?", SINGLE)
+        await run_service.start_run(ada_id, other_chat_id, run.id, "Why?", SINGLE)
 
-    assert await read_messages(pool, other_chat.id) == []
+    assert await read_messages(pool, other_chat_id) == []
 
 
 @pytest.mark.parametrize(

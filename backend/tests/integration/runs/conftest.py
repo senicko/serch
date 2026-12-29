@@ -8,6 +8,7 @@ from serch.application.runs.service import RunService
 from serch.infrastructure.persistence.postgres.auth import PostgresAuthUnitOfWork
 from serch.infrastructure.persistence.postgres.projects import PostgresProjectUnitOfWork
 from serch.infrastructure.persistence.postgres.runs import PostgresRunUnitOfWork
+from tests.integration.support.projects import insert_chat
 
 
 @pytest.fixture
@@ -30,9 +31,8 @@ async def ada_id(pool: AsyncConnectionPool) -> UUID:
 
 
 @pytest.fixture
-async def chat_id(project_service: ProjectService, ada_id: UUID) -> UUID:
+async def chat_id(project_service: ProjectService, pool: AsyncConnectionPool, ada_id: UUID) -> UUID:
     """An empty chat of Ada."""
 
     project = await project_service.create_project(ada_id, "Attention")
-    chat = await project_service.create_chat(ada_id, project.id, None)
-    return chat.id
+    return await insert_chat(pool, project.id)

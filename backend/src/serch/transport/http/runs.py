@@ -7,7 +7,7 @@ from ag_ui.core import RunAgentInput, UserMessage
 from fastapi import APIRouter, Depends, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.sse import EventSourceResponse
-from pydantic import AfterValidator, StringConstraints, TypeAdapter, ValidationError
+from pydantic import AfterValidator, BaseModel, StringConstraints, TypeAdapter, ValidationError
 
 from serch.dependencies import RunServiceDep, RunStreamServiceDep
 from serch.domain.projects.models import Message
@@ -16,17 +16,23 @@ from serch.domain.runs.models import Run, RunEvent, RunWithMessages, Workflow
 from serch.domain.runs.workflows import DEFAULT_WORKFLOW, WORKFLOWS
 from serch.transport.http.auth import CurrentUserDep
 from serch.transport.http.problems import Problem
-from serch.transport.http.projects import report_project_errors
+from serch.transport.http.projects import format_chat, report_project_errors
 from serch.transport.http.text import reject_nul
 
-QUESTION = TypeAdapter[str](
-    Annotated[
-        str,
-        StringConstraints(strip_whitespace=True, min_length=1, max_length=20_000),
-        AfterValidator(reject_nul),
-    ]
-)
-"""Validates the text of a question and removes surrounding whitespace."""
+type Question = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=20_000),
+    AfterValidator(reject_nul),
+]
+"""The text of a question, without surrounding whitespace."""
+
+QUESTION = TypeAdapter[str](Question)
+
+
+class StartChatRequest(BaseModel):
+    run_id: UUID
+    """An ID that the client chooses. Sending it again returns the chat that it has started."""
+    question: Question
 
 
 async def report_run_errors() -> AsyncGenerator[None]:
@@ -189,6 +195,21 @@ def format_run(run: RunWithMessages) -> dict[str, Any]:
         "created_at": run.created_at.isoformat(),
         "messages": [format_message(message) for message in run.messages],
     }
+
+
+@router.post("/projects/{project_id:uuid}/chats", status_code=HTTPStatus.CREATED)
+async def start_chat(
+    user: CurrentUserDep, run_service: RunServiceDep, project_id: UUID, body: StartChatRequest
+) -> dict[str, Any]:
+    chat = await run_service.start_chat(
+        user.id,
+        project_id,
+        body.run_id,
+        body.question,
+        DEFAULT_WORKFLOW,
+    )
+
+    return {"chat": format_chat(chat)}
 
 
 @router.get("/chats/{chat_id:uuid}/runs")

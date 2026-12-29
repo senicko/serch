@@ -4,6 +4,7 @@ import os
 import signal
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from unittest.mock import create_autospec
 from uuid import UUID, uuid4
 
 import pytest
@@ -11,12 +12,17 @@ from dramatiq import Worker
 from dramatiq.brokers.redis import RedisBroker
 from psycopg_pool import AsyncConnectionPool
 
+from serch.agents.chat_titles import ChatTitleWriter
 from serch.application.outbox.ports import RunJob
 from serch.application.outbox.service import OutboxService
 from serch.application.runs.service import RunService
 from serch.domain.runs.models import Workflow
 from serch.infrastructure.persistence.postgres.outbox import PostgresOutboxUnitOfWork
-from serch.infrastructure.queue.dramatiq import DramatiqJobQueue, serve_run_jobs
+from serch.infrastructure.queue.dramatiq import (
+    ChatJobExecutors,
+    DramatiqJobQueue,
+    serve_chat_jobs,
+)
 from tests.integration.support.outbox import take_queued_jobs
 from tests.integration.support.runs import read_run
 from tests.integration.support.waiting import wait_until
@@ -71,8 +77,11 @@ async def test_crashed_run_is_logged_with_its_id_but_without_its_content(
             raise ValueError(content)
 
     @asynccontextmanager
-    async def open_executor() -> AsyncGenerator[CrashingRunExecutor]:
-        yield CrashingRunExecutor()
+    async def open_executors() -> AsyncGenerator[ChatJobExecutors]:
+        yield ChatJobExecutors(
+            run_executor=CrashingRunExecutor(),
+            chat_title_writer=create_autospec(ChatTitleWriter, instance=True),
+        )
 
     def work_until_queue_is_empty() -> None:
         worker = Worker(broker, worker_threads=1, worker_timeout=50)
@@ -80,7 +89,7 @@ async def test_crashed_run_is_logged_with_its_id_but_without_its_content(
         broker.join("runs", timeout=5000)
         worker.stop()
 
-    serve_run_jobs(broker, open_executor)
+    serve_chat_jobs(broker, open_executors)
     await DramatiqJobQueue(broker).enqueue(RunJob(run_id))
     await asyncio.to_thread(work_until_queue_is_empty)
 

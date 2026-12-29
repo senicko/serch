@@ -80,23 +80,6 @@ class ProjectService:
             await require_project(uow, user_id, project_id)
             return await uow.project_repo.list_documents(user_id, project_id)
 
-    async def create_chat(self, user_id: UUID, project_id: UUID, title: str | None) -> Chat:
-        """
-        Create a chat in a project, with the default title if none is given.
-
-        Raises:
-            ProjectNotFoundError: The user has no such project, or it is being deleted.
-        """
-
-        async with self.unit_of_work() as uow:
-            chat = await uow.chat_repo.add_chat(user_id, project_id, title)
-            if chat is None:
-                raise ProjectNotFoundError
-
-            await uow.commit()
-
-            return chat
-
     async def list_chats(self, user_id: UUID, project_id: UUID) -> list[Chat]:
         """
         Return the chats of a project, newest first.
@@ -136,6 +119,25 @@ class ProjectService:
             await uow.commit()
 
             return chat
+
+    async def find_question_to_title(self, chat_id: UUID) -> str | None:
+        """Return the first question of any user's chat, or None if no title is pending."""
+
+        async with self.unit_of_work() as uow:
+            return await uow.chat_repo.find_question_to_title(chat_id)
+
+    async def finish_title(self, chat_id: UUID, title: str | None) -> None:
+        """
+        Make the title of any user's chat final, unless the user has renamed the chat.
+
+        Args:
+            chat_id: The chat, which may have been deleted.
+            title: The new title, or None to keep the current one.
+        """
+
+        async with self.unit_of_work() as uow:
+            await uow.chat_repo.finish_title(chat_id, title)
+            await uow.commit()
 
     async def delete_chat(self, user_id: UUID, chat_id: UUID) -> None:
         """

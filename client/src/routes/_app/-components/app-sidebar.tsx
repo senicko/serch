@@ -44,7 +44,7 @@ export function AppSidebar({ user }: AppSidebarProps) {
             <SidebarMenuButton
               isActive={isStartPageOpen}
               className="data-active:bg-selected data-active:hover:bg-selected"
-              render={<Link to="/" />}
+              render={<Link to="/" search={{ projectId }} />}
             >
               <PlusIcon />
               <span>New chat</span>

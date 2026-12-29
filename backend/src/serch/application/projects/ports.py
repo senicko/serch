@@ -39,11 +39,11 @@ class ProjectRepo(Protocol):
 
 
 class ChatRepo(Protocol):
-    """Reads and changes chats and their messages, limited to projects of the given user."""
+    """Reads and changes chats, limited to projects of the given user if there is one."""
 
-    async def add_chat(self, user_id: UUID, project_id: UUID, title: str | None) -> Chat | None:
+    async def add_chat(self, user_id: UUID, project_id: UUID, title: str) -> Chat | None:
         """
-        Add a chat, with the default title if `title` is None.
+        Add a chat whose title is pending.
 
         Returns:
             The chat, or None if the user has no such project.
@@ -57,7 +57,21 @@ class ChatRepo(Protocol):
     async def find_chat(self, user_id: UUID, chat_id: UUID) -> Chat | None: ...
 
     async def rename_chat(self, user_id: UUID, chat_id: UUID, title: str) -> Chat | None:
-        """Return the renamed chat, or None if the user has no such chat."""
+        """Return the renamed chat with its final title, or None if the user has no such chat."""
+        ...
+
+    async def find_question_to_title(self, chat_id: UUID) -> str | None:
+        """Return the first question of a chat, or None if no title is pending."""
+        ...
+
+    async def finish_title(self, chat_id: UUID, title: str | None) -> None:
+        """
+        Make the title of a chat final, if it is pending.
+
+        Args:
+            chat_id: The chat, which may have been deleted.
+            title: The new title, or None to keep the current one.
+        """
         ...
 
     async def delete_chat(self, user_id: UUID, chat_id: UUID) -> bool:

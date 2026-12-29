@@ -14,13 +14,20 @@ class RunJob:
 
 
 @dataclass(frozen=True)
+class ChatTitleJob:
+    """A job in which a worker writes the title of a new chat."""
+
+    chat_id: UUID
+
+
+@dataclass(frozen=True)
 class IngestionJob:
     """A job in which a worker claims a document and reads it."""
 
     document_id: UUID
 
 
-type Job = RunJob | IngestionJob
+type Job = RunJob | ChatTitleJob | IngestionJob
 
 
 @dataclass(frozen=True)

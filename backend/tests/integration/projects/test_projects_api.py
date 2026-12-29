@@ -25,6 +25,8 @@ CHAT_ROUTES = [("GET", ""), ("PATCH", ""), ("DELETE", "")]
 BODY = {
     "name": "Changed",
     "title": "Changed",
+    "run_id": str(uuid4()),
+    "question": "Changed?",
 }
 
 
@@ -50,7 +52,14 @@ async def create_project(client: AsyncClient, name: str = "Attention") -> dict[s
     return response.json()["project"]
 
 
-async def create_chat(client: AsyncClient, project_id: str, **body: str) -> dict[str, str]:
+async def start_chat(
+    client: AsyncClient, project_id: str, question: str = "Why?"
+) -> dict[str, Any]:
+    body = {
+        "run_id": str(uuid4()),
+        "question": question,
+    }
+
     response = await client.post(f"/projects/{project_id}/chats", json=body)
     assert response.status_code == 201
     return response.json()["chat"]
@@ -63,6 +72,7 @@ async def read_all_rows(pool: AsyncConnectionPool) -> list[list[tuple[Any, ...]]
         "SELECT * FROM projects ORDER BY id",
         "SELECT * FROM documents ORDER BY id",
         "SELECT * FROM chats ORDER BY id",
+        "SELECT * FROM runs ORDER BY id",
         "SELECT * FROM messages ORDER BY id",
     ]
 
@@ -86,15 +96,18 @@ async def test_project_can_be_created_renamed_and_deleted(ada: AsyncClient) -> N
     assert await get_json(ada, "/projects") == {"projects": []}
 
 
-async def test_chat_can_be_created_renamed_and_deleted(ada: AsyncClient) -> None:
+async def test_chat_can_be_started_renamed_and_deleted(ada: AsyncClient) -> None:
     project_id = (await create_project(ada))["id"]
-    chat = await create_chat(ada, project_id, title="Baselines")
+    chat = await start_chat(ada, project_id, "Baselines")
     path = f"/chats/{chat['id']}"
     assert (chat["project_id"], chat["title"]) == (project_id, "Baselines")
     assert await get_json(ada, path) == {"chat": chat}
 
     response = await ada.patch(path, json={"title": "Results"})
-    renamed = chat | {"title": "Results"}
+    renamed = chat | {
+        "title": "Results",
+        "is_title_pending": False,
+    }
     assert (response.status_code, response.json()) == (200, {"chat": renamed})
     assert await get_json(ada, path) == {"chat": renamed}
 
@@ -105,9 +118,9 @@ async def test_chat_can_be_created_renamed_and_deleted(ada: AsyncClient) -> None
 
 async def test_changes_affect_only_the_given_project_and_chat(ada: AsyncClient) -> None:
     kept = await create_project(ada, "Kept")
-    kept_chat = await create_chat(ada, kept["id"], title="Kept")
+    kept_chat = await start_chat(ada, kept["id"], "Kept")
     other = await create_project(ada, "Other")
-    other_chat = await create_chat(ada, kept["id"], title="Other")
+    other_chat = await start_chat(ada, kept["id"], "Other")
 
     await ada.patch(f"/chats/{other_chat['id']}", json={"title": "Changed"})
     await ada.delete(f"/chats/{other_chat['id']}")
@@ -118,15 +131,11 @@ async def test_changes_affect_only_the_given_project_and_chat(ada: AsyncClient) 
     assert await get_json(ada, f"/projects/{kept['id']}/chats") == {"chats": [kept_chat]}
 
 
-async def test_chat_without_a_title_gets_the_default(ada: AsyncClient) -> None:
-    assert (await create_chat(ada, (await create_project(ada))["id"]))["title"] == "New chat"
-
-
 async def test_projects_and_chats_are_listed_newest_first(
     ada: AsyncClient, pool: AsyncConnectionPool
 ) -> None:
     projects = [await create_project(ada, name) for name in ("A", "B", "C")]
-    chats = [await create_chat(ada, projects[0]["id"], title=title) for title in ("A", "B", "C")]
+    chats = [await start_chat(ada, projects[0]["id"], title) for title in ("A", "B", "C")]
 
     project_sql = "UPDATE projects SET created_at = %s WHERE id = %s"
     chat_sql = "UPDATE chats SET created_at = %s WHERE id = %s"
@@ -174,7 +183,7 @@ async def test_other_users_cannot_see_or_change_anything(
 ) -> None:
     project_id = (await create_project(ada))["id"]
     empty_project_id = (await create_project(ada, "Empty"))["id"]
-    chat_id = (await create_chat(ada, project_id))["id"]
+    chat_id = (await start_chat(ada, project_id))["id"]
     await insert_document(pool, project_id, "paper.pdf", NOW)
     await insert_message(pool, chat_id, "user", "Why?", NOW)
     bobs_project = await create_project(bob, "Bob's")
@@ -202,18 +211,18 @@ async def test_deleting_a_project_removes_its_chats_and_messages(
     ada: AsyncClient, pool: AsyncConnectionPool
 ) -> None:
     project_id = (await create_project(ada))["id"]
-    chat_id = (await create_chat(ada, project_id))["id"]
+    chat_id = (await start_chat(ada, project_id))["id"]
     await insert_message(pool, chat_id, "user", "Why?", NOW)
     assert (await ada.delete(f"/projects/{project_id}")).status_code == 204
     assert (await ada.get(f"/chats/{chat_id}")).status_code == 404
-    assert await read_all_rows(pool) == [[], [], [], []]
+    assert await read_all_rows(pool) == [[], [], [], [], []]
 
 
 async def test_project_with_documents_is_not_deleted(
     ada: AsyncClient, pool: AsyncConnectionPool
 ) -> None:
     project_id = (await create_project(ada))["id"]
-    chat_id = (await create_chat(ada, project_id))["id"]
+    chat_id = (await start_chat(ada, project_id))["id"]
     await insert_document(pool, project_id, "paper.pdf", NOW)
     await insert_message(pool, chat_id, "user", "Why?", NOW)
     rows = await read_all_rows(pool)

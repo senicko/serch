@@ -238,7 +238,7 @@ flowchart LR
 | `components/ui/` is separate from `components/` | shadcn files stay as they are shipped, so they are easy to update.                                                                          | Two places to look for a component.                         |
 | `-components/` next to a route                  | Layout that only one page uses stays with that page. The dash tells the router to skip the folder.                                          | It has to move when a second page needs it.                 |
 
-## One request: create a chat
+## One request: start a chat
 
 Other requests to `/projects` and `/chats` take the same path. Each service call uses its own unit of work, which is one transaction.
 
@@ -248,11 +248,11 @@ sequenceDiagram
     participant client as Client
     participant http as transport/http
     participant auth as AuthService
-    participant projects as ProjectService
+    participant runs as RunService
     participant db as Postgres
 
-    user->>client: Click new chat
-    client->>http: POST /projects/{id}/chats with session cookie
+    user->>client: Send the first question
+    client->>http: POST /projects/{id}/chats with the question and a run ID
     http->>http: Check the origin
     http->>auth: find_user(token)
     auth->>db: Look up the session by token hash
@@ -263,17 +263,18 @@ sequenceDiagram
         http-->>client: 401 login-required
         client->>user: Show the login page
     else Logged in
-        http->>projects: create_chat(user_id, project_id, title)
-        projects->>db: Insert the chat if the user owns the project
+        http->>runs: start_chat(user_id, project_id, run_id, question, workflow)
+        runs->>db: Insert the chat if the user owns the project
         alt No such project
-            projects-->>http: ProjectNotFoundError
+            runs-->>http: ProjectNotFoundError
             http-->>client: 404 project-not-found
         else Chat inserted
-            projects->>db: Commit
-            projects-->>http: Chat
+            runs->>db: Insert the run, the question and two outbox messages
+            runs->>db: Commit
+            runs-->>http: Chat
             http-->>client: 201 with the chat
             client->>client: Update the TanStack Query cache
-            client->>user: Open the chat
+            client->>user: Open the chat and follow its run
         end
     end
 ```

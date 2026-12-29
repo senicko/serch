@@ -12,6 +12,7 @@ from serch.domain.projects.models import Message, MessageRole
 from serch.domain.runs.errors import ChatHasActiveRunError, RunNotFoundError
 from serch.domain.runs.models import Run, RunEnd, RunErrorCode, RunEvent, RunWithMessages, Workflow
 from serch.infrastructure.persistence.postgres.outbox import PostgresOutboxRepo
+from serch.infrastructure.persistence.postgres.projects import PostgresChatRepo
 from serch.infrastructure.persistence.postgres.unit_of_work import UnitOfWork
 
 
@@ -247,11 +248,13 @@ class PostgresRunRepo:
 
 
 class PostgresRunUnitOfWork(UnitOfWork):
+    chat_repo: PostgresChatRepo
     run_repo: PostgresRunRepo
     outbox_repo: PostgresOutboxRepo
 
     async def __aenter__(self) -> Self:
         await super().__aenter__()
+        self.chat_repo = PostgresChatRepo(self.connection)
         self.run_repo = PostgresRunRepo(self.connection)
         self.outbox_repo = PostgresOutboxRepo(self.connection)
         return self

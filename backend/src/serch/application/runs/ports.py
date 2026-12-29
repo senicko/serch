@@ -5,6 +5,7 @@ from typing import Literal, Protocol, Self
 from uuid import UUID
 
 from serch.application.outbox.ports import OutboxRepo
+from serch.application.projects.ports import ChatRepo
 from serch.domain.projects.models import Message, MessageRole
 from serch.domain.runs.models import Run, RunEnd, RunErrorCode, RunEvent, RunWithMessages, Workflow
 
@@ -116,7 +117,12 @@ class RunRepo(Protocol):
 
 
 class RunUnitOfWork(Protocol):
-    """Transaction over runs, their messages and the outbox that is rolled back unless committed."""
+    """
+    Transaction over chats, runs, messages and the outbox that is rolled back unless committed.
+    """
+
+    @property
+    def chat_repo(self) -> ChatRepo: ...
 
     @property
     def run_repo(self) -> RunRepo: ...
