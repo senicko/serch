@@ -20,31 +20,31 @@ Imports point down this list. A feature never imports another feature. Routes pu
 | ---------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
 | `/login`               | [login/route.tsx](../client/src/routes/login/route.tsx)                                  | Login by email                                              |
 | `/`                    | [_app/index.tsx](../client/src/routes/_app/index.tsx)                                    | The question for a new chat, with a choice of the project   |
-| `/projects/$projectId` | [projects/$projectId/route.tsx](../client/src/routes/_app/projects/$projectId/route.tsx) | The panes of a project                                      |
+| `/projects/$projectId` | [projects/$projectId/route.tsx](../client/src/routes/_app/projects/$projectId/route.tsx) | A project: its chats and documents beside its panes         |
 | `/chats/$chatId`       | [chats/$chatId/route.tsx](../client/src/routes/_app/chats/$chatId/route.tsx)             | Nothing. It opens the chat as a tab and goes to its project |
 
 [`_app/route.tsx`](../client/src/routes/_app/route.tsx) surrounds all pages except the login. It asks for the current user and goes to `/login` if there is none.
 
 ## Features
 
-| Feature                                         | Covers                                                                       | Start reading at                                                                           |
-| ----------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| [`auth`](../client/src/features/auth)           | Logging in and out                                                           | [login-code-form.tsx](../client/src/features/auth/components/login-code-form.tsx)          |
-| [`projects`](../client/src/features/projects)   | The sidebar: projects, and their chats as items to rename, select and delete | [project-groups.tsx](../client/src/features/projects/components/project-groups.tsx)        |
-| [`chat`](../client/src/features/chat)           | An open chat: prompt, live run, steps, answers                               | [chat.tsx](../client/src/features/chat/components/chat.tsx)                                |
-| [`documents`](../client/src/features/documents) | Uploading, listing, deleting and viewing                                     | [project-documents.tsx](../client/src/features/documents/components/project-documents.tsx) |
-| [`workspace`](../client/src/features/workspace) | Panes and tabs, without knowing what they show                               | [workspace.tsx](../client/src/features/workspace/components/workspace.tsx)                 |
+| Feature                                         | Covers                                                                   | Start reading at                                                                           |
+| ----------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| [`auth`](../client/src/features/auth)           | Logging in and out                                                       | [login-code-form.tsx](../client/src/features/auth/components/login-code-form.tsx)          |
+| [`projects`](../client/src/features/projects)   | The list of projects, and the list of chats to rename, select and delete | [project-list.tsx](../client/src/features/projects/components/project-list.tsx)            |
+| [`chat`](../client/src/features/chat)           | An open chat: prompt, live run, steps, answers                           | [chat.tsx](../client/src/features/chat/components/chat.tsx)                                |
+| [`documents`](../client/src/features/documents) | Uploading, listing, deleting and viewing                                 | [project-documents.tsx](../client/src/features/documents/components/project-documents.tsx) |
+| [`workspace`](../client/src/features/workspace) | Panes and tabs, without knowing what they show                           | [workspace.tsx](../client/src/features/workspace/components/workspace.tsx)                 |
 
 ## State
 
-| State                                   | Kept in                   | Code                                                                                                     |
-| --------------------------------------- | ------------------------- | -------------------------------------------------------------------------------------------------------- |
-| Everything that the server stores       | TanStack Query            | `queries.ts` of each resource                                                                            |
-| The live run of each visible chat       | zustand                   | [use-live-run-store.ts](../client/src/features/chat/store/use-live-run-store.ts)                         |
-| Panes and tabs of each project          | zustand and local storage | [use-workspace-store.ts](../client/src/features/workspace/store/use-workspace-store.ts)                  |
-| Collapsed projects in the sidebar       | zustand and local storage | [use-collapsed-projects-store.ts](../client/src/features/projects/store/use-collapsed-projects-store.ts) |
-| Selected chats in the sidebar           | zustand                   | [use-chat-selection-store.ts](../client/src/features/projects/store/use-chat-selection-store.ts)         |
-| The login that waits for its login code | zustand                   | [use-pending-login-store.ts](../client/src/features/auth/store/use-pending-login-store.ts)               |
+| State                                             | Kept in                   | Code                                                                                             |
+| ------------------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------ |
+| Everything that the server stores                 | TanStack Query            | `queries.ts` of each resource                                                                    |
+| The live run of each visible chat                 | zustand                   | [use-live-run-store.ts](../client/src/features/chat/store/use-live-run-store.ts)                 |
+| Panes and tabs of each project                    | zustand and local storage | [use-workspace-store.ts](../client/src/features/workspace/store/use-workspace-store.ts)          |
+| Width of each column, and whether it is collapsed | zustand and local storage | [use-columns-store.ts](../client/src/routes/_app/-hooks/use-columns-store.ts)                    |
+| Selected chats of the open project                | zustand                   | [use-chat-selection-store.ts](../client/src/features/projects/store/use-chat-selection-store.ts) |
+| The login that waits for its login code           | zustand                   | [use-pending-login-store.ts](../client/src/features/auth/store/use-pending-login-store.ts)       |
 
 [router.tsx](../client/src/router.tsx) sets up TanStack Query. A failed query is repeated twice, unless the API refused it with a 4xx status. An answer `login-required` to any request makes the app forget the user and show the login.
 
@@ -99,17 +99,32 @@ A new question moves to the top and its answer grows below it. The page does not
 
 A click opens the PDF as a tab. [document-viewer.tsx](../client/src/features/documents/components/document-viewer.tsx) then loads the chunk, scrolls to its region and marks it. If the PDF cannot be shown, the text of the chunk appears instead.
 
+## Columns
+
+| Column   | Shows                                      | Component                                                                                        |
+| -------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| Projects | The account and all projects, on each page | [app-sidebar.tsx](../client/src/routes/_app/-components/app-sidebar.tsx)                         |
+| Project  | The name, chats and documents of a project | [project-panel.tsx](../client/src/routes/_app/projects/$projectId/-components/project-panel.tsx) |
+
+Both are placed by [column-layout.tsx](../client/src/routes/_app/-components/column-layout.tsx). The layout of a project lies inside the layout of the app. Every list in a column is a `ListSection` of [list-section.tsx](../client/src/components/list-section.tsx).
+
+- **The user drags the edge of a column to resize it.** The limits are in [resizable-column.tsx](../client/src/routes/_app/-components/resizable-column.tsx). Dragging far beyond the smallest width collapses the column.
+- **The edge of a collapsed column glows near the pointer,** and the column can be pulled out of it or opened with a click. If both are collapsed, the project comes out first, and then the projects. → [column-edge.tsx](../client/src/routes/_app/-components/column-edge.tsx)
+- **Widths are saved in pixels after a drag,** so a collapsed column gets back the width it had, and the size of the window does not change it.
+- **A window narrower than 768 pixels has no columns.** The projects cover the page when opened. The project lies above its panes, with a button for its lists.
+
 ## Panes
 
-A project is one page with panes, and each pane has tabs. A tab shows a chat, the question for a new chat, a PDF or the list of documents. The layout comes from the `Workspace` component of `react-resizable-panels`.
+A project is one page, whose panes fill the space beside its column. Each pane has tabs. A tab shows a chat, the question for a new chat or a PDF. The layout comes from the `Workspace` component of `react-resizable-panels`.
 
 - **Open a tab with `openTab` of `useWorkspaceStore`.** The change waits in the store if the project is not on the screen.
-- **`chooseTabPlace` in [tabs.ts](../client/src/features/workspace/tabs.ts) decides where it opens.** It joins tabs of its kind. Otherwise chats go to the left, PDFs beside them and the list of documents to the right.
+- **`chooseTabPlace` in [tabs.ts](../client/src/features/workspace/tabs.ts) decides where it opens.** It joins tabs of its kind. Otherwise it gets its own pane, with chats to the left of PDFs.
 - **The route decides what a tab shows,** in [projects/$projectId/route.tsx](../client/src/routes/_app/projects/$projectId/route.tsx).
 - **A hidden chat closes its connection,** and follows its run again when it is shown. Browsers allow only six connections to one server over HTTP/1.1.
 - **Moving a tab keeps its content,** such as a half-written question or the place in a PDF.
-- **A window narrower than 768 pixels has one pane** for all tabs. Its layout is saved separately. → [use-workspace-layout.ts](../client/src/features/workspace/hooks/use-workspace-layout.ts)
+- **A window narrower than 768 pixels has one pane** for all tabs. The layout is saved separately. → [use-workspace-layout.ts](../client/src/features/workspace/hooks/use-workspace-layout.ts)
 - **The open tab is a window in the tab bar,** drawn by [open-tab-window.tsx](../client/src/features/workspace/components/open-tab-window.tsx). Content shows through it if it scrolls up behind the bar, by the height in `--top-inset`. Chats and PDFs do.
+- **Every page has its own [top-bar.tsx](../client/src/routes/_app/-components/top-bar.tsx),** with the button for the sidebar. The layout adds one while there is no page, such as after an error.
 - **Where lines between panes meet,** [junction-area.tsx](../client/src/features/workspace/components/junction-area.tsx) lets the user drag all of them at once.
 
 ## PDFs
@@ -118,5 +133,5 @@ A project is one page with panes, and each pane has tabs. A tab shows a chat, th
 
 ## Add a kind of tab
 
-1. Add it to `TabContent`, `getTabId` and `chooseTabPlace` in [tabs.ts](../client/src/features/workspace/tabs.ts).
+1. Add it to `TabContent`, `TAB_KINDS`, `getTabId` and `chooseTabPlace` in [tabs.ts](../client/src/features/workspace/tabs.ts).
 2. Show its content in the [route of the project](../client/src/routes/_app/projects/$projectId/route.tsx), and its title in [tab-title.tsx](../client/src/routes/_app/projects/$projectId/-components/tab-title.tsx).

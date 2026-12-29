@@ -11,12 +11,11 @@ import type {
 
 import { useDeleteDocumentMutation } from "../hooks/use-delete-document-mutation";
 
-const STATUS_LABELS: Record<Exclude<DocumentStatus, "failed">, string> = {
+/** What a document is waiting for. A document that is ready needs no label, and a failed one has a message. */
+const PROGRESS_LABELS: Partial<Record<DocumentStatus, string>> = {
   uploading: "Upload not finished",
   queued: "Waiting to be read",
   processing: "Reading…",
-  searchable: "Searchable",
-  complete: "Complete",
 };
 
 const FAILURE_MESSAGES: Record<string, string> = {
@@ -27,7 +26,7 @@ const FAILURE_MESSAGES: Record<string, string> = {
 };
 
 const DEFAULT_FAILURE_MESSAGE =
-  "This PDF could not be read. Delete it and upload it again.";
+  "This PDF could not be made searchable. Delete it and upload it again.";
 
 interface DocumentItemProps {
   document: ProjectDocument;
@@ -46,7 +45,7 @@ export function DocumentItem({
 
   return (
     <li className="group/document relative rounded-md px-2 text-sm hover:bg-accent has-focus-visible:bg-accent">
-      <div className="flex h-7 items-center gap-1.5">
+      <div className="flex h-8 items-center gap-1.5">
         <FileTextIcon className="size-3.5 shrink-0 text-muted-foreground" />
         <button
           type="button"
@@ -59,13 +58,11 @@ export function DocumentItem({
         >
           {document.file_name}
         </button>
-        {/* The button takes the place of the status, except on touch screens, which show both. */}
+        {/* The button takes the place of the label, except on touch screens, which show both. */}
         <div className="grid shrink-0 items-center justify-items-end *:[grid-area:1/1] pointer-coarse:flex pointer-coarse:gap-1">
-          {document.status !== "failed" && (
-            <span className="text-xs text-muted-foreground pointer-fine:group-hover/document:opacity-0 pointer-fine:group-has-focus-visible/document:opacity-0">
-              {STATUS_LABELS[document.status]}
-            </span>
-          )}
+          <span className="text-xs text-muted-foreground pointer-fine:group-hover/document:opacity-0 pointer-fine:group-has-focus-visible/document:opacity-0">
+            {PROGRESS_LABELS[document.status]}
+          </span>
           <Button
             size="icon-xs"
             variant="ghost"

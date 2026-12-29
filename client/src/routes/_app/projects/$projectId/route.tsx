@@ -1,23 +1,21 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, notFound } from "@tanstack/react-router";
-import { FolderIcon } from "lucide-react";
 
 import { RouteNotFound } from "@/components/route-not-found";
-import { Button } from "@/components/ui/button";
 import { Chat } from "@/features/chat/components/chat";
 import { NewChat } from "@/features/chat/components/new-chat";
 import { DocumentViewer } from "@/features/documents/components/document-viewer";
-import { ProjectDocuments } from "@/features/documents/components/project-documents";
-import { useCollapsedProjectsStore } from "@/features/projects/store/use-collapsed-projects-store";
 import { Workspace } from "@/features/workspace/components/workspace";
+import { useWorkspaceLayout } from "@/features/workspace/hooks/use-workspace-layout";
 import { useWorkspaceStore } from "@/features/workspace/store/use-workspace-store";
-import type { TabContent } from "@/features/workspace/tabs";
+import { listVisibleChatIds, type TabContent } from "@/features/workspace/tabs";
 import { isNotFoundError } from "@/integrations/api";
 import { getChunkDocumentId } from "@/integrations/api/chunks/requests";
 import { projectQueryOptions } from "@/integrations/api/projects/queries";
 import { loadMarkdownParser } from "@/lib/markdown-parser";
 
-import { PageHeader } from "../../-components/page-header";
+import { ColumnLayout } from "../../-components/column-layout";
+import { ProjectPanel } from "./-components/project-panel";
 import { TabTitle } from "./-components/tab-title";
 
 export const Route = createFileRoute("/_app/projects/$projectId")({
@@ -41,12 +39,10 @@ export const Route = createFileRoute("/_app/projects/$projectId")({
 function ProjectPage() {
   const { projectId } = Route.useParams();
   const { data: project } = useSuspenseQuery(projectQueryOptions(projectId));
+  const { layout } = useWorkspaceLayout(projectId);
   const openTab = useWorkspaceStore((state) => state.openTab);
   const closeTab = useWorkspaceStore((state) => state.closeTab);
   const replaceTab = useWorkspaceStore((state) => state.replaceTab);
-  const expandProject = useCollapsedProjectsStore(
-    (state) => state.expandProject
-  );
 
   const handleOpenCitation = (chunkId: string) =>
     openTab(projectId, {
@@ -67,25 +63,12 @@ function ProjectPage() {
             <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col justify-center px-6 pt-8 pb-[16svh]">
               <NewChat
                 projectId={projectId}
-                onStarted={({ id }) => {
-                  expandProject(projectId);
-                  replaceTab(projectId, content, { kind: "chat", chatId: id });
-                }}
+                onStarted={({ id }) =>
+                  replaceTab(projectId, content, { kind: "chat", chatId: id })
+                }
               />
             </div>
           </div>
-        );
-      case "documents":
-        return (
-          <ProjectDocuments
-            projectId={projectId}
-            onOpen={({ id }) =>
-              openTab(projectId, { kind: "document", documentId: id })
-            }
-            onDeleted={({ id }) =>
-              closeTab(projectId, { kind: "document", documentId: id })
-            }
-          />
         );
       case "document":
         return (
@@ -98,22 +81,29 @@ function ProjectPage() {
   };
 
   return (
-    <>
-      <PageHeader
-        title={project.name}
-        actions={
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => openTab(projectId, { kind: "documents" })}
-          >
-            <FolderIcon data-icon="inline-start" />
-            Documents
-          </Button>
-        }
-      />
-      {/* The panes scroll inside the space that the top bar leaves. */}
-      <main className="h-[calc(100svh-(--spacing(12.25)))]">
+    <ColumnLayout
+      name="project"
+      label={project.name}
+      column={
+        <ProjectPanel
+          // Another project starts with its lists hidden on narrow screens.
+          key={projectId}
+          project={project}
+          visibleChatIds={listVisibleChatIds(layout)}
+          onNewChat={() => openTab(projectId, { kind: "new-chat" })}
+          onChatDeleted={({ id }) =>
+            closeTab(projectId, { kind: "chat", chatId: id })
+          }
+          onOpenDocument={({ id }) =>
+            openTab(projectId, { kind: "document", documentId: id })
+          }
+          onDocumentDeleted={({ id }) =>
+            closeTab(projectId, { kind: "document", documentId: id })
+          }
+        />
+      }
+    >
+      <main className="h-full">
         <Workspace
           projectId={projectId}
           renderTitle={(content) => (
@@ -122,6 +112,6 @@ function ProjectPage() {
           renderContent={renderContent}
         />
       </main>
-    </>
+    </ColumnLayout>
   );
 }

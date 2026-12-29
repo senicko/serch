@@ -141,13 +141,13 @@ export function PromptForm({
             <InputGroupButton
               key="cancel"
               variant="secondary"
-              size="sm"
+              size="icon-sm"
+              aria-label={isCancelling ? "Cancelling…" : "Cancel"}
               disabled={isCancelling}
               focusableWhenDisabled
               onClick={() => handleCancel(activeRunId)}
             >
-              <SquareIcon data-icon="inline-start" />
-              {isCancelling ? "Cancelling…" : "Cancel"}
+              {isCancelling ? <Spinner /> : <SquareIcon />}
             </InputGroupButton>
           )}
         </InputGroupAddon>

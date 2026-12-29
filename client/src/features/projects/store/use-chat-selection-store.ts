@@ -20,7 +20,7 @@ interface ChatSelectionState {
   clearSelection(): void;
 }
 
-/** The chats that are selected in the sidebar, which belong to one project. */
+/** The chats that are selected in their list, which belong to one project. */
 export const useChatSelectionStore = create<ChatSelectionState>()((set) => ({
   selectedChatIds: [],
   anchorChatId: undefined,

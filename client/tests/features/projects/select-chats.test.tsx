@@ -67,7 +67,7 @@ test("deleting one of the selected chats deletes all of them", async () => {
   const { user } = openApp("/projects/attention");
 
   await selectFromBaselinesTo(user, "Scaling");
-  await waitFor(() => expect(screen.getAllByRole("tab")).toHaveLength(2));
+  await waitFor(() => expect(screen.getAllByRole("tab")).toHaveLength(1));
   const dialog = await askToDelete(user, "Ablations", "Delete 3 chats");
   expect(listDeleteRequests()).toEqual([]);
   await user.click(dialog.getByRole("button", { name: "Delete" }));
@@ -79,7 +79,7 @@ test("deleting one of the selected chats deletes all of them", async () => {
     "DELETE /chats/ablations",
     "DELETE /chats/scaling",
   ]);
-  expect(screen.getAllByRole("tab")).toHaveLength(1);
+  expect(screen.queryAllByRole("tab")).toHaveLength(0);
 });
 
 test("deleting a chat that is not selected leaves the selected ones alone", async () => {
@@ -98,7 +98,7 @@ test("a range starts at the open chat and can be changed", async () => {
   stubFourChats();
   const { user, getOpenPath } = openApp("/chats/scaling");
 
-  await waitFor(() => expect(screen.getAllByRole("tab")).toHaveLength(2));
+  await waitFor(() => expect(screen.getAllByRole("tab")).toHaveLength(1));
   const openPath = getOpenPath();
   await clickWithShift(user, "Baselines");
   await clickWithShift(user, "Datasets");
@@ -110,7 +110,7 @@ test("a range starts at the open chat and can be changed", async () => {
     screen.getByRole("button", { name: /selected chats, including Scaling$/ })
   ).toBeTruthy();
   expect(getOpenPath()).toBe(openPath);
-  expect(screen.getAllByRole("tab")).toHaveLength(2);
+  expect(screen.getAllByRole("tab")).toHaveLength(1);
 });
 
 test.each([

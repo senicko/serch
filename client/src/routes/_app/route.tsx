@@ -1,17 +1,20 @@
-import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   createFileRoute,
   Navigate,
   Outlet,
   redirect,
+  useMatches,
+  useParams,
 } from "@tanstack/react-router";
 
-import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { SidebarProvider } from "@/components/ui/sidebar";
 import { currentUserQueryOptions } from "@/integrations/api/auth/queries";
 
 import { AppSidebar } from "./-components/app-sidebar";
-import { TopBarContext } from "./-components/page-header";
+import { ColumnLayout } from "./-components/column-layout";
+import { TopBar } from "./-components/top-bar";
+import { useColumnsStore } from "./-hooks/use-columns-store";
 
 export const Route = createFileRoute("/_app")({
   beforeLoad: async ({ context: { queryClient } }) => {
@@ -28,27 +31,46 @@ export const Route = createFileRoute("/_app")({
 });
 
 function AppLayout() {
-  const [topBar, setTopBar] = useState<HTMLElement | null>(null);
   const { data: user } = useQuery(currentUserQueryOptions());
+  const { projectId } = useParams({ strict: false });
+  const isPageLoaded = useMatches({
+    select: (matches) => matches.at(-1)?.status === "success",
+  });
+  const isSidebarCollapsed = useColumnsStore(
+    (state) => state.columns.projects.isCollapsed
+  );
+  const isProjectCollapsed = useColumnsStore(
+    (state) => state.columns.project.isCollapsed
+  );
+  const setIsCollapsed = useColumnsStore((state) => state.setIsCollapsed);
 
   if (!user) {
     return <Navigate to="/login" replace />;
   }
 
+  const hasProjectColumn = isPageLoaded && projectId !== undefined;
+
   return (
-    <SidebarProvider className="**:data-[slot=sidebar-container]:duration-100 **:data-[slot=sidebar-container]:ease-in-out **:data-[slot=sidebar-gap]:duration-100 **:data-[slot=sidebar-gap]:ease-in-out">
-      <AppSidebar user={user} />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header
-          ref={setTopBar}
-          className="sticky top-0 z-10 flex h-12.25 shrink-0 items-center gap-2 border-b bg-background px-2"
-        >
-          <SidebarTrigger />
-        </header>
-        <TopBarContext value={topBar}>
+    <SidebarProvider
+      className="h-svh"
+      open={!isSidebarCollapsed}
+      onOpenChange={(isOpen) => setIsCollapsed("projects", !isOpen)}
+    >
+      <ColumnLayout
+        name="projects"
+        label="Projects"
+        // If both columns are collapsed, the one of the project is opened first.
+        isEdgeDisabled={
+          hasProjectColumn && isSidebarCollapsed && isProjectCollapsed
+        }
+        column={<AppSidebar user={user} />}
+      >
+        <div className="flex h-full flex-col">
+          {/* A page has its own bar, but the message that stands in for a missing one does not. */}
+          {!isPageLoaded && <TopBar />}
           <Outlet />
-        </TopBarContext>
-      </div>
+        </div>
+      </ColumnLayout>
     </SidebarProvider>
   );
 }

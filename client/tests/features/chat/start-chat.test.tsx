@@ -57,16 +57,15 @@ function openNewChat(path: string, projectId: string) {
 const listTabs = () => screen.getAllByRole("tab").map((tab) => tab.textContent);
 
 test("a chat is created only with its first question, which is shown at once", async () => {
-  const { user, requests, listSentQuestions, getOpenPath, findQuestionInput } =
-    openNewChat("/projects/attention", "retrieval");
-
-  await user.click(
-    await screen.findByRole("button", { name: "New chat in Retrieval" })
+  const { user, requests, listSentQuestions, findQuestionInput } = openNewChat(
+    "/projects/attention",
+    "attention"
   );
+
+  await user.click(await screen.findByRole("button", { name: "New chat" }));
   const input = await findQuestionInput();
 
-  expect(getOpenPath()).toBe("/projects/retrieval");
-  expect(listTabs()).toEqual(["New chat", "Documents"]);
+  expect(listTabs()).toEqual(["New chat"]);
   expect(requests.some(({ route }) => route.startsWith("POST"))).toBe(false);
 
   await user.type(input, `${QUESTION}{Enter}`);
@@ -83,20 +82,16 @@ test("a started chat takes the place of the new chat among the tabs", async () =
     "attention"
   );
   const newChatButton = await screen.findByRole("button", {
-    name: "New chat in Attention",
+    name: "New chat",
   });
 
   await user.click(newChatButton);
   await user.click(await screen.findByRole("link", { name: "Baselines" }));
-  await waitFor(() =>
-    expect(listTabs()).toEqual(["New chat", "Baselines", "Documents"])
-  );
+  await waitFor(() => expect(listTabs()).toEqual(["New chat", "Baselines"]));
   await user.click(screen.getByRole("tab", { name: "New chat" }));
   await user.type(await findQuestionInput(), `${QUESTION}{Enter}`);
 
-  await waitFor(() =>
-    expect(listTabs()).toEqual([QUESTION, "Baselines", "Documents"])
-  );
+  await waitFor(() => expect(listTabs()).toEqual([QUESTION, "Baselines"]));
 });
 
 test("asking for a new chat again returns to the question that was not sent", async () => {
@@ -105,7 +100,7 @@ test("asking for a new chat again returns to the question that was not sent", as
     "attention"
   );
   const newChatButton = await screen.findByRole("button", {
-    name: "New chat in Attention",
+    name: "New chat",
   });
 
   await user.click(newChatButton);
@@ -117,7 +112,7 @@ test("asking for a new chat again returns to the question that was not sent", as
   await waitFor(async () =>
     expect((await findQuestionInput()).value).toBe(QUESTION)
   );
-  expect(listTabs()).toEqual(["New chat", "Baselines", "Documents"]);
+  expect(listTabs()).toEqual(["New chat", "Baselines"]);
 });
 
 test("choosing another project keeps the question", async () => {
@@ -164,7 +159,7 @@ test("a question that failed stays in the box and can be sent again without a se
   expect(second).toEqual(first);
 });
 
-test("the generated title replaces the question in the sidebar and the tab", async () => {
+test("the generated title replaces the question in the list of chats and the tab", async () => {
   const { user, answers, chat, findQuestionInput } = openNewChat(
     "/",
     "attention"

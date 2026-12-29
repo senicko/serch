@@ -175,7 +175,8 @@ test("the page follows a document until it is read", async () => {
 
   status = "searchable";
 
-  expect(await screen.findByText("Searchable")).toBeTruthy();
+  await waitFor(() => expect(screen.queryByText("Reading…")).toBeNull());
+  expect(screen.getByRole("button", { name: "paper.pdf" })).toBeTruthy();
 });
 
 test("a document of the list opens beside it", async () => {
