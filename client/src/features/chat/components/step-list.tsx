@@ -83,7 +83,7 @@ function ThinkingLine({ step, onToggle }: StepLineProps<ThinkingStep>) {
     <TraceCollapsible onOpenChange={onToggle}>
       <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
       <TraceCollapsibleContent>
-        <Markdown markdown={step.text} />
+        <Markdown isCompact markdown={step.text} />
       </TraceCollapsibleContent>
     </TraceCollapsible>
   );
@@ -100,7 +100,11 @@ function TextLine({ step, onToggle }: StepLineProps<TextStep>) {
         />
       </TraceCollapsibleTrigger>
       <TraceCollapsibleContent>
-        <CitedMarkdown markdown={step.text} citations={step.citations} />
+        <CitedMarkdown
+          isCompact
+          markdown={step.text}
+          citations={step.citations}
+        />
       </TraceCollapsibleContent>
     </TraceCollapsible>
   );
@@ -162,12 +166,18 @@ function ResearcherLine({ step, onToggle }: StepLineProps<ResearcherStep>) {
         />
       </TraceCollapsibleTrigger>
       <TraceCollapsibleContent keepMounted className="flex flex-col gap-3">
-        <p className="text-sm">{step.question}</p>
+        <p className="text-[13px]/5 text-muted-foreground">{step.question}</p>
         {steps.length > 0 && <StepList steps={steps} onToggle={onToggle} />}
         {answer && (
-          <CitedMarkdown markdown={answer.text} citations={answer.citations} />
+          <CitedMarkdown
+            isCompact
+            markdown={answer.text}
+            citations={answer.citations}
+          />
         )}
-        {step.error && <p className="text-sm text-destructive">{step.error}</p>}
+        {step.error && (
+          <p className="text-[13px]/5 text-destructive">{step.error}</p>
+        )}
       </TraceCollapsibleContent>
     </TraceCollapsible>
   );

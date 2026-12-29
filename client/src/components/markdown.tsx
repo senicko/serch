@@ -9,70 +9,111 @@ import {
 import { CodeBlock } from "@/components/code-block";
 import { isDataUrl, isWebUrl } from "@/lib/url";
 
-const TEXT = {
-  fontFamily: "inherit",
-  fontSize: 15,
-  lineHeight: 23,
-  color: "var(--foreground)",
-  marginBottom: 14,
-};
+interface TextStyle {
+  fontSize: number;
+  lineHeight: number;
+  color: string;
+  /** Space below a paragraph, a list and every other block. */
+  marginBottom: number;
+}
 
-const HEADING = {
-  fontFamily: "inherit",
-  fontWeight: "600",
-  color: "var(--foreground)",
-  marginTop: 8,
-  marginBottom: 10,
-};
+type FontSize = Pick<TextStyle, "fontSize" | "lineHeight">;
 
-const markdownStyle: MarkdownStyle = {
-  paragraph: TEXT,
-  h1: { ...HEADING, fontSize: 22, lineHeight: 28 },
-  h2: { ...HEADING, fontSize: 19, lineHeight: 26 },
-  h3: { ...HEADING, fontSize: 17, lineHeight: 24 },
-  h4: { ...HEADING, fontSize: 17, lineHeight: 24 },
-  h5: { ...HEADING, fontSize: 17, lineHeight: 24 },
-  h6: { ...HEADING, fontSize: 17, lineHeight: 24 },
-  list: {
-    ...TEXT,
-    bulletColor: "var(--muted-foreground)",
-    markerColor: "var(--muted-foreground)",
-    itemSpacing: 4,
-  },
-  blockquote: {
-    ...TEXT,
-    color: "var(--muted-foreground)",
-    borderColor: "var(--border)",
-    backgroundColor: "transparent",
-  },
-  codeBlock: { marginBottom: 14 },
-  code: {
-    fontFamily: "var(--font-mono)",
-    fontSize: TEXT.fontSize - 2,
+interface HeadingSizes {
+  h1: FontSize;
+  h2: FontSize;
+  /** Also the size of every lower level. */
+  h3: FontSize;
+}
+
+function createMarkdownStyle(
+  textStyle: TextStyle,
+  headingSizes: HeadingSizes
+): MarkdownStyle {
+  const { fontSize, color, marginBottom } = textStyle;
+  const text = { ...textStyle, fontFamily: "inherit" };
+  const heading = {
+    fontFamily: "inherit",
+    fontWeight: "600",
+    color,
+    marginTop: 8,
+    marginBottom: 10,
+  };
+  const lowHeading = { ...heading, ...headingSizes.h3 };
+
+  return {
+    paragraph: text,
+    h1: { ...heading, ...headingSizes.h1 },
+    h2: { ...heading, ...headingSizes.h2 },
+    h3: lowHeading,
+    h4: lowHeading,
+    h5: lowHeading,
+    h6: lowHeading,
+    list: {
+      ...text,
+      bulletColor: "var(--muted-foreground)",
+      markerColor: "var(--muted-foreground)",
+      itemSpacing: 4,
+    },
+    blockquote: {
+      ...text,
+      color: "var(--muted-foreground)",
+      borderColor: "var(--border)",
+      backgroundColor: "transparent",
+    },
+    codeBlock: { marginBottom },
+    code: {
+      fontFamily: "var(--font-mono)",
+      fontSize: fontSize - 2,
+      color,
+      backgroundColor: "var(--muted)",
+      borderColor: "var(--border)",
+    },
+    link: { color: "var(--primary)", underline: true },
+    strikethrough: { color: "var(--muted-foreground)" },
+    thematicBreak: { color: "var(--border)" },
+    table: {
+      ...text,
+      fontSize: 13,
+      lineHeight: 18,
+      borderColor: "var(--border)",
+      headerBackgroundColor: "var(--muted)",
+      headerTextColor: color,
+      rowEvenBackgroundColor: "transparent",
+      rowOddBackgroundColor: "transparent",
+    },
+    math: { color, backgroundColor: "transparent", marginBottom },
+    inlineMath: { color },
+  };
+}
+
+const DEFAULT_STYLE = createMarkdownStyle(
+  {
+    fontSize: 15,
+    lineHeight: 23,
     color: "var(--foreground)",
-    backgroundColor: "var(--muted)",
-    borderColor: "var(--border)",
-  },
-  link: { color: "var(--primary)", underline: true },
-  strikethrough: { color: "var(--muted-foreground)" },
-  thematicBreak: { color: "var(--border)" },
-  table: {
-    ...TEXT,
-    fontSize: 13,
-    lineHeight: 18,
-    borderColor: "var(--border)",
-    headerBackgroundColor: "var(--muted)",
-    headerTextColor: "var(--foreground)",
-    rowEvenBackgroundColor: "transparent",
-    rowOddBackgroundColor: "transparent",
-  },
-  math: {
-    color: "var(--foreground)",
-    backgroundColor: "transparent",
     marginBottom: 14,
   },
-  inlineMath: { color: "var(--foreground)" },
-};
+  {
+    h1: { fontSize: 22, lineHeight: 28 },
+    h2: { fontSize: 19, lineHeight: 26 },
+    h3: { fontSize: 17, lineHeight: 24 },
+  }
+);
+
+const COMPACT_STYLE = createMarkdownStyle(
+  {
+    fontSize: 13,
+    lineHeight: 20,
+    color: "var(--muted-foreground)",
+    marginBottom: 10,
+  },
+  {
+    h1: { fontSize: 15, lineHeight: 22 },
+    h2: { fontSize: 14, lineHeight: 21 },
+    h3: { fontSize: 13, lineHeight: 20 },
+  }
+);
 
 const renderers: MarkdownRenderers = {
   code: (block) => <CodeBlock code={block.code} language={block.language} />,
@@ -107,12 +148,18 @@ function convertFormulas(markdown: string): string {
 
 interface MarkdownProps {
   markdown: string;
+  /** Makes the text smaller and gray, for details that stand next to the main text. */
+  isCompact?: boolean;
   /** Receives links that are not web addresses, instead of opening them in a new tab. */
   onAppLink?: (url: string) => void;
 }
 
 /** Renders Markdown, including partial Markdown that is still streaming in. */
-export function Markdown({ markdown, onAppLink }: MarkdownProps) {
+export function Markdown({
+  markdown,
+  isCompact = false,
+  onAppLink,
+}: MarkdownProps) {
   const handleLinkPress = ({ url }: LinkPressEvent) => {
     if (!isWebUrl(url)) {
       onAppLink?.(url);
@@ -127,7 +174,7 @@ export function Markdown({ markdown, onAppLink }: MarkdownProps) {
     <div className="[&_ol]:list-decimal [&_ul]:list-disc [&_ul_ul]:list-[circle]">
       <EnrichedMarkdownText
         markdown={convertFormulas(markdown)}
-        markdownStyle={markdownStyle}
+        markdownStyle={isCompact ? COMPACT_STYLE : DEFAULT_STYLE}
         renderers={renderers}
         resolveImageSource={resolveEmbeddedImageSource}
         onLinkPress={handleLinkPress}

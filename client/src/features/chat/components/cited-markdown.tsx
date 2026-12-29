@@ -10,10 +10,16 @@ interface CitedMarkdownProps {
   markdown: string;
   /** IDs of the chunks that the text cites. */
   citations?: string[];
+  /** Makes the text smaller and gray, for texts that are not the answer to the user. */
+  isCompact?: boolean;
 }
 
 /** Shows a text of an agent with citations that open the cited place. */
-export function CitedMarkdown({ markdown, citations }: CitedMarkdownProps) {
+export function CitedMarkdown({
+  markdown,
+  citations,
+  isCompact,
+}: CitedMarkdownProps) {
   const openCitation = use(OpenCitationContext);
 
   const handleAppLink = (url: string) => {
@@ -27,6 +33,7 @@ export function CitedMarkdown({ markdown, citations }: CitedMarkdownProps) {
   return (
     <Markdown
       markdown={linkCitations(markdown, citations ?? [])}
+      isCompact={isCompact}
       onAppLink={handleAppLink}
     />
   );
