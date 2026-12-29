@@ -165,6 +165,8 @@ A project is one page with panes, and each pane has tabs. A tab shows a chat, a 
 - **The browser remembers the panes of each project**, in local storage. A narrow window has one pane for all tabs, which is remembered separately.
 - **A hidden chat closes its connection to a run**, and follows the run again when it is shown. Browsers allow only six connections to one server at a time.
 - **Moving a tab keeps its content**, such as a half-written question or the place in a PDF.
+- **Where lines meet, a dot appears** from which all of them can be dragged at once.
+- **Resizing does not render a chat again.** The library changes only the sizes of the panes and saves the layout at the end of the drag. A PDF is stretched meanwhile, and drawn sharply once its size has settled.
 
 ## Where the code is
 

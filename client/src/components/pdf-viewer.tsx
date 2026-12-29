@@ -28,8 +28,11 @@ interface PdfViewerProps {
 /** The zoom of PDF.js at which a page is as wide as the viewer. */
 const FIT_WIDTH = "page-width";
 
-/** How long a page stays blurred while the user zooms with a pinch. */
-const PINCH_DRAWING_DELAY_MS = 300;
+/** How long a page stays blurred while its size keeps changing. */
+const DRAWING_DELAY_MS = 300;
+
+/** How long the viewer keeps its size before its pages count as resized. */
+const RESIZE_END_DELAY_MS = 150;
 
 /** Shows a whole PDF that can be scrolled and zoomed. */
 export function PdfViewer({
@@ -115,16 +118,34 @@ export function PdfViewer({
       return;
     }
 
-    const resizeObserver = new ResizeObserver(() => {
-      if (container.clientWidth === 0) {
-        return;
-      }
+    let resizeEndTimer: number | undefined;
+    let isFitted = false;
 
-      if (viewer.currentScaleValue === FIT_WIDTH) {
+    const handleResizeEnd = () => {
+      resizeEndTimer = undefined;
+
+      if (isFitted) {
         fitWidth(viewer);
       }
 
       viewer.update();
+    };
+
+    const resizeObserver = new ResizeObserver(([{ contentRect }]) => {
+      if (contentRect.width === 0) {
+        return;
+      }
+
+      if (resizeEndTimer === undefined) {
+        isFitted = viewer.currentScaleValue === FIT_WIDTH;
+      }
+
+      if (isFitted) {
+        stretchToWidth(viewer, contentRect.width);
+      }
+
+      window.clearTimeout(resizeEndTimer);
+      resizeEndTimer = window.setTimeout(handleResizeEnd, RESIZE_END_DELAY_MS);
     });
 
     // Browsers report a pinch on a trackpad as the wheel with the Control key.
@@ -134,7 +155,7 @@ export function PdfViewer({
         viewer.updateScale({
           scaleFactor: Math.exp(-event.deltaY / 100),
           origin: [event.clientX, event.clientY],
-          drawingDelay: PINCH_DRAWING_DELAY_MS,
+          drawingDelay: DRAWING_DELAY_MS,
         });
       }
     };
@@ -144,6 +165,7 @@ export function PdfViewer({
 
     return () => {
       resizeObserver.disconnect();
+      window.clearTimeout(resizeEndTimer);
       container.removeEventListener("wheel", handleWheel);
     };
   }, [viewer]);
@@ -205,6 +227,16 @@ export function PdfViewer({
 
 function fitWidth(viewer: PDFViewer) {
   viewer.currentScaleValue = FIT_WIDTH;
+}
+
+/** Scales the pages to about a width without drawing them again, which is fast but blurred. */
+function stretchToWidth(viewer: PDFViewer, width: number) {
+  const page = viewer.getPageView(viewer.currentPageNumber - 1);
+
+  viewer.updateScale({
+    scaleFactor: width / page.width,
+    drawingDelay: DRAWING_DELAY_MS,
+  });
 }
 
 const HIGHLIGHT_CLASS_NAME =

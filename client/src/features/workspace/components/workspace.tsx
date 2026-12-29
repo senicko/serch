@@ -31,6 +31,7 @@ import {
   type TabChange,
 } from "../store/use-workspace-store";
 import { chooseTabPlace, getTabId, type TabContent } from "../tabs";
+import { JunctionArea } from "./junction-area";
 
 const TAB_ICONS: Record<TabContent["kind"], LucideIcon> = {
   chat: MessageSquareIcon,
@@ -112,36 +113,43 @@ function WorkspacePanes({
   };
 
   return (
-    <ResizableWorkspace<TabContent>
-      workspaceRef={workspaceRef}
-      className="h-full"
-      defaultModel={layout}
-      onModelChanged={(changedLayout) => saveLayout(layoutId, changedLayout)}
-      classNames={CLASS_NAMES}
-      tabsetMinWidth="200px"
-      tabsetMinHeight="120px"
-      tabRemovalSelectionBehavior="recent"
-      // A hidden chat closes its connection to a run, because browsers allow only a few at once.
-      hiddenTabBehavior={({ data }) =>
-        data.kind === "chat" ? "activity" : "keep-mounted"
-      }
-      renderTab={renderTab}
-      renderDragPreview={({ data }) => (
-        <span className="truncate">{renderTitle(data)}</span>
-      )}
-      renderSeparator={() => <ResizableHandle />}
-      renderTabContent={({ data }) => renderContent(data)}
-      renderEmptyTabset={() => (
-        <Empty className="h-full">
-          <EmptyHeader>
-            <EmptyTitle>Nothing is open</EmptyTitle>
-            <EmptyDescription>
-              Open a chat from the sidebar, or the documents of this project.
-            </EmptyDescription>
-          </EmptyHeader>
-        </Empty>
-      )}
-    />
+    <JunctionArea>
+      <ResizableWorkspace<TabContent>
+        workspaceRef={workspaceRef}
+        className="h-full"
+        defaultModel={layout}
+        onModelChanged={(changedLayout) => saveLayout(layoutId, changedLayout)}
+        classNames={CLASS_NAMES}
+        tabsetMinWidth="200px"
+        tabsetMinHeight="120px"
+        tabRemovalSelectionBehavior="recent"
+        // A hidden chat closes its connection to a run, because browsers allow only a few at once.
+        hiddenTabBehavior={({ data }) =>
+          data.kind === "chat" ? "activity" : "keep-mounted"
+        }
+        renderTab={renderTab}
+        renderDragPreview={({ data }) => (
+          <span className="truncate">{renderTitle(data)}</span>
+        )}
+        renderSeparator={(orientation) => (
+          <ResizableHandle
+            // The ends of lines overlap where they meet, so that dragging this point moves all of them.
+            className={orientation === "horizontal" ? "-my-2" : "-mx-2 w-auto!"}
+          />
+        )}
+        renderTabContent={({ data }) => renderContent(data)}
+        renderEmptyTabset={() => (
+          <Empty className="h-full">
+            <EmptyHeader>
+              <EmptyTitle>Nothing is open</EmptyTitle>
+              <EmptyDescription>
+                Open a chat from the sidebar, or the documents of this project.
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        )}
+      />
+    </JunctionArea>
   );
 }
 
