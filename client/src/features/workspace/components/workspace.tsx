@@ -60,7 +60,9 @@ const CLASS_NAMES: WorkspaceClassNames<TabContent> = {
     "isolate flex min-w-0 flex-1 items-end -space-x-1.5 overflow-x-auto no-scrollbar empty:border-b empty:bg-secondary",
   // The bends of the open tab lie in the padding, so that they are scrolled into view with the tab.
   tab: "group/tab relative flex h-9 max-w-59 shrink-0 cursor-grab items-center gap-1.5 pr-3 pb-1 pl-3.5 text-sm text-muted-foreground outline-none select-none before:absolute before:inset-x-1.5 before:top-0.5 before:bottom-1.5 before:-z-10 before:rounded-md not-data-tab-selected:hover:before:bg-background/60 focus-visible:before:ring-2 focus-visible:before:ring-ring focus-visible:before:ring-inset data-tab-selected:text-foreground",
-  tabPanels: "min-h-0 flex-1",
+  // Ends the fade of the open tab, which has too little room for a soft one.
+  tabPanels:
+    "min-h-0 flex-1 before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:z-1 before:h-2.5 before:bg-linear-to-b before:from-background/35",
   tabContent: "h-full",
   dropIndicator:
     "rounded-md border border-ring bg-ring/20 transition-[inset] duration-150",
