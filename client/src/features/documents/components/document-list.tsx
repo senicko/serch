@@ -1,4 +1,3 @@
-import { ItemGroup } from "@/components/ui/item";
 import type { ProjectDocument } from "@/integrations/api/projects/requests";
 
 import { DocumentItem } from "./document-item";
@@ -15,7 +14,7 @@ export function DocumentList({
   onDeleted,
 }: DocumentListProps) {
   return (
-    <ItemGroup>
+    <ul className="flex flex-col">
       {documents.map((document) => (
         <DocumentItem
           key={document.id}
@@ -24,6 +23,6 @@ export function DocumentList({
           onDeleted={() => onDeleted(document)}
         />
       ))}
-    </ItemGroup>
+    </ul>
   );
 }

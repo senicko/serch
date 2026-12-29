@@ -30,29 +30,39 @@ export function ProjectDocuments({
   // The button moves once there is a document, and would lose the error of an upload.
   const uploadMutation = useUploadDocumentMutation(projectId);
 
-  const uploadButton = <UploadDocumentButton uploadMutation={uploadMutation} />;
-
   return (
-    <div className="flex h-full flex-col gap-3 overflow-y-auto p-3">
+    <div className="flex h-full flex-col">
       {documents?.length === 0 && (
         <EmptyList
           title="No documents yet"
           description="Upload the papers that this project is about."
-          actions={uploadButton}
+          actions={
+            <UploadDocumentButton
+              variant="outline"
+              uploadMutation={uploadMutation}
+            />
+          }
         />
       )}
       {documents && documents.length > 0 && (
         <>
-          {uploadButton}
-          <DocumentList
-            documents={documents}
-            onOpen={onOpen}
-            onDeleted={onDeleted}
-          />
+          <div className="border-b p-1">
+            <UploadDocumentButton
+              variant="ghost"
+              uploadMutation={uploadMutation}
+            />
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto p-1">
+            <DocumentList
+              documents={documents}
+              onOpen={onOpen}
+              onDeleted={onDeleted}
+            />
+          </div>
         </>
       )}
       {!documents && !error && (
-        <Spinner aria-label="Loading the documents" className="mx-auto" />
+        <Spinner aria-label="Loading the documents" className="mx-auto mt-4" />
       )}
       {!documents && error && (
         <LoadError message={error.message} onRetry={() => void refetch()} />
