@@ -7,12 +7,17 @@ import {
 } from "@/integrations/api/projects/requests";
 
 /** Deletes a document and removes it from the list of its project. */
-export function useDeleteDocumentMutation(document: ProjectDocument) {
+export function useDeleteDocumentMutation(
+  document: ProjectDocument,
+  onDeleted: () => void
+) {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: () => deleteDocument(document.id),
     onSuccess: () => {
+      onDeleted();
+
       const documentsOptions = documentsQueryOptions(document.project_id);
 
       queryClient.setQueryData(documentsOptions.queryKey, (documents) =>

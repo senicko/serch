@@ -10,7 +10,7 @@ Arrows show who calls whom. Services reach infrastructure only through Protocols
 flowchart TB
     subgraph client["Browser (React)"]
         routes["routes/<br/>pages, layouts, loaders"]
-        features["features/ auth, projects, chat<br/>components, hooks, zustand stores"]
+        features["features/ auth, projects, documents,<br/>chat, workspace<br/>components, hooks, zustand stores"]
         query["TanStack Query<br/>cache of server state"]
         api["integrations/api<br/>requests, query options, ApiError"]
         agent["integrations/agent<br/>RunAgent, the AG-UI client"]
@@ -209,7 +209,7 @@ flowchart LR
     login["login/"]
     app["_app/<br/>layout for logged-in users"]
     pages["index, projects/$projectId/,<br/>chats/$chatId/"]
-    featureFolders["auth/, projects/, chat/<br/>components, hooks, store"]
+    featureFolders["auth/, projects/, documents/,<br/>chat/, workspace/<br/>components, hooks, store"]
     resources["api/: auth/, projects/, chats/, runs/<br/>requests.ts, queries.ts"]
     ui["ui/<br/>shadcn primitives"]
 

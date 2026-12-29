@@ -1,5 +1,4 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useNavigate, useRouter } from "@tanstack/react-router";
 
 import {
   chatsQueryOptions,
@@ -7,15 +6,13 @@ import {
 } from "@/integrations/api/chats/queries";
 import { deleteChat, type Chat } from "@/integrations/api/chats/requests";
 
-/** Deletes a chat with everything cached for it, and leaves its page if it is open. */
-export function useDeleteChatMutation(chat: Chat) {
+/** Deletes a chat with everything cached for it. */
+export function useDeleteChatMutation(chat: Chat, onDeleted: () => void) {
   const queryClient = useQueryClient();
-  const router = useRouter();
-  const navigate = useNavigate();
 
   return useMutation({
     mutationFn: () => deleteChat(chat.id),
-    onSuccess: async () => {
+    onSuccess: () => {
       const chatsOptions = chatsQueryOptions(chat.project_id);
 
       queryClient.setQueryData(chatsOptions.queryKey, (chats) =>
@@ -23,19 +20,7 @@ export function useDeleteChatMutation(chat: Chat) {
       );
       queryClient.invalidateQueries(chatsOptions);
 
-      const isChatOpen = router.matchRoute({
-        to: "/chats/$chatId",
-        params: { chatId: chat.id },
-      });
-
-      if (isChatOpen) {
-        await navigate({
-          to: "/projects/$projectId",
-          params: { projectId: chat.project_id },
-          replace: true,
-        });
-      }
-
+      onDeleted();
       removeChat(queryClient, chat.id);
     },
   });

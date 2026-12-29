@@ -38,17 +38,33 @@ const DEFAULT_FAILURE_MESSAGE =
 
 interface DocumentItemProps {
   document: ProjectDocument;
+  onOpen: () => void;
+  onDeleted: () => void;
 }
 
-/** A document in a list, with a button for deleting it. */
-export function DocumentItem({ document }: DocumentItemProps) {
+/** A document in a list, which can be opened and deleted. */
+export function DocumentItem({
+  document,
+  onOpen,
+  onDeleted,
+}: DocumentItemProps) {
   const [isDeleting, setIsDeleting] = useState(false);
-  const deleteDocumentMutation = useDeleteDocumentMutation(document);
+  const deleteDocumentMutation = useDeleteDocumentMutation(document, onDeleted);
 
   return (
     <Item role="listitem" variant="outline">
       <ItemContent>
-        <ItemTitle title={document.file_name}>{document.file_name}</ItemTitle>
+        <ItemTitle title={document.file_name}>
+          <button
+            type="button"
+            className="text-left wrap-anywhere underline-offset-4 outline-none focus-visible:underline enabled:hover:underline"
+            // The file storage has the file only after the upload.
+            disabled={document.status === "uploading"}
+            onClick={onOpen}
+          >
+            {document.file_name}
+          </button>
+        </ItemTitle>
         {document.status === "failed" ? (
           <FieldError>
             {FAILURE_MESSAGES[document.error_code ?? ""] ??

@@ -5,6 +5,14 @@ import {
 } from "pdfjs-dist";
 // oxlint-disable-next-line import/default -- Vite exports the URL because of the query.
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+import {
+  EventBus,
+  LinkTarget,
+  PDFLinkService,
+  PDFViewer,
+} from "pdfjs-dist/web/pdf_viewer.mjs";
+
+import "./pdf.css";
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -47,3 +55,41 @@ export async function openPdf(file: Blob): Promise<PDFDocumentProxy> {
     useWorkerFetch: false,
   }).promise;
 }
+
+/**
+ * Shows a PDF as a column of pages, as wide as the container.
+ *
+ * @param container An absolutely positioned element that scrolls and contains one empty element.
+ * @param onScaleChange Receives the zoom whenever it changes, where 1 is the real size.
+ */
+export function createPdfViewer(
+  container: HTMLDivElement,
+  pdf: PDFDocumentProxy,
+  onScaleChange: (scale: number) => void
+): PDFViewer {
+  const eventBus = new EventBus();
+  const linkService = new PDFLinkService({
+    eventBus,
+    externalLinkTarget: LinkTarget.BLANK,
+  });
+  const viewer = new PDFViewer({
+    container,
+    eventBus,
+    linkService,
+    removePageBorders: true,
+  });
+
+  linkService.setViewer(viewer);
+  eventBus.on("scalechanging", ({ scale }: { scale: number }) =>
+    onScaleChange(scale)
+  );
+  eventBus.on("pagesinit", () => {
+    viewer.currentScaleValue = "page-width";
+  });
+  viewer.setDocument(pdf);
+  linkService.setDocument(pdf);
+
+  return viewer;
+}
+
+export type { PDFViewer };

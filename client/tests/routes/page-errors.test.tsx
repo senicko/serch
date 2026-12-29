@@ -18,9 +18,9 @@ test.each([
 });
 
 test.each([
-  ["/chats/baselines", "Baselines"],
-  ["/projects/attention", "Attention"],
-])("%s can be loaded again after a failure", async (path, title) => {
+  ["/chats/baselines", "tab", /Baselines/],
+  ["/projects/attention", "heading", "Attention"],
+])("%s can be loaded again after a failure", async (path, role, name) => {
   const { answers } = stubWorkspaceApi();
   const answerPage = answers[`GET ${path}`];
 
@@ -33,5 +33,5 @@ test.each([
   answers[`GET ${path}`] = answerPage;
   await user.click(retryButton);
 
-  expect(await screen.findByRole("heading", { name: title })).toBeTruthy();
+  expect(await screen.findByRole(role, { name })).toBeTruthy();
 });

@@ -19,23 +19,38 @@ import { useRenameChatMutation } from "../hooks/use-rename-chat-mutation";
 
 interface ChatSidebarItemProps {
   chat: Chat;
-  /** Whether the page shows this chat. */
-  isOpen: boolean;
+  /** Whether the page shows the project of the chat. */
+  isProjectOpen: boolean;
+  /** Whether the chat is on the screen. */
+  isVisible: boolean;
+  onDeleted: () => void;
 }
 
 /** A link to a chat, with a menu for renaming or deleting it. */
-export function ChatSidebarItem({ chat, isOpen }: ChatSidebarItemProps) {
+export function ChatSidebarItem({
+  chat,
+  isProjectOpen,
+  isVisible,
+  onDeleted,
+}: ChatSidebarItemProps) {
   const [isRenaming, setIsRenaming] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const renameChatMutation = useRenameChatMutation(chat.id);
-  const deleteChatMutation = useDeleteChatMutation(chat);
+  const deleteChatMutation = useDeleteChatMutation(chat, onDeleted);
 
   return (
     <SidebarMenuItem>
       <SidebarMenuButton
-        isActive={isOpen}
+        isActive={isVisible}
         className="data-active:bg-selected data-active:hover:bg-selected"
-        render={<Link to="/chats/$chatId" params={{ chatId: chat.id }} />}
+        render={
+          <Link
+            to="/chats/$chatId"
+            params={{ chatId: chat.id }}
+            // The page stays the same, so going back would otherwise seem to do nothing.
+            replace={isProjectOpen}
+          />
+        }
       >
         <span title={chat.title}>{chat.title}</span>
       </SidebarMenuButton>

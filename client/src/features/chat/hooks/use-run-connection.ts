@@ -8,7 +8,7 @@ import { addQueuedRun, receiveRun } from "../receive-run";
 import { useLiveRunStore } from "../store/use-live-run-store";
 
 /**
- * Follows the active run of the open chat and keeps it in the live run store.
+ * Follows the active run of a chat and keeps it in the live run store.
  *
  * @returns The mutation that starts a run with a question. It succeeds once the server has accepted
  * the question, and fails with ApiError if the server refuses it.
@@ -18,7 +18,7 @@ export function useRunConnection(chatId: string, runs: Run[]) {
   const agentRef = useRef<RunAgent | null>(null);
   const activeRunId = runs.findLast(isRunActive)?.id;
   const isFollowed = useLiveRunStore(
-    ({ liveRun }) => liveRun?.runId === activeRunId
+    ({ liveRuns }) => liveRuns[chatId]?.runId === activeRunId
   );
 
   const sendMutation = useMutation({
@@ -28,7 +28,7 @@ export function useRunConnection(chatId: string, runs: Run[]) {
 
         const handleAccepted = () => {
           addQueuedRun(queryClient, chatId, agent.runId, question);
-          useLiveRunStore.getState().setLiveRun(agent.runId);
+          useLiveRunStore.getState().setLiveRun(chatId, agent.runId);
           resolve();
         };
 
@@ -51,7 +51,7 @@ export function useRunConnection(chatId: string, runs: Run[]) {
     const agent = new RunAgent({ chatId, runId: activeRunId });
 
     agentRef.current = agent;
-    useLiveRunStore.getState().setLiveRun(activeRunId);
+    useLiveRunStore.getState().setLiveRun(chatId, activeRunId);
 
     receiveRun(queryClient, chatId, agent, (onEvent) =>
       agent.follow(onEvent)
@@ -61,9 +61,9 @@ export function useRunConnection(chatId: string, runs: Run[]) {
   useEffect(
     () => () => {
       agentRef.current?.disconnect();
-      useLiveRunStore.getState().clearLiveRun();
+      useLiveRunStore.getState().clearLiveRun(chatId);
     },
-    []
+    [chatId]
   );
 
   return sendMutation;

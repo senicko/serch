@@ -13,8 +13,8 @@ Each block below has the same parts: its job, the decision, what we give up, wha
 | Projects and chats                                  | Built, with a client                                                 |
 | Runs, outbox, `relay.py`, `worker.py`, event stream | Built. A cancelled or failed run cannot be continued yet             |
 | Agents: `single` and `research`, with tools         | Built, with citations. No interrupts or token counts                 |
-| Chat page with live answers                         | Built                                                                |
-| Documents                                           | Upload, list, delete and reading, with a client                      |
+| Chats with live answers                             | Built, several beside each other in panes                            |
+| Documents                                           | Upload, list, delete, reading and a PDF viewer, with a client        |
 | File storage                                        | Built, for the uploaded files and what was read from them            |
 | Ingestion                                           | Built up to searchable chunks. Facts are missing                     |
 | Knowledge                                           | Search and reading are built, and agents use them. Facts are missing |
@@ -1050,6 +1050,10 @@ The worker appends each event to one Redis Stream per run. The API reads that st
 | assistant-ui        | 193 KB          | Ready-made chat, also accepts our agent class   | Its structure and state                     |
 | CopilotKit          | 299 KB and more | Most features                                   | A large dependency tree and its own runtime |
 
+**Decision: panes with `react-resizable-panels`.** Its `Workspace` component has tabs, splits, resizing and drag and drop, and it keeps the content of a tab alive while the tab moves. shadcn's `Resizable` uses the same library. The alternative was Atlassian's Pragmatic drag and drop, which only reports drags, so we would have to build the layout, the drop zones and the moving of live content ourselves.
+
+**Decision: PDFs with the viewer of PDF.js.** It draws only the pages near the visible ones and makes their text selectable. We add zoom buttons, zooming with a pinch and the marks of citations, and nothing else.
+
 **Decision: show how an answer came about, with shadcn's chat components.** The user sees the model's thinking, every tool call and every researcher, live and later in old chats.
 
 | What the user sees                 | Component                                             | Built from                                        |
@@ -1072,7 +1076,7 @@ The worker appends each event to one Redis Stream per run. The API reads that st
 **How it fits in**
 
 - `RunAgent` extends `HttpAgent` in `integrations/agent/`. It sends the session cookie, turns problem details into `ApiError`, and reconnects through `GET /runs/<id>/events`.
-- TanStack Query owns the stored runs. A zustand store holds only the live run. When the run ends, the client loads the stored runs again.
+- TanStack Query owns the stored runs. A zustand store holds only the live run of each open chat. When a run ends, the client loads the stored runs again.
 - `runAgent()` also resolves when a run fails or is cancelled, so read the final event, not the promise.
 - `abortRun()` only closes the connection. Cancelling a run needs `POST /runs/<id>/cancel`.
 

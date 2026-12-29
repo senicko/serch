@@ -1,0 +1,16 @@
+@import "pdfjs-dist/web/pdf_viewer.css" layer(pdfjs);
+
+/* The styles of PDF.js would turn on the dark theme of the browser for the whole app. */
+:root {
+  color-scheme: light;
+}
+
+/*
+ * PDF.js sets this on the whole page whenever a pane changes its height. We do not use the value, and
+ * without inheritance the browser does not recalculate the styles of everything else.
+ */
+@property --viewer-container-height {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}

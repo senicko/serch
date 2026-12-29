@@ -12,8 +12,11 @@ Run these from `client/`.
 - `hooks/` holds only hooks that shadcn primitives need. Other hooks belong to a feature or a route.
 - A feature exposes what routes need to use it from `components/`, `hooks/` and `store/`. Code about its subject lives there even if only one route uses it.
 - A feature never imports from `routes/` or from another feature. Its hooks may navigate to a route.
-- `features/auth/` covers logging in and out. `features/projects/` covers managing projects, their documents and their chats as items to create, list, rename and delete.
+- `features/auth/` covers logging in and out. `features/projects/` covers managing projects and their chats as items to create, list, rename and delete.
+- `features/documents/` covers the documents of a project: uploading, listing, deleting and viewing them.
 - `features/chat/` covers what happens inside an open chat: the prompt, the live run and the rendering of answers.
+- `features/workspace/` covers the panes and tabs of a project. It knows which kinds of tabs exist, but not what they show. The project route fills them.
+- Open a tab with `openTab` of `useWorkspaceStore`. It also works while the project is not on the screen.
 - Routes load data and compose features. Only the layout of a page stays next to its route, in `-components/` and `-hooks/`.
 - Routes are folders with a `route.tsx`. Pathless layouts start with `_`.
 - Do not edit `src/routeTree.gen.ts`.
@@ -45,7 +48,8 @@ Run these from `client/`.
 - Keep `components/ui/` and the theme in `index.css` as shadcn ships them, except for our grays and the burgundy `--destructive`.
 - Theme tokens only, such as `bg-accent` and `bg-selected`. No raw colors, and no `--gray-*` variables outside `index.css`. Light theme only.
 - No `useMemo` or `useCallback`: the React Compiler handles it.
-- Render model output only with `components/markdown.tsx`.
+- Render model output only with `components/markdown.tsx`, and PDFs only with `components/pdf-viewer.tsx`.
+- The content of a tab fills its pane and scrolls by itself. Several chats can be on the screen, so keep state per chat and create element IDs with `useId`.
 
 # Code style
 

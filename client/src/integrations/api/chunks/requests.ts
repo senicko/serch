@@ -22,6 +22,10 @@ export interface Chunk {
   regions: Region[];
 }
 
+/** Returns the ID of the document that a chunk belongs to. */
+export const getChunkDocumentId = (chunkId: string) =>
+  chunkId.slice(0, chunkId.lastIndexOf("-"));
+
 export const getChunk = (chunkId: string) =>
   api
     .request<{ chunk: Chunk }>("GET", `/chunks/${chunkId}`)

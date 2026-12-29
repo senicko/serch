@@ -1,19 +1,20 @@
 import { useRef, type ChangeEvent } from "react";
+import type { UseMutationResult } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 
-import { useUploadDocumentMutation } from "../hooks/use-upload-document-mutation";
-
 interface UploadDocumentButtonProps {
-  projectId: string;
+  uploadMutation: UseMutationResult<unknown, Error, File>;
 }
 
-/** Lets the user choose a PDF and uploads it to a project. */
-export function UploadDocumentButton({ projectId }: UploadDocumentButtonProps) {
+/** Lets the user choose a PDF and uploads it. */
+export function UploadDocumentButton({
+  uploadMutation,
+}: UploadDocumentButtonProps) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const { mutate, error, isPending } = useUploadDocumentMutation(projectId);
+  const { mutate, error, isPending } = uploadMutation;
 
   const handleChange = ({ target }: ChangeEvent<HTMLInputElement>) => {
     const file = target.files?.[0];
@@ -27,8 +28,7 @@ export function UploadDocumentButton({ projectId }: UploadDocumentButtonProps) {
   };
 
   return (
-    <div className="flex items-center gap-2">
-      {error && <FieldError className="text-xs">{error.message}</FieldError>}
+    <div className="flex flex-col items-start gap-2 in-data-[slot=empty]:items-center">
       <input
         ref={inputRef}
         type="file"
@@ -46,6 +46,7 @@ export function UploadDocumentButton({ projectId }: UploadDocumentButtonProps) {
         {isPending && <Spinner />}
         {isPending ? "Uploading…" : "Upload PDF"}
       </Button>
+      {error && <FieldError className="text-xs">{error.message}</FieldError>}
     </div>
   );
 }

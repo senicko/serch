@@ -11,9 +11,15 @@ const ANNOUNCEMENTS: Record<RunStatus, string> = {
   failed: "The answer failed.",
 };
 
+interface RunAnnouncementProps {
+  chatId: string;
+}
+
 /** Tells screen readers when an answer starts and ends, without reading every piece of it. */
-export function RunAnnouncement() {
-  const status = useLiveRunStore((state) => state.liveRun?.activity.status);
+export function RunAnnouncement({ chatId }: RunAnnouncementProps) {
+  const status = useLiveRunStore(
+    (state) => state.liveRuns[chatId]?.activity.status
+  );
 
   return (
     <p role="status" className="sr-only">
