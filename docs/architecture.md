@@ -1062,11 +1062,11 @@ The worker appends each event to one Redis Stream per run. The API reads that st
 | Question and answer                | `Message`, with a `Bubble` around the question        | `TEXT_MESSAGE_*`                                  |
 | Thinking                           | `Trace` line that opens to the text                   | `REASONING_*`                                     |
 | Tool call: running, done or failed | `Trace` line that opens to the input and result       | `TOOL_CALL_*`                                     |
-| Researcher                         | `Trace` line that opens to a `Trace` of its own steps | `SUBAGENT_*`, and events with its `subagentRunId` |
+| Researchers started together       | A block with a row for each, that opens to its steps  | `SUBAGENT_*`, and events with its `subagentRunId` |
 | Prompt, send and cancel            | `InputGroup`                                          | -                                                 |
 | "Cancelled" and errors             | `Marker`                                              | `RUN_FINISHED`, `RUN_ERROR`                       |
 
-- Thinking, tool calls and researchers appear above the answer in the order in which they started. Each is one line until the user opens it. Parallel researchers run side by side as separate lines, each with its question and status.
+- Thinking, tool calls and researchers appear above the answer in the order in which they started. Each is one line until the user opens it. Researchers that work in parallel share a block with a row for each question. Dots jump in the row while the researcher works, and a telescope takes their place when it is done. They belong together if their tool calls have the same `parentMessageId`.
 - A new question moves to the top and its answer grows below it. The page does not follow the end of the text, so you can read from the beginning. A chat opens at its latest question.
 - While the model thinks and there is no text yet, the running line shows that something is happening.
 - An old answer loads its events from `GET /runs/<id>/events` when the user opens its details, and shows them with the same components.

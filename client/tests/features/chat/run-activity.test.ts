@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 
 import {
   getRunActivity,
+  groupResearchers,
   splitAnswer,
   type ResearcherStep,
 } from "@/features/chat/run-activity";
@@ -31,6 +32,24 @@ async function receiveActivity(events: AGUIEvent[]) {
 const findResearcherStarts = (events: AGUIEvent[]) =>
   events.filter((event) => event.type === "SUBAGENT_STARTED");
 
+/** The events of a researcher that starts, with its question as the ID of the tool call. */
+const startResearcher = (question: string, parentMessageId: string) => [
+  {
+    type: "TOOL_CALL_START",
+    toolCallId: question,
+    toolCallName: "research",
+    parentMessageId,
+  },
+  { type: "TOOL_CALL_END", toolCallId: question },
+  {
+    type: "SUBAGENT_STARTED",
+    subagentRunId: `researcher-${question}`,
+    name: "researcher",
+    description: question,
+    parentToolCallId: question,
+  },
+];
+
 test("each researcher is shown once, with its own steps and finding", async () => {
   const events = readRecordedEvents("research");
 
@@ -54,6 +73,36 @@ test("each researcher is shown once, with its own steps and finding", async () =
       finding: getLastText(events, subagentRunId),
     }))
   );
+});
+
+test("only researchers that one message started are grouped, also after a crash", async () => {
+  const events = readRecordedEvents("research");
+
+  const { steps } = await receiveActivity([
+    ...events.slice(0, 1),
+    ...startResearcher("A", "first"),
+    ...startResearcher("B", "first"),
+    {
+      type: "SUBAGENT_ERROR",
+      subagentRunId: "researcher-B",
+      message: "Stopped before it finished.",
+      code: "stopped",
+    },
+    { ...startResearcher("B", "first")[2], subagentRunId: "second-attempt" },
+    { type: "SUBAGENT_FINISHED", subagentRunId: "researcher-A" },
+    { type: "SUBAGENT_FINISHED", subagentRunId: "second-attempt" },
+    ...startResearcher("C", "second"),
+    { type: "SUBAGENT_FINISHED", subagentRunId: "researcher-C" },
+    ...events.slice(-1),
+  ] as AGUIEvent[]);
+
+  expect(
+    groupResearchers(steps).map(
+      (step) =>
+        step.type === "researcher-group" &&
+        step.researchers.map(({ question }) => question)
+    )
+  ).toEqual([["A", "B"], ["C"]]);
 });
 
 test("a researcher that goes on after a crash is shown once and keeps its earlier steps", async () => {
