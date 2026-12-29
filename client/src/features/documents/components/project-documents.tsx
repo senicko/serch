@@ -1,8 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 
-import { EmptyList } from "@/components/empty-list";
-import { LoadError } from "@/components/load-error";
-import { Spinner } from "@/components/ui/spinner";
+import {
+  ListSection,
+  ListSectionEmpty,
+  ListSectionError,
+  ListSectionSkeleton,
+} from "@/components/list-section";
+import { FieldError } from "@/components/ui/field";
 import { documentsQueryOptions } from "@/integrations/api/projects/queries";
 import type { ProjectDocument } from "@/integrations/api/projects/requests";
 
@@ -27,46 +31,42 @@ export function ProjectDocuments({
     error,
     refetch,
   } = useQuery(documentsQueryOptions(projectId));
-  // The button moves once there is a document, and would lose the error of an upload.
   const uploadMutation = useUploadDocumentMutation(projectId);
 
   return (
-    <div className="flex h-full flex-col">
-      {documents?.length === 0 && (
-        <EmptyList
-          title="No documents yet"
-          description="Upload the papers that this project is about."
-          actions={
-            <UploadDocumentButton
-              variant="outline"
-              uploadMutation={uploadMutation}
-            />
-          }
+    <ListSection
+      title="Documents"
+      action={
+        <UploadDocumentButton
+          isUploading={uploadMutation.isPending}
+          onChoose={uploadMutation.mutate}
         />
+      }
+    >
+      {uploadMutation.error && (
+        <FieldError className="px-2 pb-1.5 text-xs">
+          {uploadMutation.error.message}
+        </FieldError>
+      )}
+      {documents?.length === 0 && (
+        <ListSectionEmpty>No documents yet</ListSectionEmpty>
       )}
       {documents && documents.length > 0 && (
-        <>
-          <div className="border-b p-1.5">
-            <UploadDocumentButton
-              variant="ghost"
-              uploadMutation={uploadMutation}
-            />
-          </div>
-          <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
-            <DocumentList
-              documents={documents}
-              onOpen={onOpen}
-              onDeleted={onDeleted}
-            />
-          </div>
-        </>
+        <DocumentList
+          documents={documents}
+          onOpen={onOpen}
+          onDeleted={onDeleted}
+        />
       )}
       {!documents && !error && (
-        <Spinner aria-label="Loading the documents" className="mx-auto mt-4" />
+        <ListSectionSkeleton label="Loading the documents" />
       )}
       {!documents && error && (
-        <LoadError message={error.message} onRetry={() => void refetch()} />
+        <ListSectionError
+          message={error.message}
+          onRetry={() => void refetch()}
+        />
       )}
-    </div>
+    </ListSection>
   );
 }

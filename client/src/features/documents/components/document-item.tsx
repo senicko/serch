@@ -46,7 +46,7 @@ export function DocumentItem({
 
   return (
     <li className="group/document relative rounded-md px-2 text-sm hover:bg-accent has-focus-visible:bg-accent">
-      <div className="flex h-7 items-center gap-1.5">
+      <div className="flex h-8 items-center gap-1.5">
         <FileTextIcon className="size-3.5 shrink-0 text-muted-foreground" />
         <button
           type="button"

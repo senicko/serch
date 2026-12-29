@@ -26,7 +26,7 @@ test("a logged-in visitor to the login page is sent to the app", async () => {
 
 test("a session that ended leads to the login page", async () => {
   const { answers } = stubWorkspaceApi();
-  const { user, getOpenPath } = openApp("/");
+  const { user, getOpenPath } = openApp("/projects/attention");
   const chatLink = await screen.findByRole("link", { name: "Baselines" });
 
   answers["GET /chats/baselines"] = answerLoginRequired;

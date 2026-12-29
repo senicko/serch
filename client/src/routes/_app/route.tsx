@@ -11,7 +11,9 @@ import { SidebarProvider } from "@/components/ui/sidebar";
 import { currentUserQueryOptions } from "@/integrations/api/auth/queries";
 
 import { AppSidebar } from "./-components/app-sidebar";
+import { ColumnLayout } from "./-components/column-layout";
 import { TopBar } from "./-components/top-bar";
+import { useColumnsStore } from "./-hooks/use-columns-store";
 
 export const Route = createFileRoute("/_app")({
   beforeLoad: async ({ context: { queryClient } }) => {
@@ -32,19 +34,32 @@ function AppLayout() {
   const isPageLoaded = useMatches({
     select: (matches) => matches.at(-1)?.status === "success",
   });
+  const isSidebarCollapsed = useColumnsStore(
+    (state) => state.columns.projects.isCollapsed
+  );
+  const setIsCollapsed = useColumnsStore((state) => state.setIsCollapsed);
 
   if (!user) {
     return <Navigate to="/login" replace />;
   }
 
   return (
-    <SidebarProvider className="**:data-[slot=sidebar-container]:duration-100 **:data-[slot=sidebar-container]:ease-in-out **:data-[slot=sidebar-gap]:duration-100 **:data-[slot=sidebar-gap]:ease-in-out">
-      <AppSidebar user={user} />
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* A page has its own bar, but the message that stands in for a missing one does not. */}
-        {!isPageLoaded && <TopBar />}
-        <Outlet />
-      </div>
+    <SidebarProvider
+      className="h-svh"
+      open={!isSidebarCollapsed}
+      onOpenChange={(isOpen) => setIsCollapsed("projects", !isOpen)}
+    >
+      <ColumnLayout
+        name="projects"
+        label="Projects"
+        column={<AppSidebar user={user} />}
+      >
+        <div className="flex h-full flex-col">
+          {/* A page has its own bar, but the message that stands in for a missing one does not. */}
+          {!isPageLoaded && <TopBar />}
+          <Outlet />
+        </div>
+      </ColumnLayout>
     </SidebarProvider>
   );
 }

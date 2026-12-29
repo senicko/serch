@@ -14,7 +14,7 @@ export function DocumentList({
   onDeleted,
 }: DocumentListProps) {
   return (
-    <ul className="flex flex-col">
+    <ul className="flex flex-col gap-1">
       {documents.map((document) => (
         <DocumentItem
           key={document.id}

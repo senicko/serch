@@ -170,7 +170,7 @@ function WorkspacePanes({
             <EmptyHeader>
               <EmptyTitle>Nothing is open</EmptyTitle>
               <EmptyDescription>
-                Open a chat from the sidebar, or a document of this project.
+                Open a chat or a document of this project.
               </EmptyDescription>
             </EmptyHeader>
           </Empty>

@@ -104,9 +104,7 @@ test("a new chat opens directly to the left of an open PDF", async () => {
     },
   });
 
-  await user.click(
-    await screen.findByRole("button", { name: "New chat in Attention" })
-  );
+  await user.click(await screen.findByRole("button", { name: "New chat" }));
 
   await waitFor(() => expect(listTabs()).toEqual(["New chat", "PDF"]));
   expect(screen.getAllByRole("tablist")).toHaveLength(2);

@@ -1,94 +1,27 @@
-import {
-  Link,
-  useLocation,
-  useNavigate,
-  useParams,
-} from "@tanstack/react-router";
-import { FolderPlusIcon, PlusIcon } from "lucide-react";
+import { useParams } from "@tanstack/react-router";
 
-import {
-  Sidebar,
-  SidebarContent,
-  SidebarGroup,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-} from "@/components/ui/sidebar";
-import { CreateProjectDialog } from "@/features/projects/components/create-project-dialog";
-import { ProjectGroups } from "@/features/projects/components/project-groups";
-import { useWorkspaceLayout } from "@/features/workspace/hooks/use-workspace-layout";
-import { useWorkspaceStore } from "@/features/workspace/store/use-workspace-store";
-import { listVisibleChatIds } from "@/features/workspace/tabs";
+import { Sidebar, useSidebar } from "@/components/ui/sidebar";
+import { ProjectList } from "@/features/projects/components/project-list";
 import type { User } from "@/integrations/api/auth/requests";
 
-import { useCloseSidebarOnNavigation } from "../-hooks/use-close-sidebar-on-navigation";
+import { useBeforeNavigation } from "../-hooks/use-before-navigation";
 import { AppSidebarHeader } from "./app-sidebar-header";
 
 interface AppSidebarProps {
   user: User;
 }
 
-/** The main navigation of the app, with every project and its chats. */
+/** The account and the projects of the user. It fills its column, but covers the page on narrow screens. */
 export function AppSidebar({ user }: AppSidebarProps) {
-  const isStartPageOpen = useLocation({
-    select: ({ pathname }) => pathname === "/",
-  });
-
   const { projectId } = useParams({ strict: false });
-  const { layout } = useWorkspaceLayout(projectId ?? "");
-  const openTab = useWorkspaceStore((state) => state.openTab);
-  const closeTab = useWorkspaceStore((state) => state.closeTab);
-  const navigate = useNavigate();
+  const { isMobile, setOpenMobile } = useSidebar();
 
-  useCloseSidebarOnNavigation();
-
-  const handleNewChat = (newChatProjectId: string) => {
-    openTab(newChatProjectId, { kind: "new-chat" });
-    void navigate({
-      to: "/projects/$projectId",
-      params: { projectId: newChatProjectId },
-    });
-  };
+  useBeforeNavigation(() => setOpenMobile(false));
 
   return (
-    <Sidebar>
+    <Sidebar collapsible={isMobile ? "offcanvas" : "none"} className="w-full">
       <AppSidebarHeader user={user} />
-      <SidebarGroup>
-        <SidebarMenu className="gap-1">
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              isActive={isStartPageOpen}
-              className="data-active:bg-selected data-active:hover:bg-selected"
-              render={<Link to="/" search={{ projectId }} />}
-            >
-              <PlusIcon />
-              <span>New chat</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-          <SidebarMenuItem>
-            <CreateProjectDialog
-              trigger={
-                <SidebarMenuButton>
-                  <FolderPlusIcon />
-                  <span>New project</span>
-                </SidebarMenuButton>
-              }
-            />
-          </SidebarMenuItem>
-        </SidebarMenu>
-      </SidebarGroup>
-      <SidebarContent>
-        <nav aria-label="Projects and chats">
-          <ProjectGroups
-            openProjectId={projectId}
-            visibleChatIds={listVisibleChatIds(layout)}
-            onNewChat={handleNewChat}
-            onChatDeleted={({ id, project_id }) =>
-              closeTab(project_id, { kind: "chat", chatId: id })
-            }
-          />
-        </nav>
-      </SidebarContent>
+      <ProjectList openProjectId={projectId} />
     </Sidebar>
   );
 }

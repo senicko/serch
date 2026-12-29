@@ -4,16 +4,9 @@ import { expect, test } from "vitest";
 import { openApp } from "../../support/app";
 import { stubWorkspaceApi } from "../../support/workspace";
 
-test.each([
-  { outcome: "an open chat closes its tab", path: "/chats/baselines", tabs: 0 },
-  {
-    outcome: "a chat leaves the tabs of another project alone",
-    path: "/chats/embeddings",
-    tabs: 1,
-  },
-])("deleting $outcome", async ({ path, tabs }) => {
+test("deleting an open chat closes its tab", async () => {
   stubWorkspaceApi();
-  const { user } = openApp(path);
+  const { user } = openApp("/chats/baselines");
 
   await waitFor(() => expect(screen.getAllByRole("tab")).toHaveLength(1));
   await user.click(
@@ -29,5 +22,5 @@ test.each([
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(screen.queryByRole("link", { name: "Baselines" })).toBeNull();
   });
-  expect(screen.queryAllByRole("tab")).toHaveLength(tabs);
+  expect(screen.queryAllByRole("tab")).toHaveLength(0);
 });

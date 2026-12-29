@@ -28,7 +28,7 @@ async function renameBaselines(
 
 test("a title is saved without surrounding spaces", async () => {
   const { answers, requests } = stubWorkspaceApi();
-  const { user } = openApp("/");
+  const { user } = openApp("/projects/attention");
 
   answers["PATCH /chats/baselines"] = () =>
     answerJson({ chat: { id: "baselines", project_id: "attention" } });
@@ -45,7 +45,7 @@ test("a title is saved without surrounding spaces", async () => {
 
 test("a refused title stays in the field with an explanation", async () => {
   const { answers } = stubWorkspaceApi();
-  const { user } = openApp("/");
+  const { user } = openApp("/projects/attention");
 
   answers["PATCH /chats/baselines"] = () =>
     answerProblem("/problems/invalid-request", 422, "Correct the fields.", [

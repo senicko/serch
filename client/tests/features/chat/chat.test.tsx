@@ -207,8 +207,8 @@ test("leaving the chat closes the connection and does not cancel the run", async
   stream.send(RESEARCH_START);
   await screen.findByRole("button", { name: /^Researching:/ });
 
-  await user.click(screen.getByRole("link", { name: "Embeddings" }));
-  await screen.findByRole("tab", { name: /Embeddings/ });
+  await user.click(screen.getByRole("link", { name: "Retrieval" }));
+  await screen.findByText("Nothing is open");
 
   expect(getRequest("GET /runs/run/events").signal?.aborted).toBe(true);
   expect(countRequests("POST /runs/run/cancel")).toBe(0);

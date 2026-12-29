@@ -1,13 +1,8 @@
 import { useState, type MouseEvent } from "react";
 import { Link } from "@tanstack/react-router";
 
-import { RenameDeleteMenu } from "@/components/rename-delete-menu";
 import { RenameDialog } from "@/components/rename-dialog";
-import {
-  SidebarMenuAction,
-  SidebarMenuButton,
-  SidebarMenuItem,
-} from "@/components/ui/sidebar";
+import { SidebarMenuItem } from "@/components/ui/sidebar";
 import {
   MAX_CHAT_TITLE_LENGTH,
   type Chat,
@@ -15,13 +10,13 @@ import {
 
 import { useRenameChatMutation } from "../hooks/use-rename-chat-mutation";
 import { useChatSelectionStore } from "../store/use-chat-selection-store";
+import { ItemLink } from "./item-link";
+import { ItemMenu } from "./item-menu";
 
-interface ChatSidebarItemProps {
+interface ChatItemProps {
   chat: Chat;
   /** The selected chats of the project, with or without this one. */
   selectedChats: Chat[];
-  /** Whether the page shows the project of the chat. */
-  isProjectOpen: boolean;
   /** Whether the chat is on the screen. */
   isVisible: boolean;
   /** Called when the user extends the selection to this chat. */
@@ -31,14 +26,13 @@ interface ChatSidebarItemProps {
 }
 
 /** A link to a chat, with a menu whose actions affect all selected chats if this is one of them. */
-export function ChatSidebarItem({
+export function ChatItem({
   chat,
   selectedChats,
-  isProjectOpen,
   isVisible,
   onSelectRange,
   onDelete,
-}: ChatSidebarItemProps) {
+}: ChatItemProps) {
   const [isRenaming, setIsRenaming] = useState(false);
   const startSelectionAt = useChatSelectionStore((state) => state.startAt);
   const renameChatMutation = useRenameChatMutation(chat.id);
@@ -61,30 +55,22 @@ export function ChatSidebarItem({
 
   return (
     <SidebarMenuItem>
-      <SidebarMenuButton
+      <ItemLink
         // The chats on the screen look the same, so they are not marked while others are selected.
         isActive={selectedChats.length > 0 ? isSelected : isVisible}
-        // The row stays marked while the pointer is on its actions or in their menu.
-        className="group-hover/menu-item:bg-sidebar-accent group-has-data-popup-open/menu-item:bg-sidebar-accent data-active:bg-selected data-active:hover:bg-selected"
         render={
           <Link
             to="/chats/$chatId"
             params={{ chatId: chat.id }}
             // The page stays the same, so going back would otherwise seem to do nothing.
-            replace={isProjectOpen}
+            replace
             onClick={handleClick}
           />
         }
       >
-        <span title={chat.title}>{chat.title}</span>
-      </SidebarMenuButton>
-      <RenameDeleteMenu
-        trigger={
-          <SidebarMenuAction
-            showOnHover
-            className="hover:bg-border data-popup-open:bg-border pointer-coarse:opacity-100"
-          />
-        }
+        {chat.title}
+      </ItemLink>
+      <ItemMenu
         label={
           areSeveralAffected
             ? `Actions for ${affectedChats.length} selected chats, including ${chat.title}`

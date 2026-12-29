@@ -2,29 +2,36 @@ import { useState, type KeyboardEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { DeleteDialog } from "@/components/delete-dialog";
-import { SidebarMenu, SidebarMenuSkeleton } from "@/components/ui/sidebar";
+import {
+  ListSection,
+  ListSectionAction,
+  ListSectionEmpty,
+  ListSectionError,
+  ListSectionSkeleton,
+} from "@/components/list-section";
+import { SidebarMenu } from "@/components/ui/sidebar";
 import { chatsQueryOptions } from "@/integrations/api/chats/queries";
 import type { Chat } from "@/integrations/api/chats/requests";
 
 import { useDeleteChatsMutation } from "../hooks/use-delete-chats-mutation";
 import { useChatSelectionStore } from "../store/use-chat-selection-store";
-import { ChatSidebarItem } from "./chat-sidebar-item";
-import { SidebarLoadError } from "./sidebar-load-error";
+import { ChatItem } from "./chat-item";
 
 interface ProjectChatsProps {
   projectId: string;
-  /** Whether the page shows the project. */
-  isProjectOpen: boolean;
   /** The chats that are on the screen. */
   visibleChatIds: string[];
+  className?: string;
+  onNewChat: () => void;
   onChatDeleted: (chat: Chat) => void;
 }
 
-/** The chats of a project as sidebar rows, newest first. Holding shift selects several. */
+/** The chats of a project, newest first, with a button for a new one. Holding shift selects several. */
 export function ProjectChats({
   projectId,
-  isProjectOpen,
   visibleChatIds,
+  className,
+  onNewChat,
   onChatDeleted,
 }: ProjectChatsProps) {
   const [chatsToDelete, setChatsToDelete] = useState<Chat[]>([]);
@@ -60,16 +67,9 @@ export function ProjectChats({
     handleDeleted
   );
 
-  if (!chats) {
-    return error ? (
-      <SidebarLoadError message={error.message} onRetry={() => refetch()} />
-    ) : (
-      <SidebarMenuSkeleton />
-    );
-  }
-
-  const chatIds = chats.map(({ id }) => id);
-  const selectedChats = chats.filter(({ id }) => selectedChatIds.includes(id));
+  const chatIds = chats?.map(({ id }) => id) ?? [];
+  const selectedChats =
+    chats?.filter(({ id }) => selectedChatIds.includes(id)) ?? [];
 
   const handleDelete = (deletedChats: Chat[]) => {
     setChatsToDelete(deletedChats);
@@ -86,19 +86,19 @@ export function ProjectChats({
   };
 
   return (
-    <>
-      {chats.length === 0 ? (
-        <p className="px-2 py-1.5 text-sm text-muted-foreground">
-          No chats yet
-        </p>
-      ) : (
+    <ListSection
+      title="Chats"
+      className={className}
+      action={<ListSectionAction label="New chat" onClick={onNewChat} />}
+    >
+      {chats?.length === 0 && <ListSectionEmpty>No chats yet</ListSectionEmpty>}
+      {chats && chats.length > 0 && (
         <SidebarMenu className="gap-1 select-none" onKeyDown={handleKeyDown}>
           {chats.map((chat) => (
-            <ChatSidebarItem
+            <ChatItem
               key={chat.id}
               chat={chat}
               selectedChats={selectedChats}
-              isProjectOpen={isProjectOpen}
               isVisible={visibleChatIds.includes(chat.id)}
               onSelectRange={() =>
                 selectRangeTo(
@@ -111,6 +111,13 @@ export function ProjectChats({
             />
           ))}
         </SidebarMenu>
+      )}
+      {!chats && !error && <ListSectionSkeleton label="Loading the chats" />}
+      {!chats && error && (
+        <ListSectionError
+          message={error.message}
+          onRetry={() => void refetch()}
+        />
       )}
       <DeleteDialog
         title={
@@ -127,6 +134,6 @@ export function ProjectChats({
         isOpen={isDeleting}
         onOpenChange={setIsDeleting}
       />
-    </>
+    </ListSection>
   );
 }

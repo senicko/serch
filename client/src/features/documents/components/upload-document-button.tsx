@@ -1,23 +1,19 @@
 import { useRef, type ChangeEvent } from "react";
-import type { UseMutationResult } from "@tanstack/react-query";
-import { UploadIcon } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import { FieldError } from "@/components/ui/field";
+import { ListSectionAction } from "@/components/list-section";
 import { Spinner } from "@/components/ui/spinner";
 
 interface UploadDocumentButtonProps {
-  uploadMutation: UseMutationResult<unknown, Error, File>;
-  variant: "outline" | "ghost";
+  isUploading: boolean;
+  onChoose: (file: File) => void;
 }
 
-/** Lets the user choose a PDF and uploads it. */
+/** The button of the section with documents, which lets the user choose a PDF. */
 export function UploadDocumentButton({
-  uploadMutation,
-  variant,
+  isUploading,
+  onChoose,
 }: UploadDocumentButtonProps) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const { mutate, error, isPending } = uploadMutation;
 
   const handleChange = ({ target }: ChangeEvent<HTMLInputElement>) => {
     const file = target.files?.[0];
@@ -26,12 +22,12 @@ export function UploadDocumentButton({
     target.value = "";
 
     if (file) {
-      mutate(file);
+      onChoose(file);
     }
   };
 
   return (
-    <div className="flex flex-col items-start gap-2 in-data-[slot=empty]:items-center">
+    <>
       <input
         ref={inputRef}
         type="file"
@@ -40,20 +36,13 @@ export function UploadDocumentButton({
         className="hidden"
         onChange={handleChange}
       />
-      <Button
-        size="sm"
-        variant={variant}
-        // The icon and the label line up with those of the documents below.
-        className="gap-1.5 px-1.75"
-        disabled={isPending}
+      <ListSectionAction
+        label={isUploading ? "Uploading…" : "Upload PDF"}
+        disabled={isUploading}
         onClick={() => inputRef.current?.click()}
       >
-        {isPending ? <Spinner /> : <UploadIcon />}
-        {isPending ? "Uploading…" : "Upload PDF"}
-      </Button>
-      {error && (
-        <FieldError className="px-2 text-xs">{error.message}</FieldError>
-      )}
-    </div>
+        {isUploading ? <Spinner /> : undefined}
+      </ListSectionAction>
+    </>
   );
 }

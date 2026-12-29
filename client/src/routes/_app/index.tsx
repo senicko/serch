@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { NewChat } from "@/features/chat/components/new-chat";
 import { CreateProjectDialog } from "@/features/projects/components/create-project-dialog";
 import { ProjectSelect } from "@/features/projects/components/project-select";
-import { useCollapsedProjectsStore } from "@/features/projects/store/use-collapsed-projects-store";
 import type { Chat } from "@/integrations/api/chats/requests";
 import { projectsQueryOptions } from "@/integrations/api/projects/queries";
 
@@ -29,18 +28,12 @@ function NewChatPage() {
   const { projectId } = Route.useSearch();
   const { data: projects } = useSuspenseQuery(projectsQueryOptions());
   const navigate = Route.useNavigate();
-  const expandProject = useCollapsedProjectsStore(
-    (state) => state.expandProject
-  );
 
   const selectedProject =
     projects.find(({ id }) => id === projectId) ?? projects.at(0);
 
-  const handleStarted = (chat: Chat) => {
-    expandProject(chat.project_id);
-
-    return navigate({ to: "/chats/$chatId", params: { chatId: chat.id } });
-  };
+  const handleStarted = (chat: Chat) =>
+    navigate({ to: "/chats/$chatId", params: { chatId: chat.id } });
 
   return (
     <>
