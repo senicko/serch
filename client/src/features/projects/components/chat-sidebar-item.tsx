@@ -64,7 +64,8 @@ export function ChatSidebarItem({
       <SidebarMenuButton
         // The chats on the screen look the same, so they are not marked while others are selected.
         isActive={selectedChats.length > 0 ? isSelected : isVisible}
-        className="data-active:bg-selected data-active:hover:bg-selected"
+        // The row stays marked while the pointer is on its actions or in their menu.
+        className="group-hover/menu-item:bg-sidebar-accent group-has-data-popup-open/menu-item:bg-sidebar-accent data-active:bg-selected data-active:hover:bg-selected"
         render={
           <Link
             to="/chats/$chatId"
@@ -81,7 +82,7 @@ export function ChatSidebarItem({
         trigger={
           <SidebarMenuAction
             showOnHover
-            className="hover:bg-border pointer-coarse:opacity-100"
+            className="hover:bg-border data-popup-open:bg-border pointer-coarse:opacity-100"
           />
         }
         label={

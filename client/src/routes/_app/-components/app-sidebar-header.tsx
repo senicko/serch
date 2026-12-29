@@ -31,7 +31,9 @@ export function AppSidebarHeader({ user }: AppSidebarHeaderProps) {
           <SidebarMenuItem>
             <DropdownMenu>
               <DropdownMenuTrigger
-                render={<SidebarMenuButton />}
+                render={
+                  <SidebarMenuButton className="data-popup-open:bg-sidebar-accent" />
+                }
                 title={user.email}
               >
                 <span className="mr-auto truncate">{user.email}</span>
