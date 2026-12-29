@@ -8,12 +8,19 @@ from uuid import UUID
 from psycopg import AsyncConnection, OperationalError
 from psycopg.types.json import Jsonb
 
-from serch.application.outbox.ports import IngestionJob, Job, OutboxMessage, RunJob
+from serch.application.outbox.ports import (
+    ChatTitleJob,
+    IngestionJob,
+    Job,
+    OutboxMessage,
+    RunJob,
+)
 from serch.infrastructure.persistence.postgres.unit_of_work import UnitOfWork
 
 RECONNECT_DELAY = timedelta(seconds=1)
 
 RUN_JOB_NAME = "run"
+CHAT_TITLE_JOB_NAME = "chat-title"
 INGESTION_JOB_NAME = "ingestion"
 
 logger = logging.getLogger(__name__)
@@ -29,6 +36,8 @@ class PostgresOutboxRepo:
         match job:
             case RunJob(run_id):
                 message = (RUN_JOB_NAME, Jsonb({"run_id": str(run_id)}))
+            case ChatTitleJob(chat_id):
+                message = (CHAT_TITLE_JOB_NAME, Jsonb({"chat_id": str(chat_id)}))
             case IngestionJob(document_id):
                 message = (INGESTION_JOB_NAME, Jsonb({"document_id": str(document_id)}))
 
@@ -52,7 +61,7 @@ class PostgresOutboxRepo:
         RETURNING outbox_messages.id, outbox_messages.job_name, outbox_messages.payload
         """
 
-        job_names = [RUN_JOB_NAME, INGESTION_JOB_NAME]
+        job_names = [RUN_JOB_NAME, CHAT_TITLE_JOB_NAME, INGESTION_JOB_NAME]
         cursor = await self._connection.execute(sql, (job_names, limit, duration))
 
         return [
@@ -76,6 +85,8 @@ def parse_job(job_name: str, payload: dict[str, str]) -> Job:
     match job_name:
         case "run":
             return RunJob(UUID(payload["run_id"]))
+        case "chat-title":
+            return ChatTitleJob(UUID(payload["chat_id"]))
         case "ingestion":
             return IngestionJob(UUID(payload["document_id"]))
         case _:

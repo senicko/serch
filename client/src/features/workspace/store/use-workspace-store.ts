@@ -3,12 +3,14 @@ import { persist } from "zustand/middleware";
 
 import { readLayout, type Layout, type TabContent } from "../tabs";
 
-/** A tab that a workspace has to open or close. */
-export interface TabChange {
+/** A tab that a workspace has to open, close or replace. */
+export type TabChange = {
   projectId: string;
-  action: "open" | "close";
   content: TabContent;
-}
+} & (
+  | { action: "open" | "close" }
+  | { action: "replace"; replacement: TabContent }
+);
 
 interface WorkspaceState {
   /** The last layouts, by the ID from `useWorkspaceLayout`. */
@@ -20,6 +22,12 @@ interface WorkspaceState {
   openTab(projectId: string, content: TabContent): void;
   /** Closes a tab in the workspace of a project if it is open. */
   closeTab(projectId: string, content: TabContent): void;
+  /** Puts another tab in the place of an open one, or only opens it if there is none. */
+  replaceTab(
+    projectId: string,
+    content: TabContent,
+    replacement: TabContent
+  ): void;
   /** Returns the pending changes of a project, oldest first, and removes them. */
   takeChanges(projectId: string): TabChange[];
 }
@@ -44,6 +52,8 @@ export const useWorkspaceStore = create<WorkspaceState>()(
           addChange({ projectId, action: "open", content }),
         closeTab: (projectId, content) =>
           addChange({ projectId, action: "close", content }),
+        replaceTab: (projectId, content, replacement) =>
+          addChange({ projectId, action: "replace", content, replacement }),
         takeChanges: (projectId) => {
           const { pendingChanges } = get();
           const isTaken = (change: TabChange) => change.projectId === projectId;

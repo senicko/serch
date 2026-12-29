@@ -26,6 +26,17 @@ async def insert_document(
         return require_row(await cursor.fetchone())
 
 
+async def insert_chat(pool: AsyncConnectionPool, project_id: UUID) -> UUID:
+    """Insert a chat without questions and return its ID."""
+
+    sql = "INSERT INTO chats (project_id, title) VALUES (%s, 'Baselines') RETURNING id"
+
+    async with pool.connection() as conn, conn.cursor(row_factory=scalar_row) as cursor:
+        await cursor.execute(sql, (project_id,))
+
+        return require_row(await cursor.fetchone())
+
+
 async def insert_message(
     pool: AsyncConnectionPool,
     chat_id: str,

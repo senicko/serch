@@ -17,12 +17,14 @@ const CHATS: Chat[] = [
     id: "baselines",
     project_id: "attention",
     title: "Baselines",
+    is_title_pending: false,
     created_at: CREATED_AT,
   },
   {
     id: "embeddings",
     project_id: "retrieval",
     title: "Embeddings",
+    is_title_pending: false,
     created_at: CREATED_AT,
   },
 ];

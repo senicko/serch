@@ -14,6 +14,8 @@ export function TabTitle({ projectId, content }: TabTitleProps) {
   switch (content.kind) {
     case "chat":
       return <ChatTitle chatId={content.chatId} />;
+    case "new-chat":
+      return "New chat";
     case "documents":
       return "Documents";
     case "document":

@@ -17,6 +17,7 @@ const createChat = (id: string, title: string): Chat => ({
   id,
   project_id: "attention",
   title,
+  is_title_pending: false,
   created_at: "2026-12-23T12:30:00+00:00",
 });
 
@@ -84,6 +85,47 @@ test("the tabs of a project are still open after a visit to another one", async 
   await user.click(screen.getByRole("link", { name: "Attention" }));
 
   await waitFor(() => expect(listTabs()).toEqual(["Baselines", "Documents"]));
+});
+
+test("a new chat opens directly to the left of an open PDF", async () => {
+  const { answers } = stubWorkspaceApi();
+
+  answers["GET /documents/paper/file"] = () => new Promise(() => {});
+  const { user } = openApp("/projects/attention");
+  useWorkspaceStore.getState().saveLayout("attention", {
+    version: 1,
+    root: {
+      type: "split",
+      id: "root",
+      orientation: "horizontal",
+      children: [
+        {
+          type: "tabset",
+          id: "list",
+          tabs: [{ id: "documents", data: { kind: "documents" } }],
+        },
+        {
+          type: "tabset",
+          id: "paper",
+          tabs: [
+            {
+              id: "document:paper",
+              data: { kind: "document", documentId: "paper" },
+            },
+          ],
+        },
+      ],
+    },
+  });
+
+  await user.click(
+    await screen.findByRole("button", { name: "New chat in Attention" })
+  );
+
+  await waitFor(() =>
+    expect(listTabs()).toEqual(["Documents", "New chat", "PDF"])
+  );
+  expect(screen.getAllByRole("tablist")).toHaveLength(3);
 });
 
 test("closed documents can be opened again", async () => {

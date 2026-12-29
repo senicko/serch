@@ -16,6 +16,7 @@ interface ProjectGroupsProps {
   openProjectId: string | undefined;
   /** The chats that are on the screen. */
   visibleChatIds: string[];
+  onNewChat: (projectId: string) => void;
   onChatDeleted: (chat: Chat) => void;
 }
 
@@ -23,6 +24,7 @@ interface ProjectGroupsProps {
 export function ProjectGroups({
   openProjectId,
   visibleChatIds,
+  onNewChat,
   onChatDeleted,
 }: ProjectGroupsProps) {
   const { data: projects, error, refetch } = useQuery(projectsQueryOptions());
@@ -34,6 +36,7 @@ export function ProjectGroups({
         project={project}
         isOpen={project.id === openProjectId}
         visibleChatIds={visibleChatIds}
+        onNewChat={() => onNewChat(project.id)}
         onChatDeleted={onChatDeleted}
       />
     ));

@@ -4,6 +4,8 @@ export interface Chat {
   id: string;
   project_id: string;
   title: string;
+  /** Whether a generated title will soon replace the beginning of the question. */
+  is_title_pending: boolean;
   created_at: string;
 }
 
@@ -24,10 +26,17 @@ export const getChat = (chatId: string) =>
     .request<ChatAnswer>("GET", `/chats/${chatId}`)
     .then((answer) => answer.chat);
 
-/** Creates a chat with the default title. */
-export const createChat = (projectId: string) =>
+/**
+ * Creates a chat with its first question and starts the run that answers it.
+ *
+ * @param runId A new UUID for the run. Sending it again returns the chat that it has started.
+ */
+export const startChat = (projectId: string, runId: string, question: string) =>
   api
-    .request<ChatAnswer>("POST", `/projects/${projectId}/chats`, {})
+    .request<ChatAnswer>("POST", `/projects/${projectId}/chats`, {
+      run_id: runId,
+      question,
+    })
     .then((answer) => answer.chat);
 
 export const renameChat = (chatId: string, title: string) =>

@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { LoadError } from "@/components/load-error";
+import { TopFade } from "@/components/top-fade";
 import {
   Empty,
   EmptyDescription,
@@ -64,7 +65,7 @@ function LoadedChat({ chatId, runs }: LoadedChatProps) {
   const sendMutation = useRunConnection(chatId, runs);
 
   return (
-    <div className="flex h-full flex-col gap-4">
+    <div className="flex h-full flex-col">
       {runs.length === 0 ? (
         <Empty>
           <EmptyHeader>
@@ -89,6 +90,7 @@ function LoadedChat({ chatId, runs }: LoadedChatProps) {
                 ))}
               </MessageScrollerContent>
             </MessageScrollerViewport>
+            <TopFade />
             <MessageScrollerButton />
           </MessageScroller>
         </MessageScrollerProvider>

@@ -13,6 +13,7 @@ from serch.application.projects.service import ProjectService
 from serch.application.runs.service import RunService
 from serch.domain.runs.models import Workflow
 from serch.infrastructure.persistence.redis.event_log import RedisEventLog
+from tests.integration.support.projects import insert_chat
 from tests.integration.support.runs import read_messages, read_run
 from tests.integration.support.streams import open_run_stream, parse_events, wait_for_readers
 from tests.integration.support.users import create_logged_in_client
@@ -230,8 +231,8 @@ async def test_runs_are_listed_oldest_first_with_their_messages(
     await run_service.start_run(ada_id, chat_id, queued, "Third", SINGLE)
 
     project = await project_service.create_project(ada_id, "Memory")
-    other_chat = await project_service.create_chat(ada_id, project.id, None)
-    await run_service.start_run(ada_id, other_chat.id, uuid4(), "Elsewhere", SINGLE)
+    other_chat_id = await insert_chat(pool, project.id)
+    await run_service.start_run(ada_id, other_chat_id, uuid4(), "Elsewhere", SINGLE)
 
     response = await ada.get(path)
     assert response.status_code == 200
@@ -295,9 +296,9 @@ async def test_other_users_cannot_see_start_or_cancel_runs(
     run = await run_service.start_run(ada_id, chat_id, uuid4(), "Why?", SINGLE)
     before = await read_run(pool, run.id)
     project = await project_service.create_project(ada_id, "Memory")
-    empty_chat = await project_service.create_chat(ada_id, project.id, None)
+    empty_chat_id = await insert_chat(pool, project.id)
 
-    for foreign_id in (chat_id, empty_chat.id):
+    for foreign_id in (chat_id, empty_chat_id):
         for method in ("GET", "POST"):
             unknown_id = uuid4()
             unknown = await bob.request(
@@ -317,4 +318,4 @@ async def test_other_users_cannot_see_start_or_cancel_runs(
 
     assert await read_run(pool, run.id) == before
     assert await read_messages(pool, chat_id) == [("user", "Why?")]
-    assert await read_messages(pool, empty_chat.id) == []
+    assert await read_messages(pool, empty_chat_id) == []

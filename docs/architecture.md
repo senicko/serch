@@ -108,7 +108,7 @@ src/serch/
   dependencies.py    chooses the real classes for the web process
   cmd/               entry points, one per process
     server.py        FastAPI
-    worker.py        Dramatiq, for runs
+    worker.py        Dramatiq, for runs and the titles of chats
     ingestion_worker.py  Dramatiq, for documents
     relay.py         outbox relay and sweeper
 ```
@@ -245,17 +245,23 @@ The worker has no FastAPI, so it connects its classes in a plain function. Short
 ```python
 # cmd/worker.py
 @asynccontextmanager
-async def open_run_executor() -> AsyncGenerator[LangGraphRunExecutor]:
+async def open_chat_job_executors() -> AsyncGenerator[ChatJobExecutors]:
     async with (
         AsyncConnectionPool(...) as pool,
         open_checkpointer(settings.database_url) as checkpointer,
         create_event_log_client(settings.redis_url) as event_log_client,
     ):
-        yield LangGraphRunExecutor(
-            run_service=RunService(lambda: PostgresRunUnitOfWork(pool)),
-            event_log=RedisEventLog(event_log_client),
-            model=create_chat_model(model_settings.openrouter_api_key, model_settings.model_chat),
-            checkpointer=checkpointer,
+        yield ChatJobExecutors(
+            run_executor=LangGraphRunExecutor(
+                run_service=RunService(lambda: PostgresRunUnitOfWork(pool)),
+                event_log=RedisEventLog(event_log_client),
+                model=create_chat_model(api_key, model_settings.model_chat),
+                checkpointer=checkpointer,
+            ),
+            chat_title_writer=ChatTitleWriter(
+                project_service=ProjectService(lambda: PostgresProjectUnitOfWork(pool)),
+                model=create_chat_model(api_key, model_settings.model_title),
+            ),
         )
 ```
 
@@ -480,7 +486,7 @@ GET    /projects                    200 {projects}
 GET    /projects/<id>               200 {project}
 PATCH  /projects/<id>               {name} → 200 {project}
 DELETE /projects/<id>               204, or 409 while it contains documents
-POST   /projects/<id>/chats         {title?} → 201 {chat}
+POST   /projects/<id>/chats         {run_id, question} → 201 {chat}, whose run is followed with GET /runs/<id>/events
 GET    /projects/<id>/chats         200 {chats}
 GET    /chats/<id>                  200 {chat}
 PATCH  /chats/<id>                  {title} → 200 {chat}
@@ -583,20 +589,24 @@ Short database queries do not get faster. The reason is the answer streams, whic
 ```bash
 OPENROUTER_API_KEY=...                       # .env only, never committed
 MODEL_CHAT=mistralai/mistral-5-flash
+MODEL_TITLE=mistralai/ministral-3b-2512
 MODEL_EXTRACTION=mistralai/mistral-5-flash
 MODEL_EMBEDDING=mistralai/mistral-embed-2312
 ```
 
-OpenRouter listed this on 2026-12-22:
+OpenRouter listed this on 2026-12-22, and the model for titles on 2026-12-29:
 
 | Model                          | Role                           | Context   | Price per million tokens |
 | ------------------------------ | ------------------------------ | --------- | ------------------------ |
 | `mistralai/mistral-5-flash`    | Chat, extraction               | 1,048,576 | $0.084 in / $0.24 out    |
+| `mistralai/ministral-3b-2512`  | Titles of chats                | 131,072   | $0.10 in / $0.10 out     |
 | `mistralai/mistral-embed-2312` | Embeddings, 1,024 numbers each | 8,192     | $0.10 in                 |
 
 Mistral 5 Flash is listed with both tool calling and structured output, which agents and extraction need.
 
-**Why three roles?** "Feature extraction" can mean two things:
+Ministral 3B writes a title in about half a second. Mistral 5 Nano costs less per token, but it always reasons first, so it is slower and pays for tokens that nobody reads.
+
+**Why separate roles for extraction and embeddings?** "Feature extraction" can mean two things:
 
 - **Extracting entities and facts** produces JSON. Mistral Flash does this.
 - **Creating embeddings** produces vectors for search. This needs an embedding model; Flash is a chat model.

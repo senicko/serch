@@ -12,14 +12,12 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { SidebarGroup, SidebarGroupLabel } from "@/components/ui/sidebar";
-import { Spinner } from "@/components/ui/spinner";
 import type { Chat } from "@/integrations/api/chats/requests";
 import {
   MAX_PROJECT_NAME_LENGTH,
   type Project,
 } from "@/integrations/api/projects/requests";
 
-import { useCreateChatMutation } from "../hooks/use-create-chat-mutation";
 import { useDeleteProjectMutation } from "../hooks/use-delete-project-mutation";
 import { useRenameProjectMutation } from "../hooks/use-rename-project-mutation";
 import { useCollapsedProjectsStore } from "../store/use-collapsed-projects-store";
@@ -34,6 +32,7 @@ interface ProjectSidebarGroupProps {
   isOpen: boolean;
   /** The chats that are on the screen. */
   visibleChatIds: string[];
+  onNewChat: () => void;
   onChatDeleted: (chat: Chat) => void;
 }
 
@@ -45,6 +44,7 @@ export function ProjectSidebarGroup({
   project,
   isOpen,
   visibleChatIds,
+  onNewChat,
   onChatDeleted,
 }: ProjectSidebarGroupProps) {
   const [isRenaming, setIsRenaming] = useState(false);
@@ -58,7 +58,6 @@ export function ProjectSidebarGroup({
   const collapseProject = useCollapsedProjectsStore(
     (state) => state.collapseProject
   );
-  const createChatMutation = useCreateChatMutation();
   const renameProjectMutation = useRenameProjectMutation(project.id);
   const deleteProjectMutation = useDeleteProjectMutation(project.id);
 
@@ -123,10 +122,9 @@ export function ProjectSidebarGroup({
             size="icon-xs"
             className={PROJECT_ACTION_CLASS_NAME}
             aria-label={`New chat in ${project.name}`}
-            disabled={createChatMutation.isPending}
-            onClick={() => createChatMutation.mutate(project.id)}
+            onClick={onNewChat}
           >
-            {createChatMutation.isPending ? <Spinner /> : <PlusIcon />}
+            <PlusIcon />
           </Button>
           <RenameDeleteMenu
             trigger={
@@ -141,11 +139,6 @@ export function ProjectSidebarGroup({
             onDelete={() => setIsDeleting(true)}
           />
         </div>
-        {createChatMutation.error && (
-          <p role="alert" className="px-2 py-1 text-xs text-destructive">
-            {createChatMutation.error.message}
-          </p>
-        )}
         <CollapsibleContent className="pt-1">
           <ProjectChats
             projectId={project.id}

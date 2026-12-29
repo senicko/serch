@@ -50,6 +50,8 @@ Postgres decides what is true. Redis only carries jobs and live events. If Redis
 7. **The page builds its view from the events**: thinking, tool calls, researchers and the answer. → [run-activity.ts](../client/src/features/chat/run-activity.ts)
 8. **The worker saves the answer**, all events and the status `completed` in one transaction. Only then does it publish the last event, `RUN_FINISHED`.
 
+**The first question of a chat takes another route in.** There is no empty chat: the page or the tab for a new chat sends the question to `POST /projects/<id>/chats`, which saves the chat, the message, the run and two outbox messages in one transaction. Then the chat opens and follows its run, like after a reload. The second outbox message is the job for the [title](#titles). → `start_chat` in [runs/service.py](../backend/src/serch/application/runs/service.py), [use-start-chat-mutation.ts](../client/src/features/chat/hooks/use-start-chat-mutation.ts)
+
 To read the code, start with `executor.py`. It is the centre, and everything else is something it calls or something that calls it.
 
 ## The agents
@@ -157,11 +159,21 @@ Write a function that builds the graph, name the workflow in [domain/runs/workfl
 4. A click opens the PDF in a pane beside the chat. It comes straight from S3, through a link that is valid for 5 minutes. The chunk from the API says which place to scroll to and mark.
 5. If the PDF cannot be shown, the text of the chunk appears instead. If the document was deleted, the pane says so.
 
+## Titles
+
+1. A new chat is named after the beginning of its question, and `is_title_pending` is true.
+2. A job of its own asks a small model, `MODEL_TITLE`, for a title of 3 to 5 words. It does not wait for the answer to the question. → [chat_titles.py](../backend/src/serch/agents/chat_titles.py)
+3. The page loads the chat again every second until the title is no longer pending.
+
+If the model fails or writes something that cannot be a title, the chat keeps its first one. A title that the user has chosen is never replaced, because renaming a chat also ends the waiting.
+
 ## Panes
 
-A project is one page with panes, and each pane has tabs. A tab shows a chat, a PDF or the list of documents. Tabs can be dragged into another pane or to its edge, which splits it, and the lines between panes can be dragged to resize them. → [workspace.tsx](../client/src/features/workspace/components/workspace.tsx)
+A project is one page with panes, and each pane has tabs. A tab shows a chat, the question for a new chat, a PDF or the list of documents. Tabs can be dragged into another pane or to its edge, which splits it, and the lines between panes can be dragged to resize them. → [workspace.tsx](../client/src/features/workspace/components/workspace.tsx)
 
 - **The address of a chat opens a tab.** `/chats/<id>` adds the chat to the panes of its project and continues to `/projects/<id>`.
+- **The + of a project opens a new chat beside its tabs**, so that a PDF stays in view while the user writes. Each project has at most one such tab. The chat takes its place once the question is sent.
+- **A new tab joins tabs of its kind.** If there are none, a chat goes to the left of an open PDF and a PDF to the right of an open chat, and the two share the space. → `chooseTabPlace` in [tabs.ts](../client/src/features/workspace/tabs.ts)
 - **The browser remembers the panes of each project**, in local storage. A narrow window has one pane for all tabs, which is remembered separately.
 - **A hidden chat closes its connection to a run**, and follows the run again when it is shown. Browsers allow only six connections to one server at a time.
 - **Moving a tab keeps its content**, such as a half-written question or the place in a PDF.
@@ -177,6 +189,7 @@ backend/src/serch/
   application/outbox/     delivering jobs
   agents/
     executor.py           works on one run
+    chat_titles.py        names a new chat
     research.py, single.py  the workflows
     prompts.py, middleware.py, history.py
     citations.py          finds the citations in a text
@@ -204,13 +217,14 @@ client/src/
 ## The API
 
 ```text
+POST /projects/<id>/chats  start a chat with its first question
 GET  /chats/<id>/runs      every question of a chat with its status and answer
 POST /chats/<id>/runs      ask a question, and receive its events
 GET  /runs/<id>/events     all events of a run, live or old
 POST /runs/<id>/cancel     202, the run ends a little later
 ```
 
-The body of the first POST is AG-UI's `RunAgentInput`. Only the last message, the IDs and `forwardedProps["serch.workflow"]` are used. The history comes from Postgres, because a browser could send a made-up one.
+The body of `POST /chats/<id>/runs` is AG-UI's `RunAgentInput`. Only the last message, the IDs and `forwardedProps["serch.workflow"]` are used. The history comes from Postgres, because a browser could send a made-up one.
 
 ## Limits you should know
 

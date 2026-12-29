@@ -91,8 +91,9 @@ CREATE TABLE langgraph.checkpoints (
 CREATE TABLE public.chats (
     id uuid DEFAULT uuidv7() NOT NULL,
     project_id uuid NOT NULL,
-    title text DEFAULT 'New chat'::text NOT NULL,
+    title text NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    is_title_pending boolean DEFAULT false NOT NULL,
     CONSTRAINT chats_title_check CHECK ((btrim(title) <> ''::text))
 );
 

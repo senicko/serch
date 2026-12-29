@@ -95,3 +95,5 @@ class ModelSettings(BaseSettings):
     openrouter_api_key: SecretStr = Field(min_length=1)
     model_chat: str = Field(min_length=1)
     """OpenRouter name of the model that writes answers."""
+    model_title: str = Field(min_length=1)
+    """OpenRouter name of the small model that writes the titles of chats."""

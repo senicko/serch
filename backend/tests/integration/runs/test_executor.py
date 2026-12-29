@@ -17,6 +17,7 @@ from serch.dependencies import load_settings
 from serch.domain.runs.models import RunEvent, Workflow
 from serch.infrastructure.persistence.postgres.checkpoints import open_checkpointer
 from serch.infrastructure.persistence.redis.event_log import RedisEventLog
+from tests.integration.support.projects import insert_chat
 from tests.integration.support.runs import read_messages, read_run
 from tests.unit.support.scripted_model import After, ScriptedChatModel, Turn, text, tool_call
 
@@ -129,11 +130,12 @@ async def test_model_gets_the_earlier_messages_of_this_chat_only(
     event_log: RedisEventLog,
     checkpointer: BaseCheckpointSaver,
     knowledge_service: KnowledgeService,
+    pool: AsyncConnectionPool,
     ada_id: UUID,
     chat_id: UUID,
 ) -> None:
     project = await project_service.create_project(ada_id, "Memory")
-    other_chat = await project_service.create_chat(ada_id, project.id, None)
+    other_chat_id = await insert_chat(pool, project.id)
     script = {
         "Why?": [[text("Because.")], [text("And so on.")]],
         "Other?": [[text("Another answer.")]],
@@ -143,7 +145,7 @@ async def test_model_gets_the_earlier_messages_of_this_chat_only(
 
     for asked_chat_id, question in (
         (chat_id, "Why?"),
-        (other_chat.id, "Other?"),
+        (other_chat_id, "Other?"),
         (chat_id, "And?"),
     ):
         run = await run_service.start_run(ada_id, asked_chat_id, uuid4(), question, RESEARCH)
@@ -182,11 +184,12 @@ async def test_agents_read_the_documents_of_the_project_that_contains_the_chat(
     event_log: RedisEventLog,
     checkpointer: BaseCheckpointSaver,
     knowledge_service: Any,  # noqa: ANN401
+    pool: AsyncConnectionPool,
     ada_id: UUID,
 ) -> None:
     project = await project_service.create_project(ada_id, "Memory")
-    chat = await project_service.create_chat(ada_id, project.id, None)
-    run = await run_service.start_run(ada_id, chat.id, uuid4(), "Why?", RESEARCH)
+    chat_id = await insert_chat(pool, project.id)
+    run = await run_service.start_run(ada_id, chat_id, uuid4(), "Why?", RESEARCH)
     script = {"Why?": [[tool_call("list_documents", "call-1", "{}")], [text("Because.")]]}
     executor = LangGraphRunExecutor(
         run_service, event_log, ScriptedChatModel(script=script), checkpointer, knowledge_service

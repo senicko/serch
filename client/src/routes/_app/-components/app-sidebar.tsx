@@ -1,4 +1,9 @@
-import { Link, useLocation, useParams } from "@tanstack/react-router";
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useParams,
+} from "@tanstack/react-router";
 import { FolderPlusIcon, PlusIcon } from "lucide-react";
 
 import {
@@ -31,9 +36,19 @@ export function AppSidebar({ user }: AppSidebarProps) {
 
   const { projectId } = useParams({ strict: false });
   const { layout } = useWorkspaceLayout(projectId ?? "");
+  const openTab = useWorkspaceStore((state) => state.openTab);
   const closeTab = useWorkspaceStore((state) => state.closeTab);
+  const navigate = useNavigate();
 
   useCloseSidebarOnNavigation();
+
+  const handleNewChat = (newChatProjectId: string) => {
+    openTab(newChatProjectId, { kind: "new-chat" });
+    void navigate({
+      to: "/projects/$projectId",
+      params: { projectId: newChatProjectId },
+    });
+  };
 
   return (
     <Sidebar>
@@ -44,7 +59,7 @@ export function AppSidebar({ user }: AppSidebarProps) {
             <SidebarMenuButton
               isActive={isStartPageOpen}
               className="data-active:bg-selected data-active:hover:bg-selected"
-              render={<Link to="/" />}
+              render={<Link to="/" search={{ projectId }} />}
             >
               <PlusIcon />
               <span>New chat</span>
@@ -67,6 +82,7 @@ export function AppSidebar({ user }: AppSidebarProps) {
           <ProjectGroups
             openProjectId={projectId}
             visibleChatIds={listVisibleChatIds(layout)}
+            onNewChat={handleNewChat}
             onChatDeleted={({ id, project_id }) =>
               closeTab(project_id, { kind: "chat", chatId: id })
             }

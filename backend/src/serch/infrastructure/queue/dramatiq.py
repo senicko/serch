@@ -3,6 +3,7 @@ import logging
 import traceback
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
+from dataclasses import dataclass
 from datetime import timedelta
 from typing import Protocol
 from uuid import UUID
@@ -20,10 +21,13 @@ from dramatiq.middleware import (
     TimeLimit,
 )
 
-from serch.application.outbox.ports import IngestionJob, Job, RunJob
+from serch.application.outbox.ports import ChatTitleJob, IngestionJob, Job, RunJob
 
 RUN_QUEUE = "runs"
 RUN_ACTOR = "run"
+CHAT_TITLE_QUEUE = "chat-titles"
+CHAT_TITLE_ACTOR = "chat-title"
+MAX_CHAT_TITLE_RETRIES = 3
 INGESTION_QUEUE = "ingestion"
 INGESTION_ACTOR = "ingestion"
 JOB_TIME_LIMIT = timedelta(hours=1)
@@ -49,6 +53,8 @@ class DramatiqJobQueue:
         match job:
             case RunJob(run_id):
                 queue_name, actor_name, job_id = RUN_QUEUE, RUN_ACTOR, run_id
+            case ChatTitleJob(chat_id):
+                queue_name, actor_name, job_id = CHAT_TITLE_QUEUE, CHAT_TITLE_ACTOR, chat_id
             case IngestionJob(document_id):
                 queue_name, actor_name, job_id = INGESTION_QUEUE, INGESTION_ACTOR, document_id
 
@@ -69,6 +75,22 @@ class RunExecutor(Protocol):
     async def execute_run(self, run_id: UUID) -> None:
         """Work on a run until it ends, or hand it over within a second if the call is cancelled."""
         ...
+
+
+class ChatTitleWriter(Protocol):
+    """Does the work of a chat title job."""
+
+    async def write_title(self, chat_id: UUID) -> None:
+        """Write the title of a chat within seconds, because a stopping worker waits for it."""
+        ...
+
+
+@dataclass(frozen=True)
+class ChatJobExecutors:
+    """What a worker needs for the jobs that a question starts."""
+
+    run_executor: RunExecutor
+    chat_title_writer: ChatTitleWriter
 
 
 class DocumentIngester(Protocol):
@@ -122,22 +144,22 @@ class ExecutorLifespan[ExecutorT](Middleware):
         logger.info("Worker has closed its connections")
 
 
-def serve_run_jobs(
+def serve_chat_jobs(
     broker: RedisBroker,
-    open_executor: Callable[[], AbstractAsyncContextManager[RunExecutor]],
+    open_executors: Callable[[], AbstractAsyncContextManager[ChatJobExecutors]],
 ) -> None:
     """
-    Register the function that workers call for every run job in the queue.
+    Register the functions that workers call for every run job and chat title job in the queue.
 
     Call this once per process, before the worker starts.
 
     Args:
         broker: The queue that the jobs come from.
-        open_executor: Opens the executor that a worker uses for all its jobs.
+        open_executors: Opens what a worker uses for all its jobs.
     """
 
     job_queue = DramatiqJobQueue(broker)
-    lifespan = ExecutorLifespan(open_executor)
+    lifespan = ExecutorLifespan(open_executors)
     broker.add_middleware(lifespan, after=AsyncIO)
 
     @dramatiq.actor(
@@ -155,10 +177,19 @@ def serve_run_jobs(
             return
 
         try:
-            await lifespan.executor.execute_run(UUID(run_id))
+            await lifespan.executor.run_executor.execute_run(UUID(run_id))
         except Exception as error:
             stack = "".join(traceback.format_tb(error.__traceback__))
             logger.error("Run %s crashed with %s\n%s", run_id, type(error).__name__, stack)
+
+    @dramatiq.actor(
+        broker=broker,
+        actor_name=CHAT_TITLE_ACTOR,
+        queue_name=CHAT_TITLE_QUEUE,
+        max_retries=MAX_CHAT_TITLE_RETRIES,
+    )
+    async def execute_chat_title_job(chat_id: str) -> None:
+        await lifespan.executor.chat_title_writer.write_title(UUID(chat_id))
 
 
 def serve_ingestion_jobs(

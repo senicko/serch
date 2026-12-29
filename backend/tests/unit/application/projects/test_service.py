@@ -22,7 +22,6 @@ def uow() -> Mock:
     uow.project_repo.rename_project.return_value = None
     uow.project_repo.delete_project.return_value = False
     uow.chat_repo = create_autospec(ChatRepo, instance=True)
-    uow.chat_repo.add_chat.return_value = None
     uow.chat_repo.find_chat.return_value = None
     uow.chat_repo.rename_chat.return_value = None
     uow.chat_repo.delete_chat.return_value = False
@@ -39,7 +38,6 @@ def uow() -> Mock:
         lambda service: service.rename_project(USER_ID, ID, "A"),
         lambda service: service.delete_project(USER_ID, ID),
         lambda service: service.list_documents(USER_ID, ID),
-        lambda service: service.create_chat(USER_ID, ID, None),
         lambda service: service.list_chats(USER_ID, ID),
     ],
 )

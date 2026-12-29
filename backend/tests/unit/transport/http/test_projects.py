@@ -18,7 +18,7 @@ from tests.unit.support.users import USER
 
 CREATED_AT = datetime(2026, 12, 23, 12, 30, tzinfo=UTC)
 PROJECT = Project(uuid4(), "Attention", CREATED_AT)
-CHAT = Chat(uuid4(), PROJECT.id, "Baselines", CREATED_AT)
+CHAT = Chat(uuid4(), PROJECT.id, "Baselines", is_title_pending=False, created_at=CREATED_AT)
 
 PROJECT_JSON = {
     "id": str(PROJECT.id),
@@ -37,7 +37,6 @@ PROJECT_ROUTES = [
     ("PATCH", PROJECT_PATH, "rename_project"),
     ("DELETE", PROJECT_PATH, "delete_project"),
     ("GET", DOCUMENTS, "list_documents"),
-    ("POST", CHATS, "create_chat"),
     ("GET", CHATS, "list_chats"),
 ]
 CHAT_ROUTES = [
@@ -54,11 +53,9 @@ PUBLIC_ROUTES = {
 INVALID_TEXTS = [
     ("POST", PROJECTS, "name", "  "),
     ("PATCH", PROJECT_PATH, "name", "  "),
-    ("POST", CHATS, "title", "  "),
     ("PATCH", CHAT_PATH, "title", "  "),
     ("POST", PROJECTS, "name", "x" * 201),
     ("POST", PROJECTS, "name", "a\0b"),
-    ("POST", CHATS, "title", None),
 ]
 
 
@@ -134,7 +131,7 @@ async def test_invalid_text_is_rejected(
     method: str,
     path: str,
     field: str,
-    value: str | None,
+    value: str,
 ) -> None:
     response = await user_client.request(method, path, json={field: value})
     assert_problem(response, 422, "/problems/invalid-request")

@@ -14,3 +14,8 @@
   inherits: false;
   initial-value: 0px;
 }
+
+/* The page and the space around it have almost the same color. An outline takes up no space. */
+.pdfViewer .page {
+  outline: 1px solid var(--border);
+}

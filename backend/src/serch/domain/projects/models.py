@@ -24,6 +24,9 @@ class Chat:
     id: UUID
     project_id: UUID
     title: str
+    is_title_pending: bool
+    """Whether a model will soon replace the title, which is the beginning of the question."""
+
     created_at: datetime
 
 

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ZoomInIcon, ZoomOutIcon } from "lucide-react";
 
+import { TopFade } from "@/components/top-fade";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import type { PDFViewer } from "@/lib/pdf";
@@ -175,7 +176,7 @@ export function PdfViewer({
   }
 
   return (
-    <div className="relative h-full bg-muted">
+    <div className="relative h-full">
       <div
         ref={containerRef}
         // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- The keyboard scrolls only an element with the focus.
@@ -186,6 +187,7 @@ export function PdfViewer({
       >
         <div className="pdfViewer" />
       </div>
+      <TopFade />
       {!viewer && (
         <Spinner
           aria-label="Loading the PDF"

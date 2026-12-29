@@ -15,6 +15,7 @@ TEST_SETTINGS = {
     "S3_SECRET_ACCESS_KEY": "serch-local",
     "OPENROUTER_API_KEY": "test-key",
     "MODEL_CHAT": "test/chat",
+    "MODEL_TITLE": "test/title",
     "MODEL_EMBEDDING": "test/embedding",
     "SECRET_KEY": "test-only-secret-key-0123456789abcdef",
     "SMTP_HOST": "127.0.0.1",
