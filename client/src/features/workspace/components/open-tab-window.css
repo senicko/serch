@@ -9,15 +9,18 @@
   --bend: var(--bar) 5.75px, var(--border) 6.25px 6.75px, transparent 7.25px;
   --bend-size: 7px;
 
-  /* The tab, and the bar on both sides of it. */
+  /* The tab, which fades out towards its content, and the bar on both sides of it. */
   &::before {
     content: "";
     position: absolute;
-    inset: 0 calc(var(--spacing) * 1.5) var(--bend-size);
-    border: solid var(--border);
-    border-width: 1px 1px 0;
-    border-radius: var(--radius) var(--radius) 0 0;
-    box-shadow: 0 calc(-1 * var(--far)) 0 var(--far) var(--bar);
+    inset: 1px calc(var(--spacing) * 1.5 + 1px) var(--bend-size);
+    border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
+    background: linear-gradient(var(--background), transparent);
+    /* With a border instead of the first shadow, content would shine through between line and bar. */
+    box-shadow:
+      0 0 0 1px var(--border),
+      0 0 0 var(--far) var(--bar);
+    clip-path: inset(calc(-1 * var(--far)) calc(-1 * var(--far)) 0);
   }
 
   /* The foot of the tab with its two bends, and the lowest part of the bar with its line. */
