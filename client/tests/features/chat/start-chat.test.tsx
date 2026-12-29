@@ -19,7 +19,7 @@ function openNewChat(path: string, projectId: string) {
     project_id: projectId,
     title: QUESTION,
     is_title_pending: true,
-    created_at: "2026-12-29T12:00:00+00:00",
+    created_at: new Date().toISOString(),
   };
 
   const listSentQuestions = () =>

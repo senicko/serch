@@ -18,8 +18,9 @@ import {
 } from "@/components/ui/trace";
 
 import {
-  groupResearchers,
+  groupParallelCalls,
   splitAnswer,
+  type CallStep,
   type ResearcherStep,
   type Step,
   type StepStatus,
@@ -27,8 +28,9 @@ import {
   type ThinkingStep,
   type ToolCallStep,
 } from "../run-activity";
+import { CallGroup, CallRow } from "./call-group";
 import { CitedMarkdown } from "./cited-markdown";
-import { ResearcherList } from "./researcher-list";
+import { ResearcherTitle } from "./researcher-title";
 
 interface StepListProps {
   steps: Step[];
@@ -40,7 +42,7 @@ interface StepListProps {
 export function StepList({ steps, onToggle }: StepListProps) {
   return (
     <Trace className="gap-3">
-      {groupResearchers(steps).map((step) => {
+      {groupParallelCalls(steps).map((step) => {
         switch (step.type) {
           case "thinking":
             return (
@@ -52,15 +54,14 @@ export function StepList({ steps, onToggle }: StepListProps) {
             return (
               <ToolCallLine key={step.id} step={step} onToggle={onToggle} />
             );
-          case "researcher-group":
+          case "call-group":
             return (
-              <ResearcherList
+              <CallGroup
                 key={step.id}
-                researchers={step.researchers}
-                renderDetails={(researcher) => (
-                  <ResearcherDetails step={researcher} onToggle={onToggle} />
+                calls={step.calls}
+                renderRow={(call) => (
+                  <ParallelCallRow step={call} onToggle={onToggle} />
                 )}
-                onToggle={onToggle}
               />
             );
         }
@@ -126,13 +127,7 @@ const TOOL_CALL_VERBS: Record<StepStatus, string> = {
 };
 
 function ToolCallLine({ step, onToggle }: StepLineProps<ToolCallStep>) {
-  const line = (
-    <StepTitle
-      icon={WrenchIcon}
-      status={step.status}
-      title={`${TOOL_CALL_VERBS[step.status]} ${step.name.replaceAll("_", " ")}`}
-    />
-  );
+  const line = <ToolCallTitle step={step} />;
 
   if (step.status === "running") {
     return line;
@@ -142,15 +137,57 @@ function ToolCallLine({ step, onToggle }: StepLineProps<ToolCallStep>) {
     <TraceCollapsible onOpenChange={onToggle}>
       <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
       <TraceCollapsibleContent className="flex flex-col gap-2">
-        <ToolText title="Input" text={step.input} />
-        {step.result !== undefined && (
-          <ToolText
-            title={step.status === "failed" ? "Error" : "Result"}
-            text={step.result}
-          />
-        )}
+        <ToolCallDetails step={step} />
       </TraceCollapsibleContent>
     </TraceCollapsible>
+  );
+}
+
+function ToolCallTitle({ step }: { step: ToolCallStep }) {
+  return (
+    <StepTitle
+      icon={WrenchIcon}
+      status={step.status}
+      title={`${TOOL_CALL_VERBS[step.status]} ${step.name.replaceAll("_", " ")}`}
+    />
+  );
+}
+
+/** Shows what went into a tool call that has ended, and what came out of it. */
+function ToolCallDetails({ step }: { step: ToolCallStep }) {
+  return (
+    <>
+      <ToolText title="Input" text={step.input} />
+      {step.result !== undefined && (
+        <ToolText
+          title={step.status === "failed" ? "Error" : "Result"}
+          text={step.result}
+        />
+      )}
+    </>
+  );
+}
+
+function ParallelCallRow({ step, onToggle }: StepLineProps<CallStep>) {
+  if (step.type === "researcher") {
+    return (
+      <CallRow
+        title={<ResearcherTitle researcher={step} />}
+        details={<ResearcherDetails step={step} onToggle={onToggle} />}
+        keepMounted
+        onToggle={onToggle}
+      />
+    );
+  }
+
+  return (
+    <CallRow
+      title={<ToolCallTitle step={step} />}
+      details={
+        step.status === "running" ? undefined : <ToolCallDetails step={step} />
+      }
+      onToggle={onToggle}
+    />
   );
 }
 

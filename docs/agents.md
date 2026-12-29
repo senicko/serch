@@ -43,6 +43,7 @@ A researcher is a tool call. The coordinator's `research` tool runs another agen
 
 - Several `research` calls in one turn run in parallel, and each researcher has checkpoints of its own.
 - A researcher sees only its question, not the chat. Its reading does not fill the context of the coordinator.
+- The coordinator answers from the findings and keeps their citations. Its prompt tells it to read again only if findings contradict each other or leave something out.
 - A researcher has the document and date tools, but cannot start other researchers.
 
 ## Limits and errors
@@ -142,7 +143,7 @@ A new chat is named after the beginning of its question, and `is_title_pending` 
 
 1. `ChatTitleWriter` asks `MODEL_TITLE` for 3 to 5 words. It does not wait for the answer to the question.
 2. If the model fails twice, takes longer than 20 seconds or writes something unusable, the chat keeps its first title.
-3. Either way `is_title_pending` becomes false. The client asks for the chat every second until then.
+3. Either way `is_title_pending` becomes false. The client asks for the chat every second until then, but only while the chat is less than two minutes old. A later title shows once the chats load again.
 
 Renaming a chat also ends the waiting, so a title that the user has chosen is never replaced.
 
