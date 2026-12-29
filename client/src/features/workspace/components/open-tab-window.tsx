@@ -9,6 +9,8 @@ export function OpenTabWindow() {
     <span
       aria-hidden
       className="open-tab-window pointer-events-none absolute inset-0 -z-20 hidden group-data-tab-selected/tab:block"
-    />
+    >
+      <span className="open-tab-shadow" />
+    </span>
   );
 }

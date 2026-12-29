@@ -26,6 +26,7 @@
   --bend-size: 7px;
   --side: calc(var(--spacing) * 1.5);
 
+  container-type: size;
   padding-inline: var(--side);
   background: linear-gradient(var(--background) 65%, 88%, var(--half-faded))
     content-box;
@@ -59,4 +60,33 @@
       0 0 0 var(--far) var(--border);
     clip-path: inset(0 calc(-1 * var(--far)));
   }
+}
+
+/*
+ * The shadow of the open tab and its pane on the bar, which makes them float above it. Two soft shadows
+ * overlap, one around the tab and one along the line below the bar.
+ */
+.open-tab-shadow {
+  --shade: color-mix(in srgb, var(--foreground) 12%, transparent);
+  --blur: 10px;
+
+  position: absolute;
+  inset: 0 var(--side);
+  z-index: 1;
+  border-radius: var(--radius) var(--radius) 0 0;
+  box-shadow:
+    0 0 var(--blur) var(--shade),
+    0 calc(100cqh - 1px + var(--far)) var(--blur) var(--far) var(--shade);
+  /* It follows the two bends, because content shows through below them. */
+  clip-path: shape(
+    from calc(-1 * var(--far)) calc(-1 * var(--far)),
+    hline to calc(100% + var(--far)),
+    vline to calc(100% - 1px),
+    hline to calc(100% + var(--side)),
+    arc to 100% calc(100% - var(--bend-size)) of var(--side) cw,
+    hline to 0,
+    arc to calc(-1 * var(--side)) calc(100% - 1px) of var(--side) cw,
+    hline to calc(-1 * var(--far)),
+    close
+  );
 }
