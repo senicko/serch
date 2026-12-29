@@ -1,3 +1,4 @@
+from collections.abc import Iterable
 from typing import Any
 from uuid import uuid4
 
@@ -12,12 +13,23 @@ from langchain_core.messages import AIMessage, AIMessageChunk, ToolMessage
 from langgraph.types import MessagesStreamPart
 
 from serch.agents.ag_ui.open_message import OpenMessage
+from serch.agents.citations import CitationFinder
+
+READ_CHUNKS_KEY = "serch.readChunks"
+"""Metadata on a tool result with the IDs of the chunks that it shows to the agent."""
 
 
 class AgUiMapper:
     """Turns the stream of a graph into AG-UI events, for one attempt of a run."""
 
-    def __init__(self) -> None:
+    def __init__(self, citation_finder: CitationFinder) -> None:
+        """
+        Args:
+            citation_finder: Knows the chunks that earlier attempts have read, and learns those that
+                this one reads.
+        """
+
+        self._citation_finder = citation_finder
         self._researcher_ids: dict[str, str] = {}
         """The subagent run ID of each researcher at work, by the `research` call it works on."""
 
@@ -45,6 +57,7 @@ class AgUiMapper:
         if isinstance(message, AIMessage):
             events += self._map_message(message, subagent_run_id)
         elif isinstance(message, ToolMessage):
+            self._citation_finder.add_read_chunks(message.artifact or [])
             events += self._end_researcher(message)
             events.append(build_tool_result_event(message, subagent_run_id))
 
@@ -57,7 +70,7 @@ class AgUiMapper:
 
         if open_message is None or open_message.id != chunk.id:
             events += self._close_message(subagent_run_id, is_discarded=True)
-            open_message = OpenMessage(str(chunk.id), subagent_run_id)
+            open_message = OpenMessage(str(chunk.id), subagent_run_id, self._citation_finder)
             self._open_messages[subagent_run_id] = open_message
 
         events += open_message.add_chunk(chunk)
@@ -108,7 +121,13 @@ class AgUiMapper:
 def build_tool_result_event(message: ToolMessage, subagent_run_id: str | None) -> BaseEvent:
     """Return the event for the result of a tool call."""
 
-    metadata: dict[str, Any] | None = {"serch.isError": True} if message.status == "error" else None
+    metadata: dict[str, Any] = {}
+
+    if message.status == "error":
+        metadata["serch.isError"] = True
+
+    if message.artifact:
+        metadata[READ_CHUNKS_KEY] = message.artifact
 
     return ToolCallResultEvent(
         message_id=str(message.id),
@@ -116,8 +135,19 @@ def build_tool_result_event(message: ToolMessage, subagent_run_id: str | None) -
         content=message.text,
         role="tool",
         subagent_run_id=subagent_run_id,
-        metadata=metadata,
+        metadata=metadata or None,
     )
+
+
+def list_read_chunks(events: Iterable[BaseEvent]) -> list[str]:
+    """Return the IDs of the chunks that the tool results among the events show."""
+
+    return [
+        chunk_id
+        for event in events
+        if isinstance(event, ToolCallResultEvent)
+        for chunk_id in (event.metadata or {}).get(READ_CHUNKS_KEY, [])
+    ]
 
 
 def convert_to_chunk(message: AIMessage) -> AIMessageChunk:

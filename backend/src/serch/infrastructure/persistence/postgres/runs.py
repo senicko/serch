@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from datetime import timedelta
 from typing import Literal, Self
 from uuid import UUID
@@ -232,9 +233,17 @@ class PostgresRunRepo:
 
             return await cursor.fetchall()
 
-    async def add_message(self, run: Run, role: MessageRole, content: str) -> None:
-        sql = "INSERT INTO messages (chat_id, run_id, role, content) VALUES (%s, %s, %s, %s)"
-        await self._connection.execute(sql, (run.chat_id, run.id, role, content))
+    async def add_message(
+        self, run: Run, role: MessageRole, content: str, citations: Sequence[str] = ()
+    ) -> None:
+        sql = """
+        INSERT INTO messages (chat_id, run_id, role, content, citations)
+        VALUES (%s, %s, %s, %s, %s)
+        """
+
+        await self._connection.execute(
+            sql, (run.chat_id, run.id, role, content, Jsonb(list(citations)))
+        )
 
 
 class PostgresRunUnitOfWork(UnitOfWork):

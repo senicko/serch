@@ -64,6 +64,17 @@ class S3FileStorage:
 
         return UploadLink(url, {"x-amz-checksum-sha256": checksum})
 
+    async def create_download_link(self, key: str, content_type: str, lifetime: timedelta) -> str:
+        return self._link_signer.generate_presigned_url(
+            "get_object",
+            Params={
+                "Bucket": self._bucket,
+                "Key": key,
+                "ResponseContentType": content_type,
+            },
+            ExpiresIn=int(lifetime.total_seconds()),
+        )
+
     async def read(self, key: str) -> bytes:
         async with report_outages():
             _, content = await self._get_object(key)
@@ -119,7 +130,7 @@ async def open_s3_file_storage(
 
     Args:
         endpoint_url: Address of a server that is compatible with S3, or None for AWS itself.
-            Browsers must be able to reach it too, because upload links point there.
+            Browsers must be able to reach it too, because the links point there.
         region: AWS region of the bucket.
         bucket: Name of the bucket, which must exist.
         access_key_id: Public part of the credentials.

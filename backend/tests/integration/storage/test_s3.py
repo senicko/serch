@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import AbstractAsyncContextManager
 from datetime import timedelta
@@ -107,3 +108,16 @@ async def test_upload_link_accepts_only_the_described_file(storage: S3FileStorag
 
     assert await upload(link, content) == 200
     assert await storage.read_start(KEY, 4) == FileStart(b"%PDF", 13)
+
+
+async def test_download_link_names_the_content_type_and_expires(storage: S3FileStorage) -> None:
+    await storage.save(KEY, b"%PDF")
+    link = await storage.create_download_link(KEY, "text/plain", timedelta(seconds=2))
+
+    async with AsyncClient() as client:
+        response = await client.get(link)
+        assert (response.status_code, response.content) == (200, b"%PDF")
+        assert response.headers["Content-Type"] == "text/plain"
+
+        await asyncio.sleep(3.1)
+        assert (await client.get(link)).status_code == 403

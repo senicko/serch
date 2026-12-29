@@ -108,8 +108,10 @@ class RunRepo(Protocol):
         """Return the messages of the chat, oldest first."""
         ...
 
-    async def add_message(self, run: Run, role: MessageRole, content: str) -> None:
-        """Add a message to the chat of the run."""
+    async def add_message(
+        self, run: Run, role: MessageRole, content: str, citations: Sequence[str] = ()
+    ) -> None:
+        """Add a message to the chat of the run, with the IDs of the chunks that it cites."""
         ...
 
 

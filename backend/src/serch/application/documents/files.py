@@ -1,11 +1,22 @@
 from datetime import timedelta
 from uuid import UUID
 
+from pydantic import TypeAdapter
+
+from serch.domain.ingestion.models import Chunk
+
 UPLOAD_LINK_LIFETIME = timedelta(minutes=15)
 """How long the upload of a document may be started after it was announced."""
 
+DOWNLOAD_LINK_LIFETIME = timedelta(minutes=5)
+"""How long the download of a document may be started after its link was requested."""
+
 CONTENT_DELETION_DELAY = UPLOAD_LINK_LIFETIME + timedelta(hours=1)
 """How long the files and chunks of a deleted document stay, so that no job can bring them back."""
+
+
+CHUNKS_ADAPTER = TypeAdapter(list[Chunk])
+"""Reads and writes the file with the chunks of a document."""
 
 
 def get_original_key(document_id: UUID) -> str:

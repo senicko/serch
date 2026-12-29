@@ -13,7 +13,7 @@ from serch.application.projects.service import ProjectService
 from serch.application.runs.service import RunService
 from serch.domain.runs.models import Workflow
 from serch.infrastructure.persistence.redis.event_log import RedisEventLog
-from tests.integration.support.runs import read_messages, read_run, set_citations
+from tests.integration.support.runs import read_messages, read_run
 from tests.integration.support.streams import open_run_stream, parse_events, wait_for_readers
 from tests.integration.support.users import create_logged_in_client
 
@@ -109,7 +109,7 @@ async def test_answer_is_streamed_live_and_can_be_read_again(
     await wait_for_readers(redis, 2)
 
     await event_log.append(run, second_part)
-    await run_service.complete_run(run, "Because.\n\nReally: ünïcode", saved)
+    await run_service.complete_run(run, "Because.\n\nReally: ünïcode", [], saved)
     await event_log.append(run, [finished])
 
     for request in (asking, reconnecting):
@@ -220,8 +220,7 @@ async def test_runs_are_listed_oldest_first_with_their_messages(
     await run_service.start_run(ada_id, chat_id, completed, "First", SINGLE)
     run = await run_service.claim_run(completed)
     assert run is not None
-    await run_service.complete_run(run, "Because.", [])
-    await set_citations(pool, completed, ["chunk-1", "chunk-2"])
+    await run_service.complete_run(run, "Because.", ["chunk-1", "chunk-2"], [])
 
     await run_service.start_run(ada_id, chat_id, failed, "Second", SINGLE)
     run = await run_service.claim_run(failed)

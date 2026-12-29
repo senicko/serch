@@ -6,9 +6,12 @@ from datetime import timedelta
 from typing import NoReturn
 from uuid import UUID
 
-from pydantic import TypeAdapter
-
-from serch.application.documents.files import get_chunks_key, get_original_key, get_parsed_key
+from serch.application.documents.files import (
+    CHUNKS_ADAPTER,
+    get_chunks_key,
+    get_original_key,
+    get_parsed_key,
+)
 from serch.application.files.ports import FileStorage
 from serch.application.ingestion.ports import DocumentParser, IngestionUnitOfWork
 from serch.application.knowledge.service import KnowledgeService
@@ -26,8 +29,6 @@ from serch.domain.projects.models import DocumentErrorCode
 
 INGESTION_LEASE = timedelta(minutes=1)
 LEASE_RENEWAL_SECONDS = 10
-
-CHUNKS_ADAPTER = TypeAdapter(list[Chunk])
 
 logger = logging.getLogger(__name__)
 

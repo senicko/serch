@@ -12,7 +12,7 @@ Each block below has the same parts: its job, the decision, what we give up, wha
 | Email login, sessions, CORS, problem details        | Built, with a client                                                 |
 | Projects and chats                                  | Built, with a client                                                 |
 | Runs, outbox, `relay.py`, `worker.py`, event stream | Built. A cancelled or failed run cannot be continued yet             |
-| Agents: `single` and `research`, with tools         | Built. No citations that can be opened, interrupts or token counts   |
+| Agents: `single` and `research`, with tools         | Built, with citations. No interrupts or token counts                 |
 | Chat page with live answers                         | Built                                                                |
 | Documents                                           | Upload, list, delete and reading, with a client                      |
 | File storage                                        | Built, for the uploaded files and what was read from them            |
@@ -488,7 +488,9 @@ DELETE /chats/<id>                  204
 GET    /projects/<id>/documents     200 {documents}, with ingestion status
 POST   /projects/<id>/documents     {file_name, size_bytes, sha256} → 200 {document, upload}, where to send the file
 POST   /documents/<id>/complete     202 {document}, once the file has been sent
+GET    /documents/<id>/file         200 {url}, where to download the PDF for 5 minutes
 DELETE /documents/<id>              204
+GET    /chunks/<id>                 200 {chunk}, the text behind a citation and its place on the pages
 GET    /chats/<id>/runs             200 {runs}, each with its status and messages
 POST   /chats/<id>/runs             AG-UI: ask a question → 200 + SSE stream
 GET    /runs/<id>/events            ours: the same stream again, from its first event, also after the run
@@ -501,7 +503,6 @@ Still to come:
 
 ```text
 POST /chats/<id>/runs               also answer an interrupt, or continue an earlier run
-GET  /chunks/<id>                   the chunk behind a citation
 ```
 
 `202 Accepted` means "I have taken the job, but it is not finished."
@@ -658,7 +659,7 @@ flowchart LR
 
 - **After a failure the browser starts again.** The same file in the same project leads to the same document. There are no resumable uploads such as tus, because S3 does not support them and papers are small.
 - **A deleted document keeps its file for 75 minutes.** Its link could still be used until then, and an upload under way would bring the file back.
-- **The bucket must accept uploads from our page.** Compose sets this for SeaweedFS. A bucket at AWS needs a CORS rule for `PUT` with the header `x-amz-checksum-sha256`.
+- **The bucket must accept requests from our page.** Compose sets this for SeaweedFS. A bucket at AWS needs a CORS rule for `GET`, and for `PUT` with the header `x-amz-checksum-sha256`.
 
 **What Docling costs**
 
@@ -792,7 +793,14 @@ async for part in stream:
 - Tools that need the project are created for one run and know its project. It is never an argument that the model chooses. We tried LangChain's runtime `context` for this, but it must be a dataclass, and LangChain copies it with everything inside on every tool call.
 - `AgUiMapper` is the only place that knows both LangGraph's output and AG-UI. It covers what happens _inside_ a run. The executor adds the start and the end.
 - After the stream, the state of the graph holds the final answer. With interrupts, it will also tell which are open.
-- Citations are chunk IDs in the answer. Our code keeps only those that the tools really returned in this run.
+- Citations are chunk IDs in the answer. Our code keeps only those that a tool has shown to an agent of this run, or that an earlier answer in the chat cites.
+
+**Decision: agents cite with short IDs in the text.** A chunk has the ID `<document ID>-<position>`. Agents see and write only its end, such as `[a1b2c3d4-12]`, because it costs few tokens and even a small model copies it correctly.
+
+- Each tool result lists its chunks in `metadata["serch.readChunks"]`. The events of a run survive a crash, so the next worker still knows what the agents have read.
+- Researchers cite in the same way, and the coordinator copies their citations into the answer.
+- The stored answer keeps the text as the model wrote it. The client turns the citations into numbers and hides IDs that are not among them.
+- This proves that an agent has read the chunk. It does not prove that the chunk supports the sentence, which is the work of the citation checker.
 
 Example: _"Tell me about A and B. How do they connect with C?"_
 
@@ -982,7 +990,7 @@ Agents' output follows [AG-UI 1.0](https://docs.ag-ui.com/spec/1.0/index.md):
 | Tool call and its result | `TOOL_CALL_START`, `_ARGS`, `_END`, then `TOOL_CALL_RESULT`                                            |
 | A researcher works       | `SUBAGENT_STARTED`, then `SUBAGENT_FINISHED` or `SUBAGENT_ERROR`. Its events carry its `subagentRunId` |
 | The plan of `planned`    | `ACTIVITY_SNAPSHOT`, `ACTIVITY_DELTA`                                                                  |
-| Citations                | `metadata["serch.citations"]` on the answer's `TEXT_MESSAGE_END`                                       |
+| Citations                | `metadata["serch.citations"]` on the `TEXT_MESSAGE_END` of an answer or a researcher's findings        |
 | Run ends                 | `RUN_FINISHED` with outcome `success`, `interrupt` or `cancelled`                                      |
 | Run fails                | `RUN_ERROR` with a stable `code`                                                                       |
 
@@ -1102,9 +1110,9 @@ Each milestone works on its own and teaches one main idea.
 | 7   | `parallel`, then `planned`, then `deep` workflows; the first interrupt      | Multi-agent design, Strategy, interrupts                               | All four workflows are compared on the same questions                                                             |
 | 8   | Subject graph                                                               | Extraction, entity resolution                                          | A question across documents uses graph facts                                                                      |
 
-Milestones 1 to 3 are finished. Milestone 4 is finished except for continuing a cancelled run. Milestone 5 is finished except for the evaluation questions. Of milestone 6, the tools are finished and the citations are next.
+Milestones 1 to 3 are finished. Milestone 4 is finished except for continuing a cancelled run. Milestone 5 is finished except for the evaluation questions. Milestone 6 is finished.
 
-**Decision: chat before documents.** Streaming that survives crashes is the riskiest part, so we build it early, and ingestion later uses the same outbox and worker. Until milestone 6 is finished, answers name files and pages only as text.
+**Decision: chat before documents.** Streaming that survives crashes is the riskiest part, so we build it early, and ingestion later uses the same outbox and worker.
 
 The `research` workflow, in which the agent itself decides to start researchers, came before milestone 4. The chat page therefore had real tool calls and researchers to show. Without search tools they know only what the model knows, so this proves the streaming and the display, not better answers.
 

@@ -1,6 +1,6 @@
 # serch: architecture diagrams
 
-These diagrams show what is built today, how the files are arranged and why. How a question is answered, by which processes and agents, is in [the overview](overview.md). The parts still to come, such as citations, are in [the architecture plan](architecture.md).
+These diagrams show what is built today, how the files are arranged and why. How a question is answered, by which processes and agents, is in [the overview](overview.md). The parts still to come, such as facts, are in [the architecture plan](architecture.md).
 
 ## The web process at runtime
 

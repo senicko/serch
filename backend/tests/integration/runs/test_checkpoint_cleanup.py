@@ -54,7 +54,7 @@ async def test_checkpoints_are_deleted_seven_days_after_the_run_ended(
     pool: AsyncConnectionPool,
     run: Run,
 ) -> None:
-    await run_service.complete_run(run, "Because.", [])
+    await run_service.complete_run(run, "Because.", [], [])
 
     await make_run_older(pool, run.id, timedelta(days=6, hours=23))
     assert not await is_cleaned_up(run_sweeper_service, pool)
@@ -74,7 +74,7 @@ async def test_checkpoints_are_kept_while_a_later_run_needs_them(
     VALUES (%s, %s, %s, 'single', 1)
     """
 
-    await run_service.complete_run(run, "Because.", [])
+    await run_service.complete_run(run, "Because.", [], [])
     await make_run_older(pool, run.id, timedelta(days=8))
 
     async with pool.connection() as conn:

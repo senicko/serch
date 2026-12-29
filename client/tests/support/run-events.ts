@@ -5,7 +5,7 @@ const RECORDED_STREAMS = import.meta.glob<string>(
   { query: "?raw", import: "default", eager: true }
 );
 
-type RecordedStream = "research" | "retried" | "cancelled" | "failed";
+type RecordedStream = "cited" | "research" | "retried" | "cancelled" | "failed";
 
 /** The events of a stream that the backend and the client share as an example. */
 export function readRecordedEvents(name: RecordedStream): AGUIEvent[] {

@@ -47,6 +47,17 @@ class FileStorage(Protocol):
         """
         ...
 
+    async def create_download_link(self, key: str, content_type: str, lifetime: timedelta) -> str:
+        """
+        Return a URL from which anyone can download a file without a login.
+
+        Args:
+            key: Where the file is stored.
+            content_type: What the storage tells browsers that the file contains.
+            lifetime: How long a download may be started.
+        """
+        ...
+
     async def read(self, key: str) -> bytes:
         """
         Return the content of a file.

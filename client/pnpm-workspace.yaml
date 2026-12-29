@@ -6,3 +6,6 @@ packageExtensions:
     peerDependenciesMeta:
       react-native:
         optional: true
+
+ignoredOptionalDependencies:
+  - "@napi-rs/canvas"

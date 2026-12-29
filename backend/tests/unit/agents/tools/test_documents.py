@@ -89,11 +89,12 @@ async def test_found_text_names_its_document_position_and_pages(knowledge_servic
 
     assert result.text == (
         f"a.pdf, document_id {DOCUMENT_ID}\n"
-        '<chunk position="12" page="4, 5">\n'
+        '<chunk id="00000002-12" position="12" page="4, 5">\n'
         "3. Methods > 3.1. Data\n"
         "We used 78 models.\n"
         "</chunk>"
     )
+    assert result.artifact == [f"{DOCUMENT_ID}-12"]
     project_id, query, _, document_id = knowledge_service.search_chunks.call_args.args
     assert (project_id, query, document_id) == (PROJECT_ID, "How many?", DOCUMENT_ID)
 
@@ -113,6 +114,7 @@ async def test_excerpt_tells_where_to_read_on(
 
     assert "We used 78 models." in result.text
     assert result.text.endswith(ending)
+    assert result.artifact == [f"{DOCUMENT_ID}-12"]
     assert knowledge_service.read_document.call_args.args[:3] == (PROJECT_ID, DOCUMENT_ID, 12)
 
 

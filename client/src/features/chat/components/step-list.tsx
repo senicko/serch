@@ -27,6 +27,7 @@ import {
   type ThinkingStep,
   type ToolCallStep,
 } from "../run-activity";
+import { CitedMarkdown } from "./cited-markdown";
 
 interface StepListProps {
   steps: Step[];
@@ -99,7 +100,7 @@ function TextLine({ step, onToggle }: StepLineProps<TextStep>) {
         />
       </TraceCollapsibleTrigger>
       <TraceCollapsibleContent>
-        <Markdown markdown={step.text} />
+        <CitedMarkdown markdown={step.text} citations={step.citations} />
       </TraceCollapsibleContent>
     </TraceCollapsible>
   );
@@ -163,7 +164,9 @@ function ResearcherLine({ step, onToggle }: StepLineProps<ResearcherStep>) {
       <TraceCollapsibleContent keepMounted className="flex flex-col gap-3">
         <p className="text-sm">{step.question}</p>
         {steps.length > 0 && <StepList steps={steps} onToggle={onToggle} />}
-        {answer && <Markdown markdown={answer.text} />}
+        {answer && (
+          <CitedMarkdown markdown={answer.text} citations={answer.citations} />
+        )}
         {step.error && <p className="text-sm text-destructive">{step.error}</p>}
       </TraceCollapsibleContent>
     </TraceCollapsible>

@@ -14,6 +14,10 @@ class DocumentNotFoundError(Exception):
     """The document does not exist or belongs to another user."""
 
 
+class ChunkNotFoundError(Exception):
+    """The document has no such chunk."""
+
+
 class DocumentNotUploadedError(Exception):
     """The file of the document has not arrived in the file storage."""
 

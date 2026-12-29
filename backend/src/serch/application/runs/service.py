@@ -146,9 +146,17 @@ class RunService:
                 await uow.outbox_repo.add_message(RunJob(run_id=run.id))
                 await uow.commit()
 
-    async def complete_run(self, run: Run, answer: str, events: list[RunEvent]) -> None:
+    async def complete_run(
+        self, run: Run, answer: str, citations: list[str], events: list[RunEvent]
+    ) -> None:
         """
         Save the answer and the events of a claimed run, and end it.
+
+        Args:
+            run: The run as it was claimed.
+            answer: The answer in Markdown.
+            citations: IDs of the chunks that the answer cites.
+            events: Everything that happened in the run.
 
         Raises:
             RunLostError: The worker no longer holds the run. Nothing is saved.
@@ -158,7 +166,7 @@ class RunService:
             if not await uow.run_repo.end_run(run.id, run.attempt, "completed", events):
                 raise RunLostError
 
-            await uow.run_repo.add_message(run, "assistant", answer)
+            await uow.run_repo.add_message(run, "assistant", answer, citations)
             await uow.commit()
 
     async def end_cancelled_run(self, run: Run, events: list[RunEvent]) -> None:

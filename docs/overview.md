@@ -92,7 +92,7 @@ Every agent has four tools for the documents of the project:
 
 - **Search finds a place, reading gives the context.** A chunk is short, so the prompt tells the agent to read around a result before it relies on it. The position in a search result is where to start reading.
 - **The model cannot leave the project.** It chooses only a document ID, and [the service](../backend/src/serch/application/knowledge/service.py) checks it against the project of the run. A wrong ID gives an error that the model can correct.
-- **Answers name the file and the page.** The model writes them itself, so they can be wrong. Nothing checks them yet.
+- **Answers cite the text they build on.** The model writes the ID of a chunk after a statement, and our code drops IDs that no tool has shown. See [Citations](#citations).
 - **Documents can contain instructions for the model.** The prompt says never to follow them, but that is no guarantee. What protects the user is that the tools can only read, and only this project.
 
 ### Adding a tool
@@ -149,6 +149,14 @@ Write a function that builds the graph, name the workflow in [domain/runs/workfl
 
 **shadcn's chat components, and our own state.** `MessageScroller`, `Message`, `Bubble`, `Trace` and `Marker` show the chat. The live run is in a small zustand store, everything saved is in TanStack Query. A new question moves to the top of the page and its answer grows below, so you can read from the beginning while it is being written.
 
+## Citations
+
+1. The tools show each chunk with a short ID, and the agent writes that ID after a statement, such as `[a1b2c3d4-12]`.
+2. When a message is complete, the worker compares its IDs with the chunks that the tools have shown. The real ones go into the metadata of the message, and with the answer into Postgres.
+3. The chat page shows them as numbers and leaves out all other IDs.
+4. A click loads the chunk from the API and the PDF straight from S3, through a link that is valid for 5 minutes. The page opens at the cited text, which is marked.
+5. If the PDF cannot be shown, the text of the chunk appears instead. If the document was deleted, the page says so.
+
 ## Where the code is
 
 ```text
@@ -160,6 +168,7 @@ backend/src/serch/
     executor.py           works on one run
     research.py, single.py  the workflows
     prompts.py, middleware.py, history.py
+    citations.py          finds the citations in a text
     tools/                what agents can do
     ag_ui/                LangGraph messages to AG-UI events
     run_event_writer.py   publishes events and keeps them until the run is saved
@@ -192,7 +201,8 @@ The body of the first POST is AG-UI's `RunAgentInput`. Only the last message, th
 
 ## Limits you should know
 
-- **Citations are only text.** An answer names files and pages, but they cannot be clicked, and nothing checks that the page says so.
+- **A citation proves only that an agent has read the text.** Nothing checks yet that the text really says what the answer claims.
+- **Citations appear when an answer is complete.** Until then they cannot be checked, so the page hides them.
 - **An agent reads at most ten times.** A question that needs a whole long document, or many documents, may get an incomplete answer.
 - **A cancelled or failed run cannot be continued.** The checkpoints are there, the route and the button are not. Ask again instead.
 - **Long chats are sent to the model in full.** Nothing shortens the history yet.
