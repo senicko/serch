@@ -6,13 +6,20 @@ interface ColumnEdgeProps {
   /** Says what the column contains. */
   label: string;
   isCollapsed: boolean;
+  isDisabled: boolean;
   /** Called when the user clicks the edge of a collapsed column. */
   onExpand: () => void;
 }
 
 /** The line at which a column is resized. If the column is collapsed, it glows near the pointer and can be clicked. */
-export function ColumnEdge({ label, isCollapsed, onExpand }: ColumnEdgeProps) {
+export function ColumnEdge({
+  label,
+  isCollapsed,
+  isDisabled,
+  onExpand,
+}: ColumnEdgeProps) {
   const [pointerY, setPointerY] = useState<number>();
+  const canExpand = isCollapsed && !isDisabled;
 
   const handlePointerMove = (event: PointerEvent<HTMLElement>) => {
     const { top } = event.currentTarget.getBoundingClientRect();
@@ -26,17 +33,19 @@ export function ColumnEdge({ label, isCollapsed, onExpand }: ColumnEdgeProps) {
       aria-label={`Width of the column ${label}`}
       // It would return to the width that the column had when the page was loaded.
       disableDoubleClick
-      onPointerMove={isCollapsed ? handlePointerMove : undefined}
-      onClick={isCollapsed ? onExpand : undefined}
+      disabled={isDisabled}
+      onPointerMove={canExpand ? handlePointerMove : undefined}
+      onClick={canExpand ? onExpand : undefined}
       className={cn(
-        "group/edge relative z-20 w-px outline-none",
+        // It never takes space, so the edge of a nested layout can reach the edge of the window.
+        "group/edge relative z-20 w-0 outline-none",
         isCollapsed
-          ? // In a nested layout it lies beside the outer line, so that each can be dragged alone.
-            "in-data-[slot=column-content]:translate-x-2.5 pointer-coarse:in-data-[slot=column-content]:translate-x-5"
-          : "bg-border focus-visible:ring-1 focus-visible:ring-ring"
+          ? // Beside an outer line that can be dragged, it moves away from that line.
+            "in-data-beside-edge:translate-x-2.5 pointer-coarse:in-data-beside-edge:translate-x-5"
+          : "-mr-px border-l focus-visible:ring-1 focus-visible:ring-ring"
       )}
     >
-      {isCollapsed && <CollapsedEdge label={label} pointerY={pointerY} />}
+      {canExpand && <CollapsedEdge label={label} pointerY={pointerY} />}
     </Separator>
   );
 }
@@ -55,7 +64,7 @@ function CollapsedEdge({ label, pointerY }: CollapsedEdgeProps) {
       <span className="absolute inset-y-0 left-1/2 w-2.5 -translate-x-1/2 pointer-coarse:w-5" />
       <span
         aria-hidden
-        className="pointer-events-none absolute inset-y-0 left-0 w-24 bg-linear-to-r from-ring/45 to-transparent opacity-0 transition-opacity duration-150 group-focus-visible/edge:opacity-100 group-data-[separator=active]/edge:opacity-100 group-data-[separator=hover]/edge:opacity-100 in-data-[slot=column-content]:-left-2.5 pointer-coarse:opacity-40 pointer-coarse:in-data-[slot=column-content]:-left-5"
+        className="pointer-events-none absolute inset-y-0 left-0 w-24 bg-linear-to-r from-ring/45 to-transparent opacity-0 transition-opacity duration-150 group-hover/edge:opacity-100 group-focus-visible/edge:opacity-100 group-data-[separator=active]/edge:opacity-100 in-data-beside-edge:-left-2.5 pointer-coarse:opacity-40 pointer-coarse:in-data-beside-edge:-left-5"
       >
         <span
           className="absolute left-3 w-max max-w-48 -translate-y-1/2 truncate rounded-md border bg-popover px-2 py-1 text-xs text-popover-foreground shadow-md"

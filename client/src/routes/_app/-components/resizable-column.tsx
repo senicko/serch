@@ -22,6 +22,7 @@ interface ResizableColumnProps {
   name: ColumnName;
   /** Says what the column contains. */
   label: string;
+  isEdgeDisabled: boolean;
   children: ReactNode;
 }
 
@@ -30,6 +31,7 @@ export function ResizableColumn({
   id,
   name,
   label,
+  isEdgeDisabled,
   children,
 }: ResizableColumnProps) {
   const panelRef = usePanelRef();
@@ -78,6 +80,7 @@ export function ResizableColumn({
       <ColumnEdge
         label={label}
         isCollapsed={isCollapsed}
+        isDisabled={isEdgeDisabled}
         onExpand={() => setIsCollapsed(name, false)}
       />
     </>

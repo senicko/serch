@@ -109,7 +109,7 @@ A click opens the PDF as a tab. [document-viewer.tsx](../client/src/features/doc
 Both are placed by [column-layout.tsx](../client/src/routes/_app/-components/column-layout.tsx). The layout of a project lies inside the layout of the app. Every list in a column is a `ListSection` of [list-section.tsx](../client/src/components/list-section.tsx).
 
 - **The user drags the edge of a column to resize it.** The limits are in [resizable-column.tsx](../client/src/routes/_app/-components/resizable-column.tsx). Dragging far beyond the smallest width collapses the column.
-- **The edge of a collapsed column glows near the pointer,** and the column can be pulled out of it or opened with a click. If both are collapsed, their edges lie side by side at the edge of the window. → [column-edge.tsx](../client/src/routes/_app/-components/column-edge.tsx)
+- **The edge of a collapsed column glows near the pointer,** and the column can be pulled out of it or opened with a click. If both are collapsed, the project comes out first, and then the projects. → [column-edge.tsx](../client/src/routes/_app/-components/column-edge.tsx)
 - **Widths are saved in pixels after a drag,** so a collapsed column gets back the width it had, and the size of the window does not change it.
 - **A window narrower than 768 pixels has no columns.** The projects cover the page when opened. The project lies above its panes, with a button for its lists.
 

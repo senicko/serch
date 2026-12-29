@@ -14,6 +14,8 @@ interface ColumnLayoutProps {
   name: ColumnName;
   /** Says what the column contains. */
   label: string;
+  /** Whether the user cannot resize the column or pull it out at its edge. */
+  isEdgeDisabled?: boolean;
   column: ReactNode;
   /** The content beside the column, which may contain another layout. */
   children: ReactNode;
@@ -26,6 +28,7 @@ interface ColumnLayoutProps {
 export function ColumnLayout({
   name,
   label,
+  isEdgeDisabled = false,
   column,
   children,
 }: ColumnLayoutProps) {
@@ -59,11 +62,19 @@ export function ColumnLayout({
         onLayoutChanged={handleLayoutChanged}
       >
         {!isNarrow && (
-          <ResizableColumn id={columnId} name={name} label={label}>
+          <ResizableColumn
+            id={columnId}
+            name={name}
+            label={label}
+            isEdgeDisabled={isEdgeDisabled}
+          >
             {column}
           </ResizableColumn>
         )}
-        <ResizablePanel data-slot="column-content" minSize={MIN_CONTENT_WIDTH}>
+        <ResizablePanel
+          data-beside-edge={isEdgeDisabled ? undefined : ""}
+          minSize={MIN_CONTENT_WIDTH}
+        >
           {children}
         </ResizablePanel>
       </ResizablePanelGroup>

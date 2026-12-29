@@ -5,6 +5,7 @@ import {
   Outlet,
   redirect,
   useMatches,
+  useParams,
 } from "@tanstack/react-router";
 
 import { SidebarProvider } from "@/components/ui/sidebar";
@@ -31,17 +32,23 @@ export const Route = createFileRoute("/_app")({
 
 function AppLayout() {
   const { data: user } = useQuery(currentUserQueryOptions());
+  const { projectId } = useParams({ strict: false });
   const isPageLoaded = useMatches({
     select: (matches) => matches.at(-1)?.status === "success",
   });
   const isSidebarCollapsed = useColumnsStore(
     (state) => state.columns.projects.isCollapsed
   );
+  const isProjectCollapsed = useColumnsStore(
+    (state) => state.columns.project.isCollapsed
+  );
   const setIsCollapsed = useColumnsStore((state) => state.setIsCollapsed);
 
   if (!user) {
     return <Navigate to="/login" replace />;
   }
+
+  const hasProjectColumn = isPageLoaded && projectId !== undefined;
 
   return (
     <SidebarProvider
@@ -52,6 +59,10 @@ function AppLayout() {
       <ColumnLayout
         name="projects"
         label="Projects"
+        // If both columns are collapsed, the one of the project is opened first.
+        isEdgeDisabled={
+          hasProjectColumn && isSidebarCollapsed && isProjectCollapsed
+        }
         column={<AppSidebar user={user} />}
       >
         <div className="flex h-full flex-col">
