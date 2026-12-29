@@ -135,6 +135,11 @@
   }
 }
 
+/* Dialogs and sheets dim the page but do not blur it. Outside of a layer this wins over shadcn. */
+[data-slot$="-overlay"] {
+  backdrop-filter: none;
+}
+
 /* Syntax colors of the Xcode default light theme. */
 .code-theme {
   --code-keyword: #9b2393;
