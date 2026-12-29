@@ -26,7 +26,7 @@ import { useCollapsedProjectsStore } from "../store/use-collapsed-projects-store
 import { ProjectChats } from "./project-chats";
 
 const PROJECT_ACTION_CLASS_NAME =
-  "group-focus-within/project:opacity-100 group-hover/project:opacity-100 aria-expanded:opacity-100 md:opacity-0 pointer-coarse:opacity-100";
+  "z-1 group-focus-within/project:opacity-100 group-hover/project:opacity-100 aria-expanded:opacity-100 md:opacity-0 pointer-coarse:opacity-100";
 
 interface ProjectSidebarGroupProps {
   project: Project;
@@ -72,14 +72,14 @@ export function ProjectSidebarGroup({
       <Collapsible open={!isCollapsed} onOpenChange={handleExpandedChange}>
         <div
           data-active={isOpen || undefined}
-          className="group/project flex items-center rounded-md pr-1 hover:bg-sidebar-accent data-active:bg-selected data-active:hover:bg-selected"
+          className="group/project relative flex items-center rounded-md pr-1 hover:bg-sidebar-accent data-active:bg-selected data-active:hover:bg-selected"
         >
           <CollapsibleTrigger
             render={
               <Button
                 variant="ghost"
                 size="icon-xs"
-                className="text-muted-foreground hover:bg-transparent aria-expanded:bg-transparent aria-expanded:text-muted-foreground aria-expanded:hover:text-foreground"
+                className="z-1 text-muted-foreground hover:bg-transparent aria-expanded:bg-transparent aria-expanded:text-muted-foreground aria-expanded:hover:text-foreground"
                 aria-label={`Chats in ${project.name}`}
               />
             }
@@ -87,7 +87,8 @@ export function ProjectSidebarGroup({
             <ChevronRightIcon className="transition-transform in-aria-expanded:rotate-90" />
           </CollapsibleTrigger>
           <SidebarGroupLabel
-            className="min-w-0 flex-1 px-1 group-hover/project:text-sidebar-foreground group-data-active/project:text-sidebar-foreground"
+            // The link covers the whole row, below the buttons.
+            className="min-w-0 flex-1 px-1 group-hover/project:text-sidebar-foreground group-data-active/project:text-sidebar-foreground after:absolute after:inset-0 after:rounded-md"
             render={
               <Link
                 to="/projects/$projectId"
