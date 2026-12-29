@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type MouseEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { ChevronRightIcon, PlusIcon } from "lucide-react";
 
@@ -37,7 +37,10 @@ interface ProjectSidebarGroupProps {
   onChatDeleted: (chat: Chat) => void;
 }
 
-/** A project in the sidebar with a collapsible list of its chats. */
+/**
+ * A project in the sidebar with a collapsible list of its chats.
+ * Clicking its row opens the project, or expands and collapses the list if it is open already.
+ */
 export function ProjectSidebarGroup({
   project,
   isOpen,
@@ -67,6 +70,20 @@ export function ProjectSidebarGroup({
     }
   };
 
+  const handleClick = (event: MouseEvent) => {
+    // The browser opens a new tab or window then.
+    if (event.metaKey || event.ctrlKey || event.shiftKey) {
+      return;
+    }
+
+    if (isOpen) {
+      event.preventDefault();
+      handleExpandedChange(isCollapsed);
+    } else {
+      expandProject(project.id);
+    }
+  };
+
   return (
     <SidebarGroup>
       <Collapsible open={!isCollapsed} onOpenChange={handleExpandedChange}>
@@ -93,6 +110,7 @@ export function ProjectSidebarGroup({
               <Link
                 to="/projects/$projectId"
                 params={{ projectId: project.id }}
+                onClick={handleClick}
               />
             }
           >
