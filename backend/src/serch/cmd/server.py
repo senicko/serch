@@ -2,7 +2,7 @@ from fastapi import Depends, FastAPI
 
 from serch.dependencies import PoolDep, load_settings
 from serch.infrastructure.persistence.postgres.health import check_database
-from serch.transport.http import auth, projects, runs
+from serch.transport.http import auth, documents, projects, runs
 from serch.transport.http.api_reference import add_api_reference
 from serch.transport.http.cors import block_other_origins, setup_cors
 from serch.transport.http.problems import register_problem_handlers
@@ -23,6 +23,7 @@ setup_cors(app, settings.app_origin)
 
 app.include_router(auth.router)
 app.include_router(projects.router)
+app.include_router(documents.router)
 app.include_router(runs.router)
 
 if settings.is_api_reference_enabled:

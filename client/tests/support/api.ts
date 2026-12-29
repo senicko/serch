@@ -7,7 +7,9 @@ type Answer = () => Response | Promise<Response>;
 interface ApiRequest {
   /** Method and path, such as `GET /projects`. */
   route: string;
+  /** The parsed JSON, or a file as it was sent. */
   body: unknown;
+  headers: HeadersInit | undefined;
   /** Aborted once the client closes the connection. */
   signal: AbortSignal | null | undefined;
 }
@@ -49,9 +51,17 @@ export function stubApi(answers: Record<string, Answer>) {
 
   vi.stubGlobal("fetch", async (url: string, options: RequestInit) => {
     const route = `${options.method} ${new URL(url).pathname}`;
-    const body = options.body ? JSON.parse(String(options.body)) : undefined;
+    const body: unknown =
+      typeof options.body === "string"
+        ? JSON.parse(options.body)
+        : (options.body ?? undefined);
 
-    requests.push({ route, body, signal: options.signal });
+    requests.push({
+      route,
+      body,
+      headers: options.headers,
+      signal: options.signal,
+    });
 
     return answers[route]
       ? answers[route]()

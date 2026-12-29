@@ -11,13 +11,13 @@ async def insert_document(
     pool: AsyncConnectionPool, project_id: str, file_name: str, created_at: datetime
 ) -> UUID:
     sql = """
-    INSERT INTO documents (project_id, file_name, size_bytes, sha256, created_at)
-    VALUES (%s, %s, 1024, sha256('content'), %s)
+    INSERT INTO documents (project_id, file_name, size_bytes, sha256, status, created_at)
+    VALUES (%s, %s, 1024, sha256(%s), 'queued', %s)
     RETURNING id
     """
 
     async with pool.connection() as conn, conn.cursor(row_factory=scalar_row) as cursor:
-        await cursor.execute(sql, (project_id, file_name, created_at))
+        await cursor.execute(sql, (project_id, file_name, file_name.encode(), created_at))
 
         return require_row(await cursor.fetchone())
 

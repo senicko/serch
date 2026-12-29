@@ -4,6 +4,7 @@ import { createFileRoute, notFound } from "@tanstack/react-router";
 import { RouteNotFound } from "@/components/route-not-found";
 import { CreateChatButton } from "@/features/projects/components/create-chat-button";
 import { DocumentList } from "@/features/projects/components/document-list";
+import { UploadDocumentButton } from "@/features/projects/components/upload-document-button";
 import { isNotFoundError } from "@/integrations/api";
 import {
   documentsQueryOptions,
@@ -42,7 +43,10 @@ function ProjectPage() {
       title={project.name}
       actions={<CreateChatButton projectId={projectId} />}
     >
-      <PageSection title="Documents">
+      <PageSection
+        title="Documents"
+        actions={<UploadDocumentButton projectId={projectId} />}
+      >
         <DocumentList documents={documents} />
       </PageSection>
     </Page>

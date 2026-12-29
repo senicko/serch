@@ -35,10 +35,12 @@ test("a title is saved without surrounding spaces", async () => {
   await renameBaselines(user, "  Ablations ");
 
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  expect(requests).toContainEqual({
-    route: "PATCH /chats/baselines",
-    body: { title: "Ablations" },
-  });
+  expect(requests).toContainEqual(
+    expect.objectContaining({
+      route: "PATCH /chats/baselines",
+      body: { title: "Ablations" },
+    })
+  );
 });
 
 test("a refused title stays in the field with an explanation", async () => {

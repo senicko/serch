@@ -4,7 +4,7 @@ import { FolderPlusIcon, PlusIcon } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
-  SidebarHeader,
+  SidebarGroup,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
@@ -14,7 +14,7 @@ import { ProjectGroups } from "@/features/projects/components/project-groups";
 import type { User } from "@/integrations/api/auth/requests";
 
 import { useCloseSidebarOnNavigation } from "../-hooks/use-close-sidebar-on-navigation";
-import { AppSidebarFooter } from "./app-sidebar-footer";
+import { AppSidebarHeader } from "./app-sidebar-header";
 
 interface AppSidebarProps {
   user: User;
@@ -30,7 +30,8 @@ export function AppSidebar({ user }: AppSidebarProps) {
 
   return (
     <Sidebar>
-      <SidebarHeader>
+      <AppSidebarHeader user={user} />
+      <SidebarGroup>
         <SidebarMenu className="gap-1">
           <SidebarMenuItem>
             <SidebarMenuButton
@@ -53,13 +54,12 @@ export function AppSidebar({ user }: AppSidebarProps) {
             />
           </SidebarMenuItem>
         </SidebarMenu>
-      </SidebarHeader>
+      </SidebarGroup>
       <SidebarContent>
         <nav aria-label="Projects and chats">
           <ProjectGroups />
         </nav>
       </SidebarContent>
-      <AppSidebarFooter user={user} />
     </Sidebar>
   );
 }

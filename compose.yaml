@@ -30,6 +30,35 @@ services:
       timeout: 3s
       retries: 15
 
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.59
+    # Like AWS, refuse uploads to a bucket that does not exist.
+    command:
+      - mini
+      - -dir=/data
+      - -s3.autoCreateBucket=false
+      # Browsers may upload only from the page of the client.
+      - -s3.allowedOrigins=http://localhost:5173
+      - -webdav=false
+      - -admin.ui=false
+      - -vector=false
+    environment:
+      AWS_ACCESS_KEY_ID: serch
+      AWS_SECRET_ACCESS_KEY: serch-local # local development only
+      S3_BUCKET: serch,serch-test
+    ports:
+      - "127.0.0.1:8333:8333"
+    volumes:
+      - seaweedfs-data:/data
+    healthcheck:
+      # The buckets are created in this order, a few seconds after /healthz first succeeds.
+      test:
+        - CMD-SHELL
+        - curl -fs http://127.0.0.1:8333/healthz && curl -fs -o /dev/null http://127.0.0.1:8888/buckets/serch-test/
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
   mailpit:
     image: axllent/mailpit:v1.35.1
     ports:
@@ -39,3 +68,4 @@ services:
 volumes:
   postgres-data:
   redis-data:
+  seaweedfs-data:

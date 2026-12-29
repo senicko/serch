@@ -31,7 +31,7 @@ Run these from `backend/`.
 - `dependencies.py` chooses the concrete classes for the web process. Routes receive them through its `*Dep` aliases, such as `AuthServiceDep`.
 - Controllers call services only. Services have no Protocol, because each has one implementation. SQL only in repositories. Repositories never commit.
 - One unit of work per service, exposing only the repositories it needs.
-- No email, HTTP, LLM, Redis or LanceDB calls inside a unit of work.
+- No email, HTTP, LLM, Redis, S3 or LanceDB calls inside a unit of work.
 - Start background jobs only through the outbox, in the same transaction as the change. Only the relay uses `JobQueue`.
 - Every job is safe to run twice. Its message holds IDs, never content or secrets.
 - Document a method on its Protocol, if it has one, and not on the implementation.

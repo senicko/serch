@@ -7,6 +7,7 @@ export interface Project {
 }
 
 export type DocumentStatus =
+  | "uploading"
   | "queued"
   | "processing"
   | "searchable"
@@ -22,11 +23,33 @@ export interface ProjectDocument {
   created_at: string;
 }
 
+/** Lets the browser send one file straight to the file storage. */
+export interface UploadLink {
+  url: string;
+  /** Headers that the request must have. */
+  headers: Record<string, string>;
+}
+
+interface DocumentUpload {
+  /** The document of this file, which may have been in the project already. */
+  document: ProjectDocument;
+  /** Where to send the file, or null if it has already arrived. */
+  upload: UploadLink | null;
+}
+
+interface FileDescription {
+  file_name: string;
+  size_bytes: number;
+  /** SHA-256 hash of the file in lowercase hexadecimal digits. */
+  sha256: string;
+}
+
 interface ProjectAnswer {
   project: Project;
 }
 
 export const MAX_PROJECT_NAME_LENGTH = 200;
+export const MAX_DOCUMENT_SIZE_BYTES = 50_000_000;
 
 /** The projects of the logged-in user, newest first. */
 export const listProjects = () =>
@@ -64,3 +87,18 @@ export const listDocuments = (projectId: string) =>
       documents: ProjectDocument[];
     }>("GET", `/projects/${projectId}/documents`)
     .then((answer) => answer.documents);
+
+/** Adds a document whose file has not been sent yet. */
+export const startDocumentUpload = (projectId: string, file: FileDescription) =>
+  api.request<DocumentUpload>("POST", `/projects/${projectId}/documents`, file);
+
+/** Queues a document whose file has been sent. */
+export const finishDocumentUpload = (documentId: string) =>
+  api
+    .request<{
+      document: ProjectDocument;
+    }>("POST", `/documents/${documentId}/complete`)
+    .then((answer) => answer.document);
+
+export const deleteDocument = (documentId: string) =>
+  api.request<void>("DELETE", `/documents/${documentId}`);

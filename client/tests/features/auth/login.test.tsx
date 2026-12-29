@@ -56,10 +56,12 @@ test("a new login code is sent with its own login ID and opens the app", async (
   await user.type(screen.getByLabelText("Login code"), "654321");
 
   await waitFor(() => expect(getOpenPath()).toBe("/"));
-  expect(requests).toContainEqual({
-    route: "POST /auth/session",
-    body: { login_id: "second", code: "654321" },
-  });
+  expect(requests).toContainEqual(
+    expect.objectContaining({
+      route: "POST /auth/session",
+      body: { login_id: "second", code: "654321" },
+    })
+  );
 });
 
 test("a refused login code is explained even if sending a new one failed before", async () => {

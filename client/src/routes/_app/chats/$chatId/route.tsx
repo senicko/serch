@@ -38,7 +38,7 @@ function ChatPage() {
     <>
       <PageHeader title={chat.title} />
       {/* The chat scrolls inside the space that the top bar leaves. */}
-      <main className="flex h-[calc(100svh-(--spacing(10)))] flex-col gap-4">
+      <main className="flex h-[calc(100svh-(--spacing(12.25)))] flex-col gap-4">
         <Chat key={chatId} chatId={chatId} runs={runs} />
       </main>
     </>

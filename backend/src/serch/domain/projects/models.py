@@ -3,7 +3,9 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-type DocumentStatus = Literal["queued", "processing", "searchable", "complete", "failed"]
+type DocumentStatus = Literal[
+    "uploading", "queued", "processing", "searchable", "complete", "failed"
+]
 type MessageRole = Literal["user", "assistant"]
 
 
