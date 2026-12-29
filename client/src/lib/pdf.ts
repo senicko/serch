@@ -53,6 +53,8 @@ export async function openPdf(file: Blob): Promise<PDFDocumentProxy> {
     data: await file.arrayBuffer(),
     BinaryDataFactory: AssetFactory,
     useWorkerFetch: false,
+    // Draws with the GPU, which is off by default.
+    enableHWA: true,
   }).promise;
 }
 

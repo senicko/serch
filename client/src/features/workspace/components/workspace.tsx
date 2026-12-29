@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from "react";
 import {
+  SeparatorOverlay,
   TabCloseButton,
   useWorkspaceRef,
   Workspace as ResizableWorkspace,
@@ -150,6 +151,8 @@ function WorkspacePanes({
         tabsetMinWidth="200px"
         tabsetMinHeight="120px"
         tabRemovalSelectionBehavior="recent"
+        // Drawing a chat and a PDF in every size on the way is too slow in Safari.
+        resizePreviewMode="separator"
         // A hidden chat closes its connection to a run, because browsers allow only a few at once.
         hiddenTabBehavior={({ data }) =>
           data.kind === "chat" ? "activity" : "keep-mounted"
@@ -162,6 +165,16 @@ function WorkspacePanes({
           <ResizableHandle
             // The ends of lines overlap where they meet, so that dragging this point moves all of them.
             className={orientation === "horizontal" ? "-my-2" : "-mx-2 w-auto!"}
+            preview={
+              <SeparatorOverlay
+                className={cn(
+                  "bg-ring",
+                  orientation === "horizontal"
+                    ? "w-0.75 -translate-x-px"
+                    : "h-0.75 -translate-y-px"
+                )}
+              />
+            }
           />
         )}
         renderTabContent={({ data }) => renderContent(data)}
