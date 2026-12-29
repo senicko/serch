@@ -13,8 +13,11 @@ interface RenameDeleteMenuProps {
   trigger: ReactElement;
   /** Names the button for screen readers. */
   label: string;
-  onRename: () => void;
+  /** Leave this out for something that cannot be renamed, such as several items at once. */
+  onRename?: () => void;
   onDelete: () => void;
+  /** Says what is deleted if it is not obvious. */
+  deleteLabel?: string;
   /** Menu items shown above the others. */
   children?: ReactNode;
 }
@@ -25,6 +28,7 @@ export function RenameDeleteMenu({
   label,
   onRename,
   onDelete,
+  deleteLabel = "Delete",
   children,
 }: RenameDeleteMenuProps) {
   return (
@@ -34,9 +38,11 @@ export function RenameDeleteMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-auto p-1.5 *:data-[slot=dropdown-menu-item]:px-2.5 *:data-[slot=dropdown-menu-item]:py-1.5">
         {children}
-        <DropdownMenuItem onClick={onRename}>Rename</DropdownMenuItem>
+        {onRename && (
+          <DropdownMenuItem onClick={onRename}>Rename</DropdownMenuItem>
+        )}
         <DropdownMenuItem variant="destructive" onClick={onDelete}>
-          Delete
+          {deleteLabel}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

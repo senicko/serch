@@ -1,7 +1,6 @@
-import { useState } from "react";
+import { useState, type MouseEvent } from "react";
 import { Link } from "@tanstack/react-router";
 
-import { DeleteDialog } from "@/components/delete-dialog";
 import { RenameDeleteMenu } from "@/components/rename-delete-menu";
 import { RenameDialog } from "@/components/rename-dialog";
 import {
@@ -14,34 +13,57 @@ import {
   type Chat,
 } from "@/integrations/api/chats/requests";
 
-import { useDeleteChatMutation } from "../hooks/use-delete-chat-mutation";
 import { useRenameChatMutation } from "../hooks/use-rename-chat-mutation";
+import { useChatSelectionStore } from "../store/use-chat-selection-store";
 
 interface ChatSidebarItemProps {
   chat: Chat;
+  /** The selected chats of the project, with or without this one. */
+  selectedChats: Chat[];
   /** Whether the page shows the project of the chat. */
   isProjectOpen: boolean;
   /** Whether the chat is on the screen. */
   isVisible: boolean;
-  onDeleted: () => void;
+  /** Called when the user extends the selection to this chat. */
+  onSelectRange: () => void;
+  /** Called when the user wants to delete this chat, or all selected chats if it is one of them. */
+  onDelete: (chats: Chat[]) => void;
 }
 
-/** A link to a chat, with a menu for renaming or deleting it. */
+/** A link to a chat, with a menu whose actions affect all selected chats if this is one of them. */
 export function ChatSidebarItem({
   chat,
+  selectedChats,
   isProjectOpen,
   isVisible,
-  onDeleted,
+  onSelectRange,
+  onDelete,
 }: ChatSidebarItemProps) {
   const [isRenaming, setIsRenaming] = useState(false);
-  const [isDeleting, setIsDeleting] = useState(false);
+  const startSelectionAt = useChatSelectionStore((state) => state.startAt);
   const renameChatMutation = useRenameChatMutation(chat.id);
-  const deleteChatMutation = useDeleteChatMutation(chat, onDeleted);
+
+  const isSelected = selectedChats.includes(chat);
+  const affectedChats = isSelected ? selectedChats : [chat];
+  const areSeveralAffected = affectedChats.length > 1;
+
+  const handleClick = (event: MouseEvent<HTMLElement>) => {
+    if (event.shiftKey) {
+      // The browser would open a new window.
+      event.preventDefault();
+      // Safari does not focus a clicked link, but Escape has to reach the list.
+      event.currentTarget.focus();
+      onSelectRange();
+    } else if (!event.metaKey && !event.ctrlKey) {
+      startSelectionAt(chat.id);
+    }
+  };
 
   return (
     <SidebarMenuItem>
       <SidebarMenuButton
-        isActive={isVisible}
+        // The chats on the screen look the same, so they are not marked while others are selected.
+        isActive={selectedChats.length > 0 ? isSelected : isVisible}
         className="data-active:bg-selected data-active:hover:bg-selected"
         render={
           <Link
@@ -49,6 +71,7 @@ export function ChatSidebarItem({
             params={{ chatId: chat.id }}
             // The page stays the same, so going back would otherwise seem to do nothing.
             replace={isProjectOpen}
+            onClick={handleClick}
           />
         }
       >
@@ -61,9 +84,18 @@ export function ChatSidebarItem({
             className="pointer-coarse:opacity-100"
           />
         }
-        label={`Actions for the chat ${chat.title}`}
-        onRename={() => setIsRenaming(true)}
-        onDelete={() => setIsDeleting(true)}
+        label={
+          areSeveralAffected
+            ? `Actions for ${affectedChats.length} selected chats, including ${chat.title}`
+            : `Actions for the chat ${chat.title}`
+        }
+        deleteLabel={
+          areSeveralAffected
+            ? `Delete ${affectedChats.length} chats`
+            : undefined
+        }
+        onRename={areSeveralAffected ? undefined : () => setIsRenaming(true)}
+        onDelete={() => onDelete(affectedChats)}
       />
       <RenameDialog
         title="Rename chat"
@@ -73,13 +105,6 @@ export function ChatSidebarItem({
         mutation={renameChatMutation}
         isOpen={isRenaming}
         onOpenChange={setIsRenaming}
-      />
-      <DeleteDialog
-        title="Delete this chat?"
-        description="Its messages are deleted too. This cannot be undone."
-        mutation={deleteChatMutation}
-        isOpen={isDeleting}
-        onOpenChange={setIsDeleting}
       />
     </SidebarMenuItem>
   );
