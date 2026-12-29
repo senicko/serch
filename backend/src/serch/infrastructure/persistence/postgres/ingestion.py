@@ -48,9 +48,9 @@ class PostgresIngestionRepo:
 
         return cursor.rowcount == 1
 
-    async def finish_parsing(self, claim: DocumentClaim) -> bool:
+    async def finish_ingestion(self, claim: DocumentClaim) -> bool:
         sql = """
-        UPDATE documents SET status = 'parsed', lease_expires_at = NULL
+        UPDATE documents SET status = 'searchable', lease_expires_at = NULL
         WHERE id = %s AND status = 'processing' AND attempt = %s
         """
 

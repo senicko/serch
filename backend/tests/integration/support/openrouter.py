@@ -1,6 +1,6 @@
 import asyncio
 import json
-from collections.abc import AsyncGenerator, Sequence
+from collections.abc import AsyncGenerator, Callable, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from typing import Any
@@ -8,7 +8,7 @@ from typing import Any
 
 @dataclass
 class FakeOpenRouter:
-    """An HTTP server that sends the same response to every request, in OpenRouter's format."""
+    """An HTTP server that answers in OpenRouter's format."""
 
     base_url: str = ""
 
@@ -41,21 +41,30 @@ def create_chunk(text: str = "", finish_reason: str | None = None, **fields: obj
 
 @asynccontextmanager
 async def run_fake_openrouter(
-    body: Sequence[bytes], status: int = 200
+    body: Sequence[bytes] | Callable[[dict[str, Any]], bytes], status: int = 200
 ) -> AsyncGenerator[FakeOpenRouter]:
-    """Run a server that closes the connection after the last part, until the block ends."""
+    """
+    Run a server that closes the connection after the last part, until the block ends.
+
+    Args:
+        body: The parts of a streamed answer, or a function that creates JSON from a request.
+        status: The HTTP status of every answer.
+    """
 
     fake = FakeOpenRouter()
-    content_type = "text/event-stream" if status == 200 else "application/json"
+    content_type = (
+        "text/event-stream" if status == 200 and isinstance(body, Sequence) else "application/json"
+    )
 
     async def respond(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         head = (await reader.readuntil(b"\r\n\r\n")).decode().lower()
         length = int(head.split("content-length: ")[1].split("\r\n")[0])
-        fake.requests.append(json.loads(await reader.readexactly(length)))
+        request = json.loads(await reader.readexactly(length))
+        fake.requests.append(request)
 
         writer.write(f"HTTP/1.1 {status} X\r\nContent-Type: {content_type}\r\n".encode())
         writer.write(b"Connection: close\r\n\r\n")
-        writer.writelines(body)
+        writer.write(b"".join(body) if isinstance(body, Sequence) else body(request))
         await writer.drain()
         writer.close()
 

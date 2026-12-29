@@ -1,6 +1,6 @@
 # serch: architecture diagrams
 
-These diagrams show what is built today, how the files are arranged and why. How a question is answered, by which processes and agents, is in [the overview](overview.md). The parts still to come, such as search, are in [the architecture plan](architecture.md).
+These diagrams show what is built today, how the files are arranged and why. How a question is answered, by which processes and agents, is in [the overview](overview.md). The parts still to come, such as citations, are in [the architecture plan](architecture.md).
 
 ## The web process at runtime
 
@@ -144,12 +144,13 @@ flowchart LR
     agents["agents/<br/>workflows, executor, tools/, ag_ui/"]
     domain["domain/"]
 
-    applicationBlocks["auth/, projects/, documents/, ingestion/,<br/>runs/, outbox/<br/>ports.py, service.py"]
+    applicationBlocks["auth/, projects/, documents/, ingestion/,<br/>knowledge/, runs/, outbox/<br/>ports.py, service.py"]
     email["email/<br/>smtp.py"]
-    llm["llm/<br/>openrouter.py"]
+    llm["llm/<br/>openrouter.py, embeddings.py"]
     queue["queue/<br/>dramatiq.py"]
     parsing["parsing/<br/>docling.py"]
-    postgres["persistence/postgres/<br/>unit_of_work, auth, projects,<br/>documents, ingestion, runs, outbox,<br/>sweeper, health"]
+    postgres["persistence/postgres/<br/>unit_of_work, auth, projects,<br/>documents, ingestion, knowledge, runs,<br/>outbox, sweeper, health"]
+    lancedb["persistence/lancedb/<br/>chunks.py"]
     redis["persistence/redis/<br/>event_log.py"]
     domainBlocks["auth/, projects/, runs/<br/>models.py, errors.py"]
 
@@ -174,6 +175,7 @@ flowchart LR
     infrastructure --- parsing
     infrastructure --- postgres
     infrastructure --- redis
+    infrastructure --- lancedb
     domain --- domainBlocks
     tests --- unit
     tests --- integration

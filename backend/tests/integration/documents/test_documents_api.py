@@ -4,7 +4,7 @@ from httpx2 import AsyncClient
 from psycopg_pool import AsyncConnectionPool
 
 from tests.integration.support.documents import (
-    list_file_deletions,
+    list_document_deletions,
     read_document_rows,
     send_file,
     start_upload,
@@ -72,11 +72,7 @@ async def test_file_that_is_not_a_pdf_is_refused(
     assert response.status_code == 422
     assert response.json()["type"] == "/problems/invalid-document"
     assert await list_statuses(ada, project_id) == {}
-    assert await list_file_deletions(pool) == [
-        f"documents/{document_id}/chunks.json",
-        f"documents/{document_id}/original.pdf",
-        f"documents/{document_id}/parsed.json",
-    ]
+    assert await list_document_deletions(pool) == [document_id]
 
 
 async def test_other_users_cannot_add_finish_or_delete_documents(
@@ -99,4 +95,4 @@ async def test_other_users_cannot_add_finish_or_delete_documents(
         assert (foreign.status_code, foreign.json()) == (404, unknown.json())
 
     assert await read_document_rows(pool) == rows
-    assert await list_file_deletions(pool) == []
+    assert await list_document_deletions(pool) == []

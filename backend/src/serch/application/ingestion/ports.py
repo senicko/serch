@@ -37,8 +37,8 @@ class IngestionRepo(Protocol):
         """Queue a document again and return whether the worker still held it."""
         ...
 
-    async def finish_parsing(self, claim: DocumentClaim) -> bool:
-        """Mark a document as parsed and return whether the worker still held it."""
+    async def finish_ingestion(self, claim: DocumentClaim) -> bool:
+        """Mark a document as searchable and return whether the worker still held it."""
         ...
 
     async def fail_document(self, claim: DocumentClaim, error_code: DocumentErrorCode) -> bool:

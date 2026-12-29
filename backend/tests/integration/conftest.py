@@ -53,7 +53,7 @@ async def pool(migrated_database: str) -> AsyncIterator[AsyncConnectionPool]:
         users,
         login_codes,
         outbox_messages,
-        file_deletions,
+        document_deletions,
         langgraph.checkpoints,
         langgraph.checkpoint_blobs,
         langgraph.checkpoint_writes

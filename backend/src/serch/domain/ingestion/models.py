@@ -41,6 +41,12 @@ class Chunk:
     is_bibliography: bool
     """Whether the chunk belongs to the list of cited works."""
 
+    @property
+    def searchable_text(self) -> str:
+        """The text after its headings, which often name what the text only refers to."""
+
+        return "\n".join([*self.headings, self.text])
+
 
 @dataclass(frozen=True)
 class ParsedDocument:

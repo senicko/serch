@@ -114,6 +114,7 @@ docker compose stop
 | A chat stays on "Starting"               | Start the relay and the worker. The question is saved, so you do not need to send it again.                          |
 | A document stays on "Waiting to be read" | Start the relay and the ingestion worker.                                                                            |
 | A worker does not stop                   | This happens if you press `Ctrl+C` twice. Close its terminal, or end it with `kill -9`. Its work is picked up again. |
+| A document keeps going back to waiting   | The storage or OpenRouter is not available. Look at the ingestion worker, and check your credit.                     |
 | No login code arrives                    | Look at <http://localhost:8025>. If the page does not open, start the services.                                      |
 | A process reports a missing setting      | Compare `backend/.env` with `backend/.env.example`.                                                                  |
 | A process cannot connect                 | Run `docker compose ps`. Every service must be healthy.                                                              |
@@ -137,4 +138,12 @@ This needs only `backend/.env`, not the services or the five processes.
 
 ```bash
 cd backend && uv run scripts/ask.py "What is a transformer?"
+```
+
+### Search documents from the terminal
+
+This shows the five chunks that match a question best. It needs the services and at least one document that is "Searchable". The project ID is in the address of the project's page.
+
+```bash
+cd backend && uv run scripts/search.py <project ID> "What is a transformer?"
 ```

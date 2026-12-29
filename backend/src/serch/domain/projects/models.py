@@ -4,7 +4,7 @@ from typing import Literal
 from uuid import UUID
 
 type DocumentStatus = Literal[
-    "uploading", "queued", "processing", "parsed", "searchable", "complete", "failed"
+    "uploading", "queued", "processing", "searchable", "complete", "failed"
 ]
 type DocumentErrorCode = Literal[
     "unreadable-document", "no-text", "parsing-timed-out", "too-many-attempts"

@@ -168,9 +168,9 @@ test("the page follows a document until it is read", async () => {
   await openDocuments();
   expect(await screen.findByText("Reading…")).toBeTruthy();
 
-  status = "parsed";
+  status = "searchable";
 
-  expect(await screen.findByText("Read, not searchable yet")).toBeTruthy();
+  expect(await screen.findByText("Searchable")).toBeTruthy();
 });
 
 test("a document that could not be read says why", async () => {

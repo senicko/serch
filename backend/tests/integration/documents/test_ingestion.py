@@ -13,10 +13,15 @@ from serch.application.files.ports import FileStorage
 from serch.application.ingestion.ports import DocumentParser
 from serch.application.ingestion.service import IngestionService
 from serch.application.ingestion.sweeper import IngestionSweeperService
+from serch.application.knowledge.ports import Embedder
+from serch.application.knowledge.service import KnowledgeService
 from serch.domain.files.errors import FileStorageUnavailableError
 from serch.domain.ingestion.errors import ParsingTimedOutError, UnreadableDocumentError
 from serch.domain.ingestion.models import Chunk, ParsedDocument, Region
+from serch.domain.knowledge.errors import EmbedderUnavailableError
+from serch.infrastructure.persistence.lancedb.chunks import LanceChunkIndex
 from serch.infrastructure.persistence.postgres.ingestion import PostgresIngestionUnitOfWork
+from serch.infrastructure.persistence.postgres.knowledge import PostgresKnowledgeUnitOfWork
 from serch.infrastructure.storage.s3 import S3FileStorage
 from tests.integration.support.documents import (
     age_ingestion,
@@ -51,11 +56,27 @@ def document_parser() -> Mock:
 
 
 @pytest.fixture
+def embedder() -> Mock:
+    """Mock `Embedder` that gives every text the same vector."""
+
+    embedder = create_autospec(Embedder, instance=True)
+    embedder.embed.side_effect = lambda texts: [[1.0] for _ in texts]
+    return embedder
+
+
+@pytest.fixture
+def knowledge_service(
+    pool: AsyncConnectionPool, embedder: Mock, chunk_index: LanceChunkIndex
+) -> KnowledgeService:
+    return KnowledgeService(lambda: PostgresKnowledgeUnitOfWork(pool), embedder, chunk_index)
+
+
+@pytest.fixture
 def create_ingestion_service(
-    pool: AsyncConnectionPool, document_parser: Mock
+    pool: AsyncConnectionPool, document_parser: Mock, knowledge_service: KnowledgeService
 ) -> Callable[[FileStorage], IngestionService]:
     return lambda file_storage: IngestionService(
-        lambda: PostgresIngestionUnitOfWork(pool), file_storage, document_parser
+        lambda: PostgresIngestionUnitOfWork(pool), file_storage, document_parser, knowledge_service
     )
 
 
@@ -88,16 +109,18 @@ async def test_finished_upload_adds_one_job_even_if_reported_twice_at_once(
 
 async def test_document_is_read_once_even_if_its_job_arrives_twice(
     ingestion_service: IngestionService,
+    knowledge_service: KnowledgeService,
     document_parser: Mock,
     file_storage: S3FileStorage,
     pool: AsyncConnectionPool,
+    project_id: str,
     document_id: UUID,
 ) -> None:
     await asyncio.gather(*[ingestion_service.ingest_document(document_id) for _ in range(2)])
     await ingestion_service.ingest_document(document_id)
 
     document_parser.parse.assert_awaited_once_with(PDF)
-    assert await read_ingestion(pool, document_id) == ("parsed", None, 1)
+    assert await read_ingestion(pool, document_id) == ("searchable", None, 1)
     assert await file_storage.read(f"documents/{document_id}/parsed.json") == PARSED.content
 
     chunks = json.loads(await file_storage.read(f"documents/{document_id}/chunks.json"))
@@ -110,6 +133,10 @@ async def test_document_is_read_once_even_if_its_job_arrives_twice(
             "is_bibliography": False,
         }
     ]
+
+    [found] = await knowledge_service.search_chunks(UUID(project_id), "attention", limit=5)
+    assert (found.document_id, found.file_name) == (document_id, "paper.pdf")
+    assert found.chunk == PARSED.chunks[0]
 
 
 @pytest.mark.parametrize(
@@ -154,6 +181,23 @@ async def test_document_waits_while_the_file_storage_is_unavailable(
     await age_ingestion(pool, document_id, timedelta(minutes=2))
     await ingestion_sweeper_service.sweep_documents()
     assert len(await read_outbox(pool)) == 2
+
+
+async def test_document_is_not_parsed_again_after_the_embedder_was_unavailable(
+    ingestion_service: IngestionService,
+    document_parser: Mock,
+    embedder: Mock,
+    pool: AsyncConnectionPool,
+    document_id: UUID,
+) -> None:
+    embedder.embed.side_effect = [EmbedderUnavailableError, [[1.0]]]
+
+    await ingestion_service.ingest_document(document_id)
+    assert await read_ingestion(pool, document_id) == ("queued", None, 1)
+
+    await ingestion_service.ingest_document(document_id)
+    assert await read_ingestion(pool, document_id) == ("searchable", None, 2)
+    document_parser.parse.assert_awaited_once()
 
 
 async def test_stopped_worker_hands_its_document_over_at_once(
