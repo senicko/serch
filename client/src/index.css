@@ -135,6 +135,11 @@
   }
 }
 
+/* How far scrolling content reaches up behind a bar. The element with the bar sets it. */
+:root {
+  --top-inset: 0px;
+}
+
 /* Dialogs and sheets dim the page but do not blur it. Outside of a layer this wins over shadcn. */
 [data-slot$="-overlay"] {
   @apply bg-black/20;

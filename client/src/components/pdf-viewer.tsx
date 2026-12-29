@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ZoomInIcon, ZoomOutIcon } from "lucide-react";
 
-import { TopFade } from "@/components/top-fade";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import type { PDFViewer } from "@/lib/pdf";
@@ -183,11 +182,10 @@ export function PdfViewer({
         tabIndex={0}
         role="region"
         aria-label="PDF pages"
-        className="absolute inset-0 overflow-auto outline-none"
+        className="absolute inset-0 -top-(--top-inset) overflow-auto pt-(--top-inset) outline-none"
       >
         <div className="pdfViewer" />
       </div>
-      <TopFade />
       {!viewer && (
         <Spinner
           aria-label="Loading the PDF"

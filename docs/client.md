@@ -107,6 +107,7 @@ A project is one page with panes, and each pane has tabs. A tab shows a chat, th
 - **A hidden chat closes its connection,** and follows its run again when it is shown. Browsers allow only six connections to one server over HTTP/1.1.
 - **Moving a tab keeps its content,** such as a half-written question or the place in a PDF.
 - **A window narrower than 768 pixels has one pane** for all tabs. Its layout is saved separately. → [use-workspace-layout.ts](../client/src/features/workspace/hooks/use-workspace-layout.ts)
+- **The open tab is a window in the tab bar,** drawn by [open-tab-window.tsx](../client/src/features/workspace/components/open-tab-window.tsx). Content shows through it if it scrolls up behind the bar, by the height in `--top-inset`. Chats and PDFs do.
 - **Where lines between panes meet,** [junction-area.tsx](../client/src/features/workspace/components/junction-area.tsx) lets the user drag all of them at once.
 
 ## PDFs
