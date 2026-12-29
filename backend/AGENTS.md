@@ -23,7 +23,7 @@ Run these from `backend/`.
 
 - `transport` → `application` → `domain`. `infrastructure` implements the Protocols in `application/*/ports.py`.
 - `agents` sits beside `transport` and `infrastructure`, and imports only `application` and `domain`. It uses LangGraph directly: no Protocol around graphs, checkpointers or chat models. Outside `agents`, only `infrastructure/persistence/postgres/checkpoints.py` imports LangGraph and only `infrastructure/llm/openrouter.py` imports LangChain. `cmd/worker.py` connects what they create.
-- Build agents with LangChain's `create_agent`, not Deep Agents. This wins over the `langchain-build-agent` skill. The reason is in `docs/overview.md`.
+- Build agents with LangChain's `create_agent`, not Deep Agents. This wins over the `langchain-build-agent` skill. The reason is in `docs/decisions.md`.
 - Create chat models only with `create_chat_model`. `ChatOpenRouter` alone takes a cut-off answer as complete and retries for up to an hour.
 - Every workflow is a graph that takes `messages` and ends with the answer as its last message.
 - Agent tools live in `agents/tools/`, one module per subject, and are listed in `create_agent_tools`. A tool that needs the project is created with it and never asks the model for it. The model reads their name, docstring and types. Raise `ToolException` only with a message meant for the model.

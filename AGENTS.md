@@ -2,8 +2,8 @@
 
 - Before you work in `backend/` or `client/`, read the `AGENTS.md` in that folder.
 - Before you add, change, remove or review a test, read `docs/tests.md`. It says what is worth testing, which tests are noise and how to prove that a test works.
-- `docs/overview.md` explains the code that exists. Read it before you change runs, streaming or agents.
-- `docs/architecture.md` is a plan and includes parts that are not built. Do not treat it as a description of the code.
+- `docs/README.md` maps each feature to its code and to the page that explains it. Read that page before you change the feature, and update it in the same commit.
+- `docs/roadmap.md` is a plan. Do not treat it as a description of the code. All other pages in `docs/` describe the code that exists.
 - Commit each finished change after its checks pass. Push only when asked.
 
 # Naming
